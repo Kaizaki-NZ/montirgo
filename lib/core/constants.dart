@@ -1,0 +1,33 @@
+/// Konstanta aplikasi. Angka tarif adalah desain sendiri (desain teknis bagian 4).
+library;
+
+/// Tampilkan tombol "Demo Pelanggan / Demo Mitra" di layar Masuk.
+const bool kShowDemoLogin = true;
+
+/// Tampilkan alat demo: Simulasi Perjalanan, lanjutkan status dealer,
+/// dan pindahkan data contoh ke sekitar pengguna.
+const bool kShowDemoTools = true;
+
+// ---- Tarif (Rupiah) ----
+const int kTarifDaruratPerKm = 3000;
+const int kBiayaKunjunganServisBerkala = 10000;
+const int kTarifDerekDasar = 150000;
+const int kTarifDerekPerKm = 15000;
+const int kBiayaDiagnosaDasar = 25000;
+
+/// Potongan aplikasi 10%; mitra menerima 90%.
+const double kPotonganAplikasi = 0.10;
+
+/// Jarak garis lurus (Haversine) dikali faktor ini sebagai estimasi jarak jalan.
+const double kFaktorJalan = 1.3;
+
+// ---- Pencarian mitra ----
+const int kRadiusMitraDefaultKm = 10;
+const int kRadiusMitraMinKm = 3;
+const int kRadiusMitraMaxKm = 20;
+const Duration kBatasCariDarurat = Duration(minutes: 3);
+const Duration kBatasCariServisBerkala = Duration(hours: 2);
+const Duration kHitungMundurOrderMasuk = Duration(seconds: 30);
+
+/// Bila GPS belum dapat posisi selama ini, tawarkan pilih lokasi manual.
+const Duration kBatasTungguGps = Duration(seconds: 10);

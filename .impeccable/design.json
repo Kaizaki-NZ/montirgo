@@ -1,0 +1,311 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T17:08:45.145027+00:00",
+  "title": "Design System: MontirGo",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Oranye Kunci Pas",
+        "canonical": "#C2410C",
+        "tonalRamp": [
+          "#7C2D12",
+          "#9A3412",
+          "#C2410C",
+          "#EA580C",
+          "#F97316",
+          "#FB923C",
+          "#FED7AA",
+          "#FFF7ED"
+        ]
+      },
+      "brand": {
+        "role": "primary",
+        "displayName": "Oranye Bengkel",
+        "canonical": "#EA580C",
+        "tonalRamp": [
+          "#7C2D12",
+          "#9A3412",
+          "#C2410C",
+          "#EA580C",
+          "#F97316",
+          "#FB923C",
+          "#FED7AA",
+          "#FFF7ED"
+        ]
+      },
+      "navy": {
+        "role": "secondary",
+        "displayName": "Navy Malam",
+        "canonical": "#1B2A41",
+        "tonalRamp": [
+          "#0F172A",
+          "#1B2A41",
+          "#394760",
+          "#505F79",
+          "#64748B",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#ECF1FF"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Merah Darurat",
+        "canonical": "#DC2626",
+        "tonalRamp": [
+          "#7F1D1D",
+          "#991B1B",
+          "#B91C1C",
+          "#DC2626",
+          "#EF4444",
+          "#F87171",
+          "#FECACA",
+          "#FEF2F2"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Hijau Lunas",
+        "canonical": "#15803D",
+        "tonalRamp": [
+          "#14532D",
+          "#166534",
+          "#15803D",
+          "#16A34A",
+          "#22C55E",
+          "#4ADE80",
+          "#BBF7D0",
+          "#F0FDF4"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Kabut Pagi",
+        "canonical": "#F8FAFC",
+        "tonalRamp": [
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F8FAFC"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Abu Pelat",
+        "canonical": "#64748B",
+        "tonalRamp": [
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F8FAFC"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Garis Halus",
+        "canonical": "#E2E8F0",
+        "tonalRamp": [
+          "#0F172A",
+          "#1E293B",
+          "#334155",
+          "#64748B",
+          "#94A3B8",
+          "#CBD5E1",
+          "#E2E8F0",
+          "#F8FAFC"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Angka besar: total & pendapatan, angka tabular."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Judul layar & sheet."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Judul kartu, nama montir/kendaraan."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Isi & alamat."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Keterangan, waktu, chip; batas bawah 12 sp."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Pelat nomor & kode booking."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 2px 12px rgba(15,23,42,0.06)",
+        "purpose": "Kartu di atas latar."
+      },
+      {
+        "name": "sheet",
+        "value": "0 -4px 24px rgba(15,23,42,0.10)",
+        "purpose": "Bottom sheet & kartu mengambang di peta."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state-change",
+        "value": "100ms ease-out",
+        "purpose": "Ripple, warna tombol, chip terpilih."
+      },
+      {
+        "name": "surface-enter",
+        "value": "250ms cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Sheet, dialog, kartu status baru muncul."
+      },
+      {
+        "name": "surface-exit",
+        "value": "150ms cubic-bezier(0.3, 0, 1, 1)",
+        "purpose": "Sheet & dialog ditutup."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-min",
+        "value": "360px"
+      },
+      {
+        "name": "phone-design",
+        "value": "390px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Satu tombol utama per layar, lebar penuh di bawah.",
+      "html": "<button class=\"ds-btn-primary\">Cari Montir Terdekat</button>",
+      "css": ".ds-btn-primary{font-family:'Plus Jakarta Sans',sans-serif;background:#C2410C;color:#fff;border:none;border-radius:12px;height:52px;padding:0 24px;width:100%;font-size:16px;font-weight:600;cursor:pointer;transition:background 100ms ease-out}.ds-btn-primary:hover,.ds-btn-primary:active{background:#9A3412}.ds-btn-primary:focus-visible{outline:2px solid #EA580C;outline-offset:2px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Aksi kedua: Tolak, Buka Navigasi, Batalkan Pencarian.",
+      "html": "<button class=\"ds-btn-outline\">Batalkan Pencarian</button>",
+      "css": ".ds-btn-outline{font-family:'Plus Jakarta Sans',sans-serif;background:#fff;color:#1B2A41;border:1px solid #E2E8F0;border-radius:12px;height:52px;padding:0 24px;width:100%;font-size:16px;font-weight:600;cursor:pointer;transition:background 100ms ease-out}.ds-btn-outline:hover{background:#F1F5F9}.ds-btn-outline:focus-visible{outline:2px solid #EA580C;outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label di atas, teks 16 sp, fokus bertepi oranye.",
+      "html": "<label class=\"ds-field\"><span>Nama lengkap</span><input placeholder=\"Contoh: Budi Santoso\"></label>",
+      "css": ".ds-field{font-family:'Plus Jakarta Sans',sans-serif;display:flex;flex-direction:column;gap:8px;color:#1B2A41;font-size:13px;font-weight:600}.ds-field input{font-family:'Plus Jakarta Sans',sans-serif;height:52px;border:1px solid #E2E8F0;border-radius:12px;padding:0 16px;font-size:16px;color:#0F172A;background:#fff;outline:none}.ds-field input::placeholder{color:#64748B}.ds-field input:focus-visible{border:2px solid #EA580C;padding:0 15px}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": "chip-status-success",
+      "description": "Status selalu teks + warna; pill dengan tint.",
+      "html": "<span class=\"ds-chip ds-ok\">Diterima</span> <span class=\"ds-chip ds-bad\">Darurat</span> <span class=\"ds-chip ds-brand\">Servis Berkala</span>",
+      "css": ".ds-chip{font-family:'Plus Jakarta Sans',sans-serif;display:inline-block;padding:2px 10px;border-radius:9999px;font-size:12px;font-weight:600}.ds-ok{background:#EAFBF0;color:#15803D}.ds-bad{background:#FFEDEA;color:#DC2626}.ds-brand{background:#FFF7ED;color:#C2410C}"
+    },
+    {
+      "name": "Active Order Card",
+      "kind": "card",
+      "refersTo": "card-active",
+      "description": "Kartu Pesanan Aktif: tepi penuh oranye + tint, tanpa garis satu sisi.",
+      "html": "<div class=\"ds-card-active\"><div class=\"ds-t\">Montir menuju lokasimu</div><div class=\"ds-s\">Budi Santoso · tiba 5 menit</div><button>Lacak</button></div>",
+      "css": ".ds-card-active{font-family:'Plus Jakarta Sans',sans-serif;background:#FFF7ED;border:1px solid #FDBA74;border-radius:16px;padding:16px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}.ds-card-active .ds-t{color:#1B2A41;font-size:16px;font-weight:600}.ds-card-active .ds-s{color:#64748B;font-size:12px;font-weight:500;grid-column:1}.ds-card-active button{font-family:'Plus Jakarta Sans',sans-serif;grid-row:1/3;grid-column:2;background:#C2410C;color:#fff;border:none;border-radius:12px;height:48px;padding:0 16px;font-weight:600;cursor:pointer}.ds-card-active button:hover{background:#9A3412}"
+    },
+    {
+      "name": "Emergency Tile",
+      "kind": "custom",
+      "refersTo": "emergency-tile",
+      "description": "Satu-satunya blok merah penuh di Beranda.",
+      "html": "<button class=\"ds-emergency\"><span class=\"ds-t\">Darurat</span><span class=\"ds-s\">Montir datang dalam ±15 menit</span></button>",
+      "css": ".ds-emergency{font-family:'Plus Jakarta Sans',sans-serif;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;background:#DC2626;color:#fff;border:none;border-radius:16px;padding:16px;cursor:pointer;transition:background 100ms ease-out}.ds-emergency .ds-t{font-size:16px;font-weight:700}.ds-emergency .ds-s{font-size:12px;font-weight:500}.ds-emergency:hover{background:#BF0715}.ds-emergency:focus-visible{outline:2px solid #1B2A41;outline-offset:2px}"
+    },
+    {
+      "name": "Bottom Navigation",
+      "kind": "nav",
+      "refersTo": "bottom-nav",
+      "description": "4 tab ikon + label; aktif oranye tebal.",
+      "html": "<nav class=\"ds-nav\"><a class=\"on\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\"><path d=\"M3 11l9-8 9 8v10h-6v-6H9v6H3z\" fill=\"currentColor\"/></svg>Beranda</a><a><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\"/><path d=\"M9 8h6M9 12h6M9 16h4\"/></svg>Pesanan</a><a><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><path d=\"M3 10l9-6 9 6v10H3z\"/><path d=\"M7 20v-6h10v6\"/></svg>Garasi</a><a><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c1-4 4-6 8-6s7 2 8 6\"/></svg>Akun</a></nav>",
+      "css": ".ds-nav{font-family:'Plus Jakarta Sans',sans-serif;display:flex;background:#fff;border-top:1px solid #E2E8F0}.ds-nav a{flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#64748B;font-size:12px;font-weight:500;cursor:pointer}.ds-nav a.on{color:#EA580C;font-weight:700}.ds-nav a:hover{background:#F8FAFC}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calm Workshop (Bengkel yang Tenang)",
+    "overview": "MontirGo terasa seperti bengkel langganan yang tenang: hangat karena oranye bengkel, tapi rapi dan tidak berisik.\nPenggunanya sering sedang panik (motor mogok di pinggir jalan) atau sedang di jalan (mitra di atas motor). Karena itu\nsetiap layar harus dipahami dalam **3 detik**: satu tujuan, satu tombol utama, informasi terpenting paling atas.\nIni antarmuka **Operate**: ketepatan dan konsistensi lebih penting daripada ekspresi. Karakter merek muncul lewat\ndetail kecil yang presisi, bukan dekorasi.\n\nKepadatan sedang dan lapang: latar slate sangat terang, kartu putih bersudut 16 px, satu aksen oranye yang dipakai\nhemat. Merah hanya untuk Darurat dan bahaya. Angka (harga, ETA, km, pendapatan) memakai angka tabular supaya tidak\n\"goyang\" saat berubah. Mode gelap memakai slate gelap, bukan hitam murni, dengan aksen oranye yang lebih terang.",
+    "keyCharacteristics": [
+      "Satu layar = satu tujuan = satu tombol utama oranye.",
+      "Status selalu teks + ikon + warna, dengan bentuk yang sama di semua layar.",
+      "Oranye menuntun, merah memperingatkan, hijau mengonfirmasi uang & selesai.",
+      "Peta di atas, `DraggableScrollableSheet` putih di bawah untuk alur yang berbasis lokasi.",
+      "Target sentuh minimal 48 dp, teks minimal 12 sp."
+    ],
+    "rules": [
+      {
+        "name": "The One Wrench Rule",
+        "body": "Hanya satu tombol oranye penuh per layar. Aksi lain memakai tombol outline atau link teks.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Trouble Rule",
+        "body": "Merah hanya untuk Darurat, bahaya, dan error. Catatan informasi memakai ikon dan teks `text-secondary`, bukan merah.",
+        "section": "colors"
+      },
+      {
+        "name": "The Green Money Rule",
+        "body": "Nominal yang diterima mitra dan status Selesai berwarna `success`; harga yang masih estimasi tetap `text-primary` dengan kata \"Estimasi\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Twelve Floor Rule",
+        "body": "Tidak ada teks di bawah 12 sp, termasuk label tab, chip, dan catatan kaki.",
+        "section": "typography"
+      },
+      {
+        "name": "The Steady Number Rule",
+        "body": "Harga, ETA, jarak, km, dan hitung mundur memakai `FontFeature.tabularFigures()` dan format `Rp50.000`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two Shadows Rule",
+        "body": "Hanya bayangan `card` dan `sheet`. Kartu aktif dibedakan dengan tepi dan tint, bukan bayangan lebih tebal.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do pakai satu tombol `primary` per layar dan letakkan di bawah, lebar penuh, tinggi 52 dp.",
+      "Do tulis status sebagai teks + ikon + warna, dengan istilah dari ALUR.md (\"Servis Berkala\", \"Pesanan\", \"Order\").",
+      "Do tampilkan biaya dengan kata \"Estimasi\" sampai harga final, rata kanan, angka tabular, baris Total semibold `navy`.",
+      "Do tampilkan ke mitra pendapatan bersih (90%), bukan harga yang dibayar pelanggan.",
+      "Do beri setiap layar data state memuat (skeleton), kosong (kalimat + 1 tombol), dan gagal (banner + Coba Lagi).",
+      "Do sediakan alternatif tombol untuk setiap gestur (swipe hapus → menu ⋮ → Hapus)."
+    ],
+    "donts": [
+      "Don't taruh teks putih di atas `brand` (`#EA580C`); pakai `primary` untuk latar tombol.",
+      "Don't pakai `success-icon` (`#16A34A`) atau abu `#94A3B8` sebagai warna teks di atas putih.",
+      "Don't pakai garis tebal di satu sisi kartu untuk menandai status; pakai tepi penuh + tint.",
+      "Don't pakai merah untuk catatan informasi biasa.",
+      "Don't pakai nama, logo, atau warna merek dealer/kendaraan asli; nama dealer selalu pelesetan.",
+      "Don't tulis teks di bawah 12 sp atau buat target sentuh di bawah 48 dp."
+    ]
+  }
+}
