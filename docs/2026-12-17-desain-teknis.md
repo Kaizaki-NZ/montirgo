@@ -356,6 +356,28 @@ target_km = last_service_km + interval_km      (contoh: 12.450 + 2.000 = 14.450 
   untuk Honda; satu dealer mobil fiktif untuk Toyota). Honda Beat milik `demo.pelanggan` diisi jatah gratis 4×, terpakai 1,
   batas 4.000 km, supaya kartu "Pakai jatah gratis" langsung tampil saat demo. Angka harga dealer adalah contoh.
 
+### 3.9 Catatan implementasi M1 (20 Des)
+
+`supabase/schema.sql` mengikuti bagian 3.1–3.6 untuk Lapis 1, dengan penyesuaian berikut:
+
+- **Profil mitra tidak terbuka untuk semua pengguna.** Policy `profiles` hanya mengizinkan membaca diri sendiri,
+  lawan pada order bersama, atau admin. Layar Pilih Mitra memakai RPC `nearby_partners` (nama, avatar, rating, jarak),
+  jadi nomor HP mitra tidak ikut terbaca (UU PDP: data minimal).
+- **`orders.package_id` wajib** untuk semua jenis layanan (darurat memakai paket kendala). Dari paket inilah jenis
+  kendaraan & tarif dasar order diketahui.
+- **`orders.cancel_note`** ditambahkan: `cancel_reason` berisi kode (`customer` / `no_partner` / `partner_declined`),
+  `cancel_note` berisi alasan bebas dari dialog batal. `cancel_order` sendiri yang memutuskan `no_partner` bila waktu
+  mencari sudah habis.
+- **Trigger `prepare_new_order`** (baru) merapikan setiap order yang di-insert aplikasi: status `searching`, kolom harga
+  final/pembayaran/pembatalan dikosongkan, `search_expires_at` diisi server, dan mitra hanya boleh diisi untuk Servis Berkala.
+- **Masa percobaan berakhir** dihitung dari jumlah order `completed` mitra di tabel `orders`, bukan kolom
+  `probation_jobs_done` (yang baru ada bersama `partner_applications` di Lapis 2). Ditambah `profiles.verified_at`
+  untuk tinjauan 30 hari.
+- **Penjaga kolom profil** (`guard_profile_update`) hanya berlaku untuk perubahan dari aplikasi (role `authenticated`).
+  Fungsi server dan SQL Editor tidak terhalang, sehingga trigger rating dan seed tetap bisa memperbarui profil.
+- `demo_place_near_me` baru memindahkan mitra contoh; pemindahan dealer ditambahkan bersama tabel `dealers` di M7.
+  Bucket `partner-docs` ditambahkan di M6.
+
 ---
 
 ## 4. Tarif & estimasi (desain sendiri)
