@@ -24,6 +24,7 @@ Buat `env.json` di root proyek (sudah masuk `.gitignore`):
 ```
 
 lalu jalankan `flutter run --dart-define-from-file=env.json`. Jangan pernah menaruh `service_role` key di aplikasi atau repo.
+Tanpa `env.json`, aplikasi menampilkan layar petunjuk setup dan tidak crash.
 
 Database (skema, data demo, uji RLS) dan cara menyiapkannya ada di [`supabase/README.md`](supabase/README.md).
 
