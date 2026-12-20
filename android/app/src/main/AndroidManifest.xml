@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Supabase (build release butuh izin internet secara eksplisit). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lokasi untuk mencari montir terdekat & melacak mitra (geolocator). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
         android:label="MontirGo"
         android:name="${applicationName}"
