@@ -964,8 +964,28 @@ create policy "ulasan: pelanggan, mitra terkait, atau admin boleh baca"
 
 
 -- -----------------------------------------------------------------------------
--- 11. Hak akses fungsi
+-- 11. Hak akses tabel dan fungsi
 -- -----------------------------------------------------------------------------
+-- Proyek Supabase baru bisa dibuat tanpa "Grant API access to new tables
+-- automatically", jadi hak akses ditulis eksplisit di sini. Baris mana yang
+-- boleh dibaca/diubah tetap ditentukan RLS di atas; aplikasi selalu login,
+-- jadi peran anon (belum login) tidak diberi akses tabel sama sekali.
+
+grant usage on schema public to anon, authenticated, service_role;
+revoke all on all tables in schema public from anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+
+-- Fungsi bantu yang dipanggil kebijakan RLS ikut berjalan sebagai pengguna login.
+grant execute on function
+  public.is_admin(),
+  public.is_verified_partner(),
+  public.is_order_participant(uuid),
+  public.shares_order_with(uuid),
+  public.can_see_open_order(public.service_type),
+  public.haversine_km(double precision, double precision, double precision, double precision)
+to authenticated, service_role;
+
 -- Secara bawaan Postgres mengizinkan siapa saja menjalankan fungsi. Fungsi RPC
 -- hanya untuk pengguna yang sudah login.
 

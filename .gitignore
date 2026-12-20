@@ -53,6 +53,7 @@ app.*.map.json
 env.json
 *.env.json
 supabase/seed.local.sql
+supabase/*.local.*
 supabase/.temp/
 android/key.properties
 *.jks

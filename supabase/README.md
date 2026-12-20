@@ -16,8 +16,14 @@
    Bila placeholder belum diganti, skrip berhenti dengan pesan error dan tidak menyimpan apa pun.
 4. Tempel isi `tests.sql`, lalu **Run**. Hasil yang diharapkan: tabel berisi `SEMUA TES LULUS`.
    Daftar `LULUS: ...` muncul di tab pesan (notice).
-5. **Project Settings → API**: salin Project URL dan `anon` key ke `env.json` (lihat README utama).
-   Kata sandi demo yang sama dipakai sebagai `DEMO_PASSWORD`.
+5. **Project Settings → API Keys**: salin Project URL dan kunci `anon` (atau `publishable`, sama-sama bisa)
+   ke `env.json` (lihat README utama). Kata sandi demo yang sama dipakai sebagai `DEMO_PASSWORD`.
+   Jangan pakai kunci `service_role`/`secret`.
+6. **Authentication → Sign In / Providers → Email**: matikan **Confirm email**. Akun yang didaftarkan dari
+   aplikasi lalu langsung masuk. Bila tetap dinyalakan, aplikasi meminta pengguna membuka email konfirmasi dulu.
+
+`DEMO_PASSWORD` ikut terbawa di APK supaya tombol Demo bekerja, jadi siapa pun yang membongkar APK bisa
+membacanya. Karena itu kata sandi admin sengaja dibuat terpisah dan tidak pernah ada di aplikasi.
 
 `schema.sql` dan `seed.sql` ditulis untuk proyek yang masih kosong. Untuk mengulang dari awal,
 buat proyek baru (atau hapus skema `public` dan akun di Authentication).
