@@ -1,0 +1,154 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/env.dart';
+import '../core/pesan_error.dart';
+import '../models/profile.dart';
+import '../services/auth_service.dart';
+import '../services/profile_service.dart';
+
+/// Keadaan login yang dibaca AuthGate untuk memilih layar.
+enum AuthStatus {
+  /// Baru dibuka: mengecek sesi tersimpan & memuat profil.
+  memuat,
+
+  /// Belum login → layar Masuk.
+  belumMasuk,
+
+  /// Sudah login dan profil berhasil dimuat → beranda sesuai peran.
+  masuk,
+
+  /// Sudah login tapi profil gagal dimuat (mis. offline) → layar Coba Lagi.
+  gagalMemuatProfil,
+}
+
+/// Akun demo (lihat supabase/seed.sql). Kata sandinya dari env.json, bukan dari kode.
+const String kEmailDemoPelanggan = 'demo.pelanggan@montirgo.test';
+const String kEmailDemoMitra = 'demo.mitra@montirgo.test';
+
+/// Dikembalikan daftar() bila akun dibuat tapi Supabase masih mewajibkan
+/// konfirmasi email. Ini bukan error, jadi layar menampilkannya sebagai info.
+const String kPesanKonfirmasiEmail =
+    'Akun dibuat. Buka tautan konfirmasi di email kamu, lalu masuk.';
+
+/// Memegang status login & profil pengguna, dan menjalankan masuk/daftar/keluar.
+class AuthProvider extends ChangeNotifier {
+  AuthProvider(this._auth, this._profil) {
+    // Supabase menyimpan sesi di HP, jadi pengguna tetap login saat aplikasi dibuka lagi.
+    if (_auth.userIdSaatIni == null) {
+      _status = AuthStatus.belumMasuk;
+    } else {
+      _muatProfil(_auth.userIdSaatIni!);
+    }
+    _langganan = _auth.perubahanSesi.listen(_saatSesiBerubah);
+  }
+
+  final AuthService _auth;
+  final ProfileService _profil;
+  late final StreamSubscription<String?> _langganan;
+
+  AuthStatus _status = AuthStatus.memuat;
+  Profile? _profile;
+  String? _idSedangDimuat; // mencegah profil yang sama dimuat dua kali
+  bool _sedangProses = false;
+
+  AuthStatus get status => _status;
+  Profile? get profile => _profile;
+
+  /// True selama masuk/daftar berjalan (tombol menampilkan spinner).
+  bool get sedangProses => _sedangProses;
+
+  void _saatSesiBerubah(String? userId) {
+    if (userId == null) {
+      _profile = null;
+      _status = AuthStatus.belumMasuk;
+      notifyListeners();
+    } else if (_profile?.id != userId && _idSedangDimuat != userId) {
+      _muatProfil(userId);
+    }
+  }
+
+  Future<void> _muatProfil(String userId) async {
+    _idSedangDimuat = userId;
+    _status = AuthStatus.memuat;
+    notifyListeners();
+    try {
+      _profile = await _profil.ambil(userId);
+      _status = AuthStatus.masuk;
+    } catch (_) {
+      _status = AuthStatus.gagalMemuatProfil;
+    } finally {
+      _idSedangDimuat = null;
+    }
+    notifyListeners();
+  }
+
+  /// Dipanggil tombol "Coba Lagi" bila profil gagal dimuat.
+  Future<void> muatUlangProfil() async {
+    final userId = _auth.userIdSaatIni;
+    if (userId != null) await _muatProfil(userId);
+  }
+
+  /// Masuk dengan email & kata sandi. Mengembalikan pesan error, atau null bila berhasil.
+  /// Setelah berhasil, perubahan sesi otomatis memuat profil dan AuthGate pindah layar.
+  Future<String?> masuk(String email, String kataSandi) {
+    return _jalankan(() => _auth.masuk(email: email, kataSandi: kataSandi));
+  }
+
+  /// Tombol "Demo Pelanggan" / "Demo Mitra".
+  Future<String?> masukDemo({required bool sebagaiMitra}) {
+    if (Env.demoPassword.isEmpty) {
+      return Future.value('Kata sandi demo belum diatur (DEMO_PASSWORD di env.json).');
+    }
+    return masuk(sebagaiMitra ? kEmailDemoMitra : kEmailDemoPelanggan, Env.demoPassword);
+  }
+
+  /// Membuat akun baru. Mengembalikan pesan error, atau null bila berhasil.
+  /// Bila Supabase masih mewajibkan konfirmasi email, pesan menjelaskannya.
+  Future<String?> daftar({
+    required String email,
+    required String kataSandi,
+    required String namaLengkap,
+    required String noHp,
+    required UserRole peran,
+    PartnerType? tipeMitra,
+  }) async {
+    var langsungMasuk = true;
+    final error = await _jalankan(() async {
+      langsungMasuk = await _auth.daftar(
+        email: email,
+        kataSandi: kataSandi,
+        namaLengkap: namaLengkap,
+        noHp: noHp,
+        peran: peran,
+        tipeMitra: tipeMitra,
+      );
+    });
+    if (error != null) return error;
+    if (!langsungMasuk) return kPesanKonfirmasiEmail;
+    return null;
+  }
+
+  Future<void> keluar() => _auth.keluar();
+
+  Future<String?> _jalankan(Future<void> Function() aksi) async {
+    _sedangProses = true;
+    notifyListeners();
+    try {
+      await aksi();
+      return null;
+    } catch (e) {
+      return pesanError(e);
+    } finally {
+      _sedangProses = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _langganan.cancel();
+    super.dispose();
+  }
+}
