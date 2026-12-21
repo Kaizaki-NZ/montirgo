@@ -31,3 +31,45 @@ String formatMenit(int menit) {
 
 /// 14450 → "14.450 km" (odometer / target servis).
 String formatKm(int km) => '${_ribuan.format(km)} km';
+
+/// Sisa waktu hitung mundur: 25 detik → "0:25", 3 menit → "3:00".
+String formatSisa(Duration sisa) {
+  // Dibulatkan ke atas: 29,6 detik tampil "0:30", baru habis di "0:00".
+  final detik = (sisa.inMilliseconds + 999) ~/ 1000;
+  return '${detik ~/ 60}:${(detik % 60).toString().padLeft(2, '0')}';
+}
+
+/// "4,7" untuk rating (koma desimal).
+String formatRating(double rating) =>
+    rating.toStringAsFixed(1).replaceAll('.', ',');
+
+const _namaBulan = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/// 12 Des 2026 (nama bulan ditulis manual supaya tidak perlu memuat data
+/// locale intl di awal aplikasi).
+String formatTanggal(DateTime waktu) {
+  final w = waktu.toLocal();
+  return '${w.day} ${_namaBulan[w.month - 1]} ${w.year}';
+}
+
+/// 12 Des 2026, 14.05
+String formatTanggalJam(DateTime waktu) {
+  final w = waktu.toLocal();
+  final jam =
+      '${w.hour.toString().padLeft(2, '0')}.'
+      '${w.minute.toString().padLeft(2, '0')}';
+  return '${formatTanggal(w)}, $jam';
+}
