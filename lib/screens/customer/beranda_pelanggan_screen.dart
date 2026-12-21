@@ -22,7 +22,9 @@ import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import '../shared/izin_lokasi_screen.dart';
 import 'darurat/darurat_form_screen.dart';
+import 'bayar_ulasan_screen.dart';
 import 'darurat/mencari_montir_screen.dart';
+import 'lacak_montir_screen.dart';
 import 'pilih_lokasi_screen.dart';
 
 /// Layar 3 Beranda pelanggan (Stitch 3): peta lokasi dengan kartu sapaan
@@ -126,14 +128,13 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
   }
 
   Future<void> _bukaPesanan(Order order) async {
-    if (order.status == OrderStatus.searching) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => MencariMontirScreen(order: order)),
-      );
-      _segarkan();
-    } else {
-      tampilkanSegeraHadir(context, 'Lacak montir');
-    }
+    final Widget tujuan = switch (order.status) {
+      OrderStatus.searching => MencariMontirScreen(order: order),
+      OrderStatus.completed => BayarUlasanScreen(order: order),
+      _ => LacakMontirScreen(order: order),
+    };
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => tujuan));
+    _segarkan();
   }
 
   Future<void> _darurat() async {
@@ -626,10 +627,17 @@ class _KartuPesananAktif extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final p = AppPalette.of(context);
     final mencari = order.status == OrderStatus.searching;
-    final judul = mencari ? 'Mencari montir…' : order.status.label;
+    final perluBayar = order.status == OrderStatus.completed;
+    final judul = mencari
+        ? 'Mencari montir…'
+        : perluBayar
+        ? 'Selesai, belum dibayar'
+        : order.status.label;
     final rincian = [
       order.judul,
-      if (order.estimatedPrice != null)
+      if (perluBayar && order.finalPrice != null)
+        formatRupiah(order.finalPrice!)
+      else if (order.estimatedPrice != null)
         'Estimasi ${formatRupiah(order.estimatedPrice!)}',
     ].join(' • ');
 
@@ -686,7 +694,13 @@ class _KartuPesananAktif extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
                 textStyle: text.labelMedium,
               ),
-              child: Text(mencari ? 'Lihat' : 'Lacak'),
+              child: Text(
+                mencari
+                    ? 'Lihat'
+                    : perluBayar
+                    ? 'Bayar'
+                    : 'Lacak',
+              ),
             ),
           ],
         ),
@@ -923,27 +937,12 @@ class _KartuRiwayat extends StatelessWidget {
 
   final Order order;
 
-  static const _bulan = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
-  ];
-
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final waktu = (order.completedAt ?? order.createdAt).toLocal();
-    final tanggal = '${waktu.day} ${_bulan[waktu.month - 1]} ${waktu.year}';
+    final tanggal = formatTanggal(waktu);
     final harga = order.finalPrice ?? order.estimatedPrice;
 
     return Container(

@@ -13,7 +13,10 @@ import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../../../providers/pencarian_provider.dart';
 import '../../../providers/pesanan_aktif_provider.dart';
+import '../../../services/notification_service.dart';
 import '../../../services/order_service.dart';
+import '../lacak_montir_screen.dart';
+import '../../../widgets/dialog_batal.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/icon_tile.dart';
 import '../../../widgets/primary_button.dart';
@@ -22,7 +25,7 @@ import '../../../widgets/peta_osm.dart';
 import '../../../widgets/segera_hadir.dart';
 
 /// Layar 23 Mencari Montir (Stitch 23), sekaligus hasilnya: 24 Tidak
-/// Ditemukan, Dibatalkan, atau Montir Ditemukan (pelacakan dibangun di M4).
+/// Ditemukan, Dibatalkan, atau Montir Ditemukan (lanjut ke Lacak Montir).
 class MencariMontirScreen extends StatelessWidget {
   const MencariMontirScreen({super.key, required this.order, this.foto});
 
@@ -36,8 +39,11 @@ class MencariMontirScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       // key: pesanan baru (Cari Lagi) = provider & hitung mundur baru.
       key: ValueKey(order.id),
-      create: (context) =>
-          PencarianProvider(context.read<OrderService>(), order),
+      create: (context) => PencarianProvider(
+        context.read<OrderService>(),
+        order,
+        notifikasi: context.read<NotificationService>(),
+      ),
       child: _Isi(foto: foto),
     );
   }
@@ -63,7 +69,7 @@ class _Isi extends StatelessWidget {
       OrderStatus.cancelled when order.cancelReason == CancelReason.noPartner =>
         _TidakDitemukan(order: order, foto: foto),
       OrderStatus.cancelled => const _Dibatalkan(),
-      _ => const _Ditemukan(),
+      _ => _Ditemukan(order: order),
     };
   }
 }
@@ -478,170 +484,14 @@ class _DenyutState extends State<_Denyut> with SingleTickerProviderStateMixin {
   }
 }
 
-const _alasanBatal = [
-  'Terlalu lama menunggu',
-  'Masalah sudah teratasi',
-  'Salah pilih lokasi',
-  'Lainnya',
-];
-
 /// Layar 25 Konfirmasi Batal: alasan wajib dipilih.
 Future<void> _konfirmasiBatal(
   BuildContext context,
   PencarianProvider cari,
 ) async {
-  final alasan = await showDialog<String>(
-    context: context,
-    builder: (_) => const _DialogBatal(),
-  );
+  final alasan = await tampilkanDialogBatal(context);
   if (alasan == null) return;
   await cari.batalkan(alasan);
-}
-
-class _DialogBatal extends StatefulWidget {
-  const _DialogBatal();
-
-  @override
-  State<_DialogBatal> createState() => _DialogBatalState();
-}
-
-class _DialogBatalState extends State<_DialogBatal> {
-  String? _pilihan;
-  final _lainnya = TextEditingController();
-
-  @override
-  void dispose() {
-    _lainnya.dispose();
-    super.dispose();
-  }
-
-  String? get _alasan {
-    if (_pilihan == null) return null;
-    if (_pilihan != 'Lainnya') return _pilihan;
-    final teks = _lainnya.text.trim();
-    return teks.isEmpty ? null : teks;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    return Dialog(
-      backgroundColor: p.surface,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(AppSpace.pageMargin),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 358),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Batalkan pesanan?', style: text.headlineSmall),
-              const SizedBox(height: AppSpace.xxs),
-              Text(
-                'Pencarian montir dihentikan. Kamu tidak dikenai biaya. Pilih alasannya:',
-                style: text.bodyMedium?.copyWith(color: p.textSecondary),
-              ),
-              const SizedBox(height: AppSpace.md),
-              RadioGroup<String>(
-                groupValue: _pilihan,
-                onChanged: (v) => setState(() => _pilihan = v),
-                child: Column(
-                  children: [
-                    for (final a in _alasanBatal) ...[
-                      _PilihanAlasan(
-                        teks: a,
-                        dipilih: _pilihan == a,
-                        onTap: () => setState(() => _pilihan = a),
-                      ),
-                      const SizedBox(height: AppSpace.xs),
-                    ],
-                  ],
-                ),
-              ),
-              if (_pilihan == 'Lainnya')
-                TextField(
-                  controller: _lainnya,
-                  autofocus: true,
-                  maxLength: 200,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(hintText: 'Tulis alasanmu'),
-                ),
-              const SizedBox(height: AppSpace.xs),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Tidak, Lanjutkan'),
-              ),
-              const SizedBox(height: AppSpace.xxs),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: p.danger,
-                  minimumSize: const Size.fromHeight(AppSpace.touchTarget),
-                  textStyle: text.labelLarge,
-                ),
-                onPressed: _alasan == null
-                    ? null
-                    : () => Navigator.of(context).pop(_alasan),
-                child: const Text('Ya, Batalkan'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Satu alasan batal: kotak bergaris, dipilih = garis & tint oranye.
-class _PilihanAlasan extends StatelessWidget {
-  const _PilihanAlasan({
-    required this.teks,
-    required this.dipilih,
-    required this.onTap,
-  });
-
-  final String teks;
-  final bool dipilih;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final bentuk = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      side: BorderSide(color: dipilih ? p.brand : p.border),
-    );
-    return Material(
-      color: dipilih ? p.brandTint : p.surface,
-      shape: bentuk,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: bentuk,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSpace.touchTarget),
-          child: Row(
-            children: [
-              Radio<String>(value: teks),
-              Expanded(
-                child: Text(
-                  teks,
-                  style: dipilih
-                      ? text.titleSmall
-                      : text.bodyMedium?.copyWith(color: p.navy),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Kerangka layar hasil: tombol kembali, ilustrasi, judul, penjelasan, lalu
@@ -845,7 +695,9 @@ class _Dibatalkan extends StatelessWidget {
 }
 
 class _Ditemukan extends StatelessWidget {
-  const _Ditemukan();
+  const _Ditemukan({required this.order});
+
+  final Order order;
 
   @override
   Widget build(BuildContext context) {
@@ -858,8 +710,11 @@ class _Ditemukan extends StatelessWidget {
       isi: 'Montir sedang bersiap menuju lokasimu. Kamu bayar setelah pekerjaan selesai.',
       tombol: [
         PrimaryButton(
-          label: 'Lihat Pesanan',
-          onPressed: () => tampilkanSegeraHadir(context, 'Lacak montir'),
+          label: 'Lacak Montir',
+          icon: AppIcons.mapTrifold,
+          onPressed: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => LacakMontirScreen(order: order)),
+          ),
         ),
       ],
     );
