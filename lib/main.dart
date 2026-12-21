@@ -6,13 +6,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/env.dart';
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
+import 'providers/lokasi_provider.dart';
 import 'providers/onboarding_provider.dart';
+import 'providers/pesanan_aktif_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/shared/auth_gate.dart';
 import 'screens/shared/setup_supabase_screen.dart';
 import 'services/auth_service.dart';
+import 'services/catalog_service.dart';
 import 'services/location_service.dart';
+import 'services/order_service.dart';
 import 'services/profile_service.dart';
+import 'services/vehicle_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,27 +27,59 @@ Future<void> main() async {
   // Tanpa kunci, aplikasi menampilkan petunjuk setup (bukan crash).
   ProfileService? profil;
   AuthProvider? auth;
+  Layanan? layanan;
   if (Env.isSupabaseConfigured) {
     // Kunci "anon" lama maupun "publishable" baru dari dashboard sama-sama bisa dipakai.
-    await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
+    await Supabase.initialize(
+      url: Env.supabaseUrl,
+      publishableKey: Env.supabaseAnonKey,
+    );
     final client = Supabase.instance.client;
     profil = ProfileService(client);
     auth = AuthProvider(AuthService(client), profil);
+    layanan = Layanan(
+      katalog: CatalogService(client),
+      kendaraan: VehicleService(client),
+      pesanan: OrderService(client),
+    );
   }
 
   // Notifikasi lokal diinisialisasi di sini mulai M4.
 
-  runApp(MontirGoApp(prefs: prefs, auth: auth, profil: profil));
+  runApp(
+    MontirGoApp(prefs: prefs, auth: auth, profil: profil, layanan: layanan),
+  );
+}
+
+/// Service data pesanan yang dipakai alur pelanggan & mitra.
+class Layanan {
+  const Layanan({
+    required this.katalog,
+    required this.kendaraan,
+    required this.pesanan,
+  });
+
+  final CatalogService katalog;
+  final VehicleService kendaraan;
+  final OrderService pesanan;
 }
 
 class MontirGoApp extends StatelessWidget {
-  const MontirGoApp({super.key, required this.prefs, this.auth, this.profil, this.lokasi});
+  const MontirGoApp({
+    super.key,
+    required this.prefs,
+    this.auth,
+    this.profil,
+    this.layanan,
+    this.lokasi,
+  });
 
   final SharedPreferences prefs;
 
   /// Null bila Supabase belum diatur. Di tes diisi versi palsu (fake).
   final AuthProvider? auth;
   final ProfileService? profil;
+  final Layanan? layanan;
 
   /// Null = LocationService sungguhan (GPS). Di tes diisi versi palsu.
   final LocationService? lokasi;
@@ -51,7 +88,8 @@ class MontirGoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = this.auth;
     final profil = this.profil;
-    final supabaseSiap = auth != null && profil != null;
+    final layanan = this.layanan;
+    final supabaseSiap = auth != null && profil != null && layanan != null;
 
     return MultiProvider(
       providers: [
@@ -61,6 +99,18 @@ class MontirGoApp extends StatelessWidget {
         if (supabaseSiap) ...[
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           Provider<ProfileService>.value(value: profil),
+          Provider<CatalogService>.value(value: layanan.katalog),
+          Provider<VehicleService>.value(value: layanan.kendaraan),
+          Provider<OrderService>.value(value: layanan.pesanan),
+          // Dipakai Beranda dan layar yang dibuka darinya (route lain), jadi
+          // dipasang di atas MaterialApp. Beranda memuat ulang saat dibuka.
+          ChangeNotifierProvider(
+            create: (context) =>
+                LokasiProvider(context.read<LocationService>()),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => PesananAktifProvider(layanan.pesanan),
+          ),
         ],
       ],
       child: Consumer<ThemeProvider>(
