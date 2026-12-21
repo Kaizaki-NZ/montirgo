@@ -93,7 +93,8 @@ ThemeData buildTheme(AppPalette p, Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      titleTextStyle: textTheme.titleLarge,
+      // DESIGN.md: judul app bar headline-sm navy.
+      titleTextStyle: textTheme.headlineSmall,
       shape: Border(bottom: BorderSide(color: p.border)),
     ),
     filledButtonTheme: FilledButtonThemeData(

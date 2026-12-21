@@ -39,7 +39,12 @@ class PrimaryButton extends StatelessWidget {
     } else if (icon != null) {
       isi = Row(
         mainAxisSize: MainAxisSize.min,
-        children: [Icon(icon, size: 20), const SizedBox(width: 8), Text(label)],
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          // Flexible: label panjang dipotong, bukan meluap, di layar sempit.
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
       );
     } else {
       isi = Text(label);
