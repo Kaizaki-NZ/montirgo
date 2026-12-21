@@ -15,6 +15,8 @@ import 'screens/shared/setup_supabase_screen.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
 import 'services/location_service.dart';
+import 'services/mitra_service.dart';
+import 'services/notification_service.dart';
 import 'services/order_service.dart';
 import 'services/profile_service.dart';
 import 'services/vehicle_service.dart';
@@ -37,14 +39,16 @@ Future<void> main() async {
     final client = Supabase.instance.client;
     profil = ProfileService(client);
     auth = AuthProvider(AuthService(client), profil);
+    final notifikasi = NotificationService();
+    await notifikasi.init();
     layanan = Layanan(
       katalog: CatalogService(client),
       kendaraan: VehicleService(client),
       pesanan: OrderService(client),
+      mitra: MitraService(client),
+      notifikasi: notifikasi,
     );
   }
-
-  // Notifikasi lokal diinisialisasi di sini mulai M4.
 
   runApp(
     MontirGoApp(prefs: prefs, auth: auth, profil: profil, layanan: layanan),
@@ -57,11 +61,15 @@ class Layanan {
     required this.katalog,
     required this.kendaraan,
     required this.pesanan,
+    required this.mitra,
+    required this.notifikasi,
   });
 
   final CatalogService katalog;
   final VehicleService kendaraan;
   final OrderService pesanan;
+  final MitraService mitra;
+  final NotificationService notifikasi;
 }
 
 class MontirGoApp extends StatelessWidget {
@@ -102,6 +110,8 @@ class MontirGoApp extends StatelessWidget {
           Provider<CatalogService>.value(value: layanan.katalog),
           Provider<VehicleService>.value(value: layanan.kendaraan),
           Provider<OrderService>.value(value: layanan.pesanan),
+          Provider<MitraService>.value(value: layanan.mitra),
+          Provider<NotificationService>.value(value: layanan.notifikasi),
           // Dipakai Beranda dan layar yang dibuka darinya (route lain), jadi
           // dipasang di atas MaterialApp. Beranda memuat ulang saat dibuka.
           ChangeNotifierProvider(

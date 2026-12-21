@@ -5,7 +5,8 @@ import '../models/order.dart';
 import '../services/order_service.dart';
 
 /// Pesanan pelanggan yang sedang berjalan, untuk kartu Pesanan Aktif di
-/// Beranda. Kartu hanya muncul bila ada pesanan aktif.
+/// Beranda. Kartu muncul bila ada pesanan aktif, atau pesanan selesai yang
+/// belum dibayar.
 class PesananAktifProvider extends ChangeNotifier {
   PesananAktifProvider(this._layanan);
 
@@ -35,7 +36,12 @@ class PesananAktifProvider extends ChangeNotifier {
           order = await _layanan.batalkan(order.id);
         } catch (_) {}
       }
-      _order = order != null && order.status.aktif ? order : null;
+      if (order != null && order.status.aktif) {
+        _order = order;
+      } else {
+        // Selesai tapi belum dibayar: kartu mengajak bayar & beri ulasan.
+        _order = await _layanan.belumDibayar();
+      }
     } catch (_) {
       // Kartu ini pelengkap: bila gagal, Beranda tetap bisa dipakai.
     } finally {
@@ -46,7 +52,9 @@ class PesananAktifProvider extends ChangeNotifier {
 
   /// Dipanggil setelah pesanan dibuat / berubah tanpa perlu memuat ulang.
   void perbarui(Order order) {
-    _order = order.status.aktif ? order : null;
+    final perluDibayar =
+        order.status == OrderStatus.completed && !order.sudahDibayar;
+    _order = order.status.aktif || perluDibayar ? order : null;
     notifyListeners();
   }
 }

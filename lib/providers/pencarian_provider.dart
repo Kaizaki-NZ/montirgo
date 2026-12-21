@@ -1,18 +1,27 @@
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../core/constants.dart';
 import '../core/pesan_error.dart';
 import '../models/order.dart';
+import '../services/notification_service.dart';
 import '../services/order_service.dart';
 
 /// Layar Mencari Montir (23): memantau pesanan secara realtime dan menghitung
 /// mundur 3 menit. Hitung mundur dihitung di aplikasi (desain teknis 2.1);
 /// saat habis, aplikasi meminta database membatalkan dengan alasan no_partner.
 class PencarianProvider extends ChangeNotifier {
-  PencarianProvider(this._layanan, Order awal) : _order = awal {
+  PencarianProvider(
+    this._layanan,
+    Order awal, {
+    NotificationService? notifikasi,
+  }) : _notifikasi = notifikasi,
+       _order = awal {
     _batas = _hitungBatas(awal);
     _sub = _layanan
         .pantau(awal.id)
@@ -26,6 +35,7 @@ class PencarianProvider extends ChangeNotifier {
   }
 
   final OrderService _layanan;
+  final NotificationService? _notifikasi;
   late final StreamSubscription<Order> _sub;
   late final Timer _detik;
 
@@ -57,6 +67,16 @@ class PencarianProvider extends ChangeNotifier {
     // Baris realtime tidak membawa nama paket & kendaraan; ambil dari yang lama.
     final baru = masuk.lengkapiDari(_order);
     final batasBerubah = baru.searchExpiresAt != _order.searchExpiresAt;
+    final baruDiterima =
+        _order.status == OrderStatus.searching && baru.status.ditangani;
+    if (baruDiterima) {
+      HapticFeedback.mediumImpact();
+      _notifikasi?.tampilkan(
+        id: baru.id.hashCode,
+        judul: 'Montir ditemukan!',
+        isi: 'Montir menerima pesananmu dan bersiap berangkat.',
+      );
+    }
     _order = baru;
     final masihMencari = baru.status == OrderStatus.searching;
     if (batasBerubah && masihMencari) {
