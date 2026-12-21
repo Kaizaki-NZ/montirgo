@@ -10,7 +10,11 @@ class ProfileService {
   final SupabaseClient _client;
 
   Future<Profile> ambil(String userId) async {
-    final baris = await _client.from('profiles').select().eq('id', userId).single();
+    final baris = await _client
+        .from('profiles')
+        .select()
+        .eq('id', userId)
+        .single();
     return Profile.fromMap(baris);
   }
 
@@ -22,7 +26,7 @@ class ProfileService {
         .select()
         .eq('role', 'partner')
         .eq('verification_status', 'pending_verification')
-        .order('created_at');
+        .order('created_at', ascending: true); // bawaan supabase-dart: menurun
     return baris.map(Profile.fromMap).toList();
   }
 }
