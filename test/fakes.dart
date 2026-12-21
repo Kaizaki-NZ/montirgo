@@ -8,6 +8,8 @@ import 'package:montirgo/models/permintaan_darurat.dart';
 import 'package:montirgo/models/service_package.dart';
 import 'package:montirgo/models/vehicle.dart';
 import 'package:montirgo/services/catalog_service.dart';
+import 'package:montirgo/services/mitra_service.dart';
+import 'package:montirgo/services/notification_service.dart';
 import 'package:montirgo/services/order_service.dart';
 import 'package:montirgo/services/vehicle_service.dart';
 
@@ -143,6 +145,15 @@ const budi = Profile(
   verificationStatus: VerificationStatus.verified,
   ratingAvg: 4.67,
 );
+const budiOnline = Profile(
+  id: 'u-budi',
+  fullName: 'Budi Santoso',
+  role: UserRole.partner,
+  partnerType: PartnerType.montir,
+  verificationStatus: VerificationStatus.verified,
+  ratingAvg: 4.67,
+  isOnline: true,
+);
 const dedi = Profile(
   id: 'u-dedi',
   fullName: 'Dedi Kurniawan',
@@ -246,8 +257,7 @@ class FakeOrderService implements OrderService {
       estimatedPrice: harga,
       searchExpiresAt: clock.now().add(const Duration(minutes: 3)),
       createdAt: clock.now(),
-      namaPaket: namaPaket,
-      jenisKendaraan: jenis,
+      relasi: RelasiOrder(namaPaket: namaPaket, jenisKendaraan: jenis),
     );
     pesanan[o.id] = o;
     return o;
@@ -291,17 +301,26 @@ class FakeOrderService implements OrderService {
   /// Meniru mitra menerima pesanan (dikirim lewat aliran realtime).
   void terimaOlehMitra(String id) => _ubah(id, OrderStatus.accepted);
 
+  /// Meniru mitra memajukan status (realtime ke pelanggan).
+  void ubahOlehMitra(String id, OrderStatus status) => _ubah(id, status);
+
   void _ubah(
     String id,
     OrderStatus status, [
     CancelReason? alasan,
     String? catatan,
+    int? hargaFinal,
   ]) {
     final o = pesanan[id]!;
     final baru = Order(
       id: o.id,
       customerId: o.customerId,
-      partnerId: status == OrderStatus.accepted ? 'u-budi' : null,
+      partnerId: status.ditangani || status == OrderStatus.completed
+          ? 'u-budi'
+          : null,
+      finalPrice: hargaFinal ?? o.finalPrice,
+      proofPhotoPath: status == OrderStatus.completed ? '${o.id}/proof.jpg' : null,
+      completedAt: status == OrderStatus.completed ? clock.now() : null,
       serviceType: o.serviceType,
       packageId: o.packageId,
       status: status,
@@ -359,4 +378,181 @@ class FakeOrderService implements OrderService {
 
   @override
   Future<int> pindahkanMitraDemo(LatLng lokasi) async => 0;
+
+  // ---- M4: mitra, pelacakan, bayar, ulasan --------------------------------
+
+  final _perubahan = StreamController<void>.broadcast();
+  final _posisi = StreamController<LatLng?>.broadcast();
+  final posisiTerkirim = <LatLng>[];
+  final ulasan = <(String, int, String?)>[];
+
+  /// Order terbuka yang terlihat mitra (meniru RLS: searching & belum habis).
+  @override
+  Future<List<Order>> orderTerbuka() async => pesanan.values
+      .where(
+        (o) =>
+            o.status == OrderStatus.searching &&
+            o.partnerId == null &&
+            o.searchExpiresAt!.isAfter(clock.now()),
+      )
+      .toList();
+
+  /// Meniru pelanggan membuat order baru yang terlihat mitra.
+  Order tambahOrderTerbuka({String paketId = 'p-ban-m', int harga = 31000}) {
+    final o = _baru(
+      customerId: rina.id,
+      packageId: paketId,
+      lokasi: const LatLng(-7.7960, 110.3700),
+      alamat: 'Jl. Malioboro',
+      kendala: 'Ban bocor',
+      harga: harga,
+      namaPaket: 'Ban bocor (motor)',
+      jenis: VehicleType.motor,
+    );
+    _perubahan.add(null);
+    return o;
+  }
+
+  @override
+  Stream<void> perubahanOrder() => _perubahan.stream;
+
+  @override
+  Future<Order?> aktifMitra(String partnerId) async {
+    final aktif = pesanan.values
+        .where((o) => o.partnerId == partnerId && o.status.ditangani)
+        .toList();
+    return aktif.isEmpty ? null : aktif.last;
+  }
+
+  @override
+  Future<List<Order>> daftarMitra(String partnerId) async =>
+      pesanan.values.where((o) => o.partnerId == partnerId).toList();
+
+  @override
+  Future<List<Order>> daftarPelanggan(String customerId) async =>
+      pesanan.values.where((o) => o.customerId == customerId).toList();
+
+  @override
+  Future<Order> terima(String orderId) async {
+    final o = pesanan[orderId]!;
+    if (o.status != OrderStatus.searching) {
+      throw const PostgrestException(
+        message: 'Order sudah diambil mitra lain.',
+        code: 'P0001',
+      );
+    }
+    _ubah(orderId, OrderStatus.accepted);
+    final baru = pesanan[orderId]!;
+    return Order.fromMap({
+      ..._keMap(baru),
+      'service_catalog': {'name': o.namaPaket, 'vehicle_type': 'motor'},
+      'vehicles': {'brand': 'Honda', 'model': 'Beat', 'plate_number': 'AB 1234 XY'},
+      'pelanggan': {'full_name': rina.fullName, 'phone': '081200000001'},
+    });
+  }
+
+  Map<String, dynamic> _keMap(Order o) => {
+    'id': o.id,
+    'customer_id': o.customerId,
+    'partner_id': o.partnerId,
+    'service_type': o.serviceType.name,
+    'package_id': o.packageId,
+    'status': o.status.nilaiDb,
+    'pickup_lat': o.pickupLat,
+    'pickup_lng': o.pickupLng,
+    'pickup_address': o.pickupAddress,
+    'issue_category': o.issueCategory,
+    'estimated_price': o.estimatedPrice,
+    'final_price': o.finalPrice,
+    'search_expires_at': o.searchExpiresAt?.toUtc().toIso8601String(),
+    'created_at': o.createdAt.toUtc().toIso8601String(),
+  };
+
+  @override
+  Future<Order> ubahStatus(
+    String orderId,
+    OrderStatus status, {
+    int? hargaFinal,
+    String? pathBukti,
+    int? odometerKm,
+  }) async {
+    _ubah(orderId, status, null, null, hargaFinal);
+    return pesanan[orderId]!;
+  }
+
+  @override
+  Future<String> unggahBukti(String orderId, Uint8List foto) async =>
+      '$orderId/proof.jpg';
+
+  @override
+  Future<String> urlFoto(String path) async => 'https://contoh.test/$path';
+
+  @override
+  Future<void> kirimPosisi(String orderId, String partnerId, LatLng p) async {
+    posisiTerkirim.add(p);
+    _posisi.add(p);
+  }
+
+  @override
+  Stream<LatLng?> pantauPosisiMitra(String orderId) => _posisi.stream;
+
+  @override
+  Future<Order> bayar(String orderId, PaymentMethod metode) async {
+    final o = pesanan[orderId]!;
+    final baru = Order.fromMap({
+      ..._keMap(o),
+      'payment_status': 'paid',
+      'payment_method': metode.name,
+    }).lengkapiDari(o);
+    pesanan[orderId] = baru;
+    return baru;
+  }
+
+  @override
+  Future<void> kirimUlasan(Order order, int rating, String? komentar) async {
+    ulasan.add((order.id, rating, komentar));
+  }
+
+  @override
+  Future<Order?> belumDibayar() async => null;
+}
+
+/// Pengganti MitraService: status online & layanan di memori.
+class FakeMitraService implements MitraService {
+  final online = <String, bool>{};
+  final presence = <String, LatLng>{};
+  Set<String> layanan = const {};
+
+  @override
+  Future<void> aturOnline(String partnerId, {required bool online}) async {
+    this.online[partnerId] = online;
+  }
+
+  @override
+  Future<void> kirimPresence(String partnerId, LatLng posisi) async {
+    presence[partnerId] = posisi;
+  }
+
+  @override
+  Future<Set<String>> layananSaya(String partnerId) async => layanan;
+}
+
+/// Notifikasi di tes cukup dicatat.
+class FakeNotificationService implements NotificationService {
+  final tampil = <String>[];
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> mintaIzin() async {}
+
+  @override
+  Future<void> tampilkan({
+    required int id,
+    required String judul,
+    required String isi,
+  }) async {
+    tampil.add('$judul: $isi');
+  }
 }

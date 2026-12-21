@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:montirgo/core/estimasi.dart';
 import 'package:montirgo/core/uuid.dart';
 import 'package:montirgo/main.dart';
@@ -52,6 +53,8 @@ Future<UjiDarurat> bukaBeranda(
         katalog: FakeCatalogService(),
         kendaraan: kendaraan,
         pesanan: pesanan,
+        mitra: FakeMitraService(),
+        notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,
     ),
@@ -202,8 +205,10 @@ void main() {
       finalPrice: 85000,
       createdAt: DateTime(2026, 12, 12),
       completedAt: DateTime(2026, 12, 12, 10),
-      namaPaket: 'Ganti Oli & Cek Rem',
-      namaKendaraan: 'Honda Beat',
+      relasi: const RelasiOrder(
+        namaPaket: 'Ganti Oli & Cek Rem',
+        namaKendaraan: 'Honda Beat',
+      ),
     );
     // Muat ulang ringkasan Beranda: buka form lalu kembali.
     await tester.tap(find.text('Darurat'));
@@ -353,7 +358,7 @@ void main() {
     expect(find.text('3:00'), findsOneWidget);
   });
 
-  testWidgets('mitra menerima → Montir ditemukan, tombol Lihat Pesanan', (
+  testWidgets('mitra menerima → Lacak → selesai → Bayar & Kirim Ulasan', (
     tester,
   ) async {
     final uji = await bukaBeranda(tester);
@@ -364,7 +369,40 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Montir ditemukan!'), findsOneWidget);
-    expect(find.text('Lihat Pesanan'), findsOneWidget);
+
+    await tester.tap(find.text('Lacak Montir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Montir bersiap berangkat'), findsOneWidget);
+    expect(find.text('Batalkan Pesanan'), findsOneWidget);
+
+    uji.pesanan.ubahOlehMitra('o-1', OrderStatus.onTheWay);
+    await tester.pump();
+    await uji.pesanan.kirimPosisi('o-1', 'u-budi', const LatLng(-7.80, 110.37));
+    await tester.pump();
+    expect(find.textContaining('Montir tiba ±'), findsOneWidget);
+
+    uji.pesanan.ubahOlehMitra('o-1', OrderStatus.inProgress);
+    await tester.pump();
+    expect(find.text('Montir sedang mengerjakan'), findsOneWidget);
+    expect(find.text('Batalkan Pesanan'), findsNothing);
+
+    uji.pesanan.ubahStatus('o-1', OrderStatus.completed, hargaFinal: 40000);
+    await tester.pumpAndSettle();
+    expect(find.text('Pembayaran & Ulasan'), findsOneWidget);
+    expect(find.text('Rp40.000'), findsOneWidget);
+    expect(find.textContaining('lebih dari 20%'), findsOneWidget);
+
+    final kirim = find.widgetWithText(FilledButton, 'Bayar & Kirim Ulasan');
+    expect(tester.widget<FilledButton>(kirim).onPressed, isNull);
+    await tester.tap(find.text('Tunai'));
+    await tester.tap(find.byTooltip('5 bintang'));
+    await tester.pump();
+    await tester.tap(kirim);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Terima kasih!'), findsOneWidget);
+    expect(uji.pesanan.pesanan['o-1']!.sudahDibayar, isTrue);
+    expect(uji.pesanan.ulasan.single.$2, 5);
   });
 
   testWidgets('kembali dari Mencari: kartu Pesanan Aktif di Beranda', (

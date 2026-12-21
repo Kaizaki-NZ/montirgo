@@ -45,6 +45,8 @@ Future<(FakeAuthService, FakeLocationService)> jalankan(
         katalog: FakeCatalogService(),
         kendaraan: FakeVehicleService(),
         pesanan: FakeOrderService(),
+        mitra: FakeMitraService(),
+        notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,
     ),
