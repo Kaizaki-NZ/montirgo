@@ -1,3 +1,5 @@
+import '../core/constants.dart';
+import 'profile.dart';
 import 'service_package.dart';
 import 'vehicle.dart';
 
@@ -21,13 +23,42 @@ enum OrderStatus {
     _ => OrderStatus.values.byName(nilai),
   };
 
+  /// Nilai di database (snake_case), untuk RPC update_order_status.
+  String get nilaiDb => switch (this) {
+    OrderStatus.onTheWay => 'on_the_way',
+    OrderStatus.inProgress => 'in_progress',
+    _ => name,
+  };
+
   /// Pesanan masih berjalan (tampil di kartu Pesanan Aktif).
   bool get aktif =>
       this != OrderStatus.completed && this != OrderStatus.cancelled;
+
+  /// Sudah ada mitra yang menangani dan belum selesai.
+  bool get ditangani =>
+      this == OrderStatus.accepted ||
+      this == OrderStatus.onTheWay ||
+      this == OrderStatus.inProgress;
+
+  /// Pelanggan & mitra masih boleh membatalkan (sebelum dikerjakan).
+  bool get bisaDibatalkan =>
+      this == OrderStatus.searching ||
+      this == OrderStatus.accepted ||
+      this == OrderStatus.onTheWay;
 }
 
 /// Alasan batal, sama dengan kolom cancel_reason.
 enum CancelReason { customer, noPartner, partnerDeclined }
+
+/// Metode bayar (simulasi). UI selalu menulis "Tunai / Digital".
+enum PaymentMethod {
+  cash('Tunai'),
+  digital('Digital');
+
+  const PaymentMethod(this.label);
+
+  final String label;
+}
 
 /// Satu pesanan (tabel orders). Hanya kolom yang dipakai aplikasi.
 class Order {
@@ -46,16 +77,21 @@ class Order {
     this.issueCategory,
     this.issueDescription,
     this.issuePhotoPath,
+    this.proofPhotoPath,
+    this.odometerKm,
     this.distanceKm,
     this.estimatedPrice,
     this.finalPrice,
+    this.platformFee,
+    this.partnerEarning,
+    this.paymentMethod,
+    this.sudahDibayar = false,
     this.searchExpiresAt,
     this.cancelReason,
     this.cancelNote,
-    this.namaPaket,
-    this.jenisKendaraan,
-    this.namaKendaraan,
+    this.acceptedAt,
     this.completedAt,
+    this.relasi = const RelasiOrder(),
   });
 
   final String id;
@@ -71,55 +107,86 @@ class Order {
   final String? issueCategory;
   final String? issueDescription;
   final String? issuePhotoPath;
+  final String? proofPhotoPath;
+  final int? odometerKm;
   final double? distanceKm;
   final int? estimatedPrice;
   final int? finalPrice;
+  final int? platformFee;
+  final int? partnerEarning;
+  final PaymentMethod? paymentMethod;
+  final bool sudahDibayar;
   final DateTime? searchExpiresAt;
   final CancelReason? cancelReason;
   final String? cancelNote;
   final DateTime createdAt;
+  final DateTime? acceptedAt;
   final DateTime? completedAt;
 
-  /// Dari relasi service_catalog / vehicles (hanya ada bila di-select
-  /// dengan embed; baris realtime tidak membawanya).
-  final String? namaPaket;
-  final VehicleType? jenisKendaraan;
-  final String? namaKendaraan;
+  /// Data dari tabel lain (paket, kendaraan, pelanggan, mitra, ulasan).
+  /// Hanya ada bila di-select dengan embed; baris realtime tidak membawanya.
+  final RelasiOrder relasi;
+
+  String? get namaPaket => relasi.namaPaket;
+  VehicleType? get jenisKendaraan => relasi.jenisKendaraan;
+  String? get namaKendaraan => relasi.namaKendaraan;
 
   /// Judul singkat: kendala yang dipilih, atau nama paket.
   String get judul => issueCategory ?? namaPaket ?? serviceType.label;
 
+  /// Estimasi pendapatan bersih mitra (90%) dari estimasi harga.
+  int? get estimasiPendapatanMitra => estimatedPrice == null
+      ? null
+      : estimatedPrice! - (estimatedPrice! * kPotonganAplikasi).round();
+
+  /// Harga final berbeda > 20% dari estimasi: pelanggan diberi catatan.
+  bool get hargaJauhDariEstimasi {
+    final est = estimatedPrice, fin = finalPrice;
+    if (est == null || fin == null || est == 0) return false;
+    return (fin - est).abs() / est > 0.2;
+  }
+
   /// Salinan dengan info relasi dari [lama] bila baris ini tidak membawanya
   /// (mis. pembaruan realtime).
   Order lengkapiDari(Order lama) {
-    if (namaPaket != null || lama.id != id) return this;
-    return Order(
-      id: id,
-      customerId: customerId,
-      partnerId: partnerId,
-      vehicleId: vehicleId,
-      serviceType: serviceType,
-      packageId: packageId,
-      status: status,
-      pickupLat: pickupLat,
-      pickupLng: pickupLng,
-      pickupAddress: pickupAddress,
-      issueCategory: issueCategory,
-      issueDescription: issueDescription,
-      issuePhotoPath: issuePhotoPath,
-      distanceKm: distanceKm,
-      estimatedPrice: estimatedPrice,
-      finalPrice: finalPrice,
-      searchExpiresAt: searchExpiresAt,
-      cancelReason: cancelReason,
-      cancelNote: cancelNote,
-      createdAt: createdAt,
-      completedAt: completedAt,
-      namaPaket: lama.namaPaket,
-      jenisKendaraan: lama.jenisKendaraan,
-      namaKendaraan: lama.namaKendaraan,
-    );
+    if (lama.id != id || !relasi.kosong) return this;
+    return _salin(relasi: lama.relasi);
   }
+
+  Order _salin({required RelasiOrder relasi}) => Order(
+    id: id,
+    customerId: customerId,
+    partnerId: partnerId,
+    vehicleId: vehicleId,
+    serviceType: serviceType,
+    packageId: packageId,
+    status: status,
+    pickupLat: pickupLat,
+    pickupLng: pickupLng,
+    pickupAddress: pickupAddress,
+    issueCategory: issueCategory,
+    issueDescription: issueDescription,
+    issuePhotoPath: issuePhotoPath,
+    proofPhotoPath: proofPhotoPath,
+    odometerKm: odometerKm,
+    distanceKm: distanceKm,
+    estimatedPrice: estimatedPrice,
+    finalPrice: finalPrice,
+    platformFee: platformFee,
+    partnerEarning: partnerEarning,
+    paymentMethod: paymentMethod,
+    sudahDibayar: sudahDibayar,
+    searchExpiresAt: searchExpiresAt,
+    cancelReason: cancelReason,
+    cancelNote: cancelNote,
+    createdAt: createdAt,
+    acceptedAt: acceptedAt,
+    completedAt: completedAt,
+    relasi: relasi,
+  );
+
+  /// Salinan dengan penanda ulasan sudah dikirim.
+  Order denganUlasan() => _salin(relasi: relasi.denganUlasan());
 
   factory Order.fromMap(Map<String, dynamic> map) {
     return Order(
@@ -136,10 +203,20 @@ class Order {
       issueCategory: map['issue_category'] as String?,
       issueDescription: map['issue_description'] as String?,
       issuePhotoPath: map['issue_photo_path'] as String?,
+      proofPhotoPath: map['proof_photo_path'] as String?,
+      odometerKm: map['odometer_km'] as int?,
       // numeric dari Postgres bisa datang sebagai int, double, atau string.
-      distanceKm: _angka(map['distance_km']),
+      distanceKm: angkaDb(map['distance_km']),
       estimatedPrice: map['estimated_price'] as int?,
       finalPrice: map['final_price'] as int?,
+      platformFee: map['platform_fee'] as int?,
+      partnerEarning: map['partner_earning'] as int?,
+      paymentMethod: switch (map['payment_method']) {
+        'cash' => PaymentMethod.cash,
+        'digital' => PaymentMethod.digital,
+        _ => null,
+      },
+      sudahDibayar: map['payment_status'] == 'paid',
       searchExpiresAt: _waktu(map['search_expires_at']),
       cancelReason: switch (map['cancel_reason']) {
         'customer' => CancelReason.customer,
@@ -149,30 +226,98 @@ class Order {
       },
       cancelNote: map['cancel_note'] as String?,
       createdAt: _waktu(map['created_at']) ?? DateTime.now(),
+      acceptedAt: _waktu(map['accepted_at']),
       completedAt: _waktu(map['completed_at']),
-      namaPaket: switch (map['service_catalog']) {
-        Map m => m['name'] as String?,
-        _ => null,
-      },
-      jenisKendaraan: switch (map['service_catalog']) {
-        Map m when m['vehicle_type'] is String => VehicleType.dari(
-          m['vehicle_type'] as String,
-        ),
-        _ => null,
-      },
-      namaKendaraan: switch (map['vehicles']) {
-        Map m => '${m['brand']} ${m['model']}',
-        _ => null,
-      },
+      relasi: RelasiOrder.fromMap(map),
     );
   }
 
-  static double? _angka(Object? nilai) => switch (nilai) {
-    num n => n.toDouble(),
-    String s => double.tryParse(s),
-    _ => null,
-  };
-
   static DateTime? _waktu(Object? nilai) =>
       nilai is String ? DateTime.parse(nilai).toLocal() : null;
+}
+
+/// numeric dari Postgres bisa datang sebagai int, double, atau string.
+double? angkaDb(Object? nilai) => switch (nilai) {
+  num n => n.toDouble(),
+  String s => double.tryParse(s),
+  _ => null,
+};
+
+/// Info pesanan dari tabel lain lewat embed PostgREST. RLS menentukan apa
+/// yang terbaca: mitra baru melihat nama & HP pelanggan setelah menerima order.
+class RelasiOrder {
+  const RelasiOrder({
+    this.namaPaket,
+    this.jenisKendaraan,
+    this.namaKendaraan,
+    this.platNomor,
+    this.namaPelanggan,
+    this.hpPelanggan,
+    this.namaMitra,
+    this.hpMitra,
+    this.ratingMitra,
+    this.tipeMitra,
+    this.punyaUlasan = false,
+  });
+
+  final String? namaPaket;
+  final VehicleType? jenisKendaraan;
+  final String? namaKendaraan;
+  final String? platNomor;
+  final String? namaPelanggan;
+  final String? hpPelanggan;
+  final String? namaMitra;
+  final String? hpMitra;
+  final double? ratingMitra;
+  final PartnerType? tipeMitra;
+  final bool punyaUlasan;
+
+  bool get kosong => namaPaket == null;
+
+  RelasiOrder denganUlasan() => RelasiOrder(
+    namaPaket: namaPaket,
+    jenisKendaraan: jenisKendaraan,
+    namaKendaraan: namaKendaraan,
+    platNomor: platNomor,
+    namaPelanggan: namaPelanggan,
+    hpPelanggan: hpPelanggan,
+    namaMitra: namaMitra,
+    hpMitra: hpMitra,
+    ratingMitra: ratingMitra,
+    tipeMitra: tipeMitra,
+    punyaUlasan: true,
+  );
+
+  factory RelasiOrder.fromMap(Map<String, dynamic> map) {
+    final paket = map['service_catalog'];
+    final kendaraan = map['vehicles'];
+    final pelanggan = map['pelanggan'];
+    final mitra = map['mitra'];
+    final ulasan = map['reviews'];
+    return RelasiOrder(
+      namaPaket: paket is Map ? paket['name'] as String? : null,
+      jenisKendaraan: paket is Map && paket['vehicle_type'] is String
+          ? VehicleType.dari(paket['vehicle_type'] as String)
+          : null,
+      namaKendaraan: kendaraan is Map
+          ? '${kendaraan['brand']} ${kendaraan['model']}'
+          : null,
+      platNomor: kendaraan is Map ? kendaraan['plate_number'] as String? : null,
+      namaPelanggan: pelanggan is Map ? pelanggan['full_name'] as String? : null,
+      hpPelanggan: pelanggan is Map ? pelanggan['phone'] as String? : null,
+      namaMitra: mitra is Map ? mitra['full_name'] as String? : null,
+      hpMitra: mitra is Map ? mitra['phone'] as String? : null,
+      ratingMitra: mitra is Map ? angkaDb(mitra['rating_avg']) : null,
+      tipeMitra: mitra is Map && mitra['partner_type'] is String
+          ? PartnerType.values.byName(mitra['partner_type'] as String)
+          : null,
+      // Satu ulasan per order (order_id unik): PostgREST mengirim objek,
+      // versi lama mengirim list.
+      punyaUlasan: switch (ulasan) {
+        Map _ => true,
+        List l => l.isNotEmpty,
+        _ => false,
+      },
+    );
+  }
 }

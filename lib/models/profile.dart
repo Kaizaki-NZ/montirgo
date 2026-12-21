@@ -1,3 +1,5 @@
+import 'vehicle.dart';
+
 /// Peran akun. Sama dengan enum `user_role` di supabase/schema.sql.
 enum UserRole { customer, partner, admin }
 
@@ -32,6 +34,8 @@ class Profile {
     this.ratingCount = 0,
     this.verificationStatus,
     this.isProbation = false,
+    this.serviceRadiusKm = 10,
+    this.vehicleTypes = const {VehicleType.motor, VehicleType.mobil},
   });
 
   final String id;
@@ -46,6 +50,10 @@ class Profile {
   final int ratingCount;
   final VerificationStatus? verificationStatus;
   final bool isProbation;
+
+  /// Radius kerja mitra (km, 3–20) dan jenis kendaraan yang dilayani.
+  final int serviceRadiusKm;
+  final Set<VehicleType> vehicleTypes;
 
   bool get isVerifiedPartner =>
       role == UserRole.partner && verificationStatus == VerificationStatus.verified;
@@ -73,6 +81,11 @@ class Profile {
       ratingCount: (map['rating_count'] as int?) ?? 0,
       verificationStatus: _statusDariDb(map['verification_status'] as String?),
       isProbation: (map['is_probation'] as bool?) ?? false,
+      serviceRadiusKm: (map['service_radius_km'] as int?) ?? 10,
+      vehicleTypes: switch (map['vehicle_types']) {
+        List l => {for (final v in l) VehicleType.dari(v as String)},
+        _ => const {VehicleType.motor, VehicleType.mobil},
+      },
     );
   }
 

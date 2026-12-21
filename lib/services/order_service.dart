@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:latlong2/latlong.dart';
@@ -33,9 +34,15 @@ class OrderService {
     'in_progress',
   ];
 
-  /// Kolom pesanan + nama paket, jenis kendaraan paket, dan nama kendaraan.
+  /// Kolom pesanan + paket, kendaraan, pelanggan, mitra, dan ulasan. RLS
+  /// menyaring embed: mis. mitra belum melihat pelanggan sebelum menerima.
+  /// Tabel profiles dirujuk dua kali, jadi nama foreign key-nya disebut.
   static const _kolom =
-      '*, service_catalog(name, vehicle_type), vehicles(brand, model)';
+      '*, service_catalog(name, vehicle_type), '
+      'vehicles(brand, model, plate_number), '
+      'pelanggan:profiles!orders_customer_id_fkey(full_name, phone), '
+      'mitra:profiles!orders_partner_id_fkey(full_name, phone, rating_avg, partner_type), '
+      'reviews(id)';
 
   /// Membuat pesanan Darurat berstatus `searching`. Trigger database mengisi
   /// status dan batas waktu pencarian (3 menit), jadi nilai dari aplikasi
@@ -149,6 +156,198 @@ class OrderService {
         .limit(1)
         .maybeSingle();
     return baris == null ? null : Order.fromMap(baris);
+  }
+
+  /// Pesanan selesai yang belum dibayar (terbaru), supaya Beranda bisa
+  /// mengajak "Bayar & Kirim Ulasan" bila layar Lacak sempat ditutup.
+  Future<Order?> belumDibayar() async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('status', 'completed')
+        .eq('payment_status', 'unpaid')
+        .order('completed_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return baris == null ? null : Order.fromMap(baris);
+  }
+
+  /// Riwayat pesanan pelanggan (tab Pesanan), terbaru dulu.
+  Future<List<Order>> daftarPelanggan(String customerId) async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('customer_id', customerId)
+        .order('created_at', ascending: false)
+        .limit(50);
+    return baris.map(Order.fromMap).toList();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sisi mitra
+  // ---------------------------------------------------------------------------
+
+  /// Order Darurat/Derek yang sedang mencari mitra. RLS hanya menampilkan
+  /// order yang cocok dengan tipe mitra, dan hanya bila mitra online.
+  Future<List<Order>> orderTerbuka() async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('status', 'searching')
+        .isFilter('partner_id', null)
+        .gt('search_expires_at', DateTime.now().toUtc().toIso8601String())
+        .order('created_at', ascending: true);
+    return baris.map(Order.fromMap).toList();
+  }
+
+  /// Memberi tahu setiap kali tabel orders berubah (realtime). Mitra lalu
+  /// memuat ulang daftar order masuk; RLS tetap menyaring isinya.
+  Stream<void> perubahanOrder() {
+    late final StreamController<void> aliran;
+    RealtimeChannel? kanal;
+    aliran = StreamController<void>(
+      onListen: () {
+        kanal = _client
+            .channel('orders-${uuidV4()}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'orders',
+              callback: (_) => aliran.add(null),
+            )
+            .subscribe();
+      },
+      onCancel: () async {
+        final k = kanal;
+        if (k != null) await _client.removeChannel(k);
+      },
+    );
+    return aliran.stream;
+  }
+
+  /// Order yang sedang ditangani mitra ini (paling baru).
+  Future<Order?> aktifMitra(String partnerId) async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('partner_id', partnerId)
+        .inFilter('status', ['accepted', 'on_the_way', 'in_progress'])
+        .order('accepted_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return baris == null ? null : Order.fromMap(baris);
+  }
+
+  /// Riwayat order mitra (tab Order & Pendapatan), terbaru dulu.
+  Future<List<Order>> daftarMitra(String partnerId) async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('partner_id', partnerId)
+        .order('created_at', ascending: false)
+        .limit(100);
+    return baris.map(Order.fromMap).toList();
+  }
+
+  /// RPC accept_order: atomik, mitra pertama yang menekan Terima menang.
+  /// Gagal dengan "Order sudah diambil mitra lain." bila kalah cepat.
+  Future<Order> terima(String orderId) async {
+    await _client.rpc('accept_order', params: {'p_order_id': orderId});
+    return ambil(orderId); // dengan nama & HP pelanggan yang kini terbaca
+  }
+
+  /// RPC update_order_status: accepted → on_the_way → in_progress → completed.
+  Future<Order> ubahStatus(
+    String orderId,
+    OrderStatus status, {
+    int? hargaFinal,
+    String? pathBukti,
+    int? odometerKm,
+  }) async {
+    final baris = await _client.rpc(
+      'update_order_status',
+      params: {
+        'p_order_id': orderId,
+        'p_new_status': status.nilaiDb,
+        'p_final_price': hargaFinal,
+        'p_proof_photo_path': pathBukti,
+        'p_odometer_km': odometerKm,
+      },
+    );
+    return Order.fromMap(Map<String, dynamic>.from(baris as Map));
+  }
+
+  /// Mengunggah foto bukti pekerjaan. Nama file unik supaya tidak perlu
+  /// izin menimpa (policy storage hanya mengizinkan insert).
+  Future<String> unggahBukti(String orderId, Uint8List foto) async {
+    final path = '$orderId/proof-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _client.storage
+        .from(_bucketFoto)
+        .uploadBinary(
+          path,
+          foto,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return path;
+  }
+
+  /// URL sementara (1 jam) untuk foto di bucket privat order-photos.
+  Future<String> urlFoto(String path) =>
+      _client.storage.from(_bucketFoto).createSignedUrl(path, 3600);
+
+  /// Mitra mengirim posisinya selama menangani order (partner_locations).
+  Future<void> kirimPosisi(
+    String orderId,
+    String partnerId,
+    LatLng posisi,
+  ) async {
+    await _client.from('partner_locations').upsert({
+      'order_id': orderId,
+      'partner_id': partnerId,
+      'lat': posisi.latitude,
+      'lng': posisi.longitude,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// Posisi mitra untuk satu order, realtime. Null sebelum mitra berangkat.
+  Stream<LatLng?> pantauPosisiMitra(String orderId) {
+    return _client
+        .from('partner_locations')
+        .stream(primaryKey: ['order_id'])
+        .eq('order_id', orderId)
+        .map(
+          (baris) => baris.isEmpty
+              ? null
+              : LatLng(
+                  (baris.first['lat'] as num).toDouble(),
+                  (baris.first['lng'] as num).toDouble(),
+                ),
+        );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Selesai: bayar (simulasi) & ulasan
+  // ---------------------------------------------------------------------------
+
+  Future<Order> bayar(String orderId, PaymentMethod metode) async {
+    await _client.rpc(
+      'pay_order',
+      params: {'p_order_id': orderId, 'p_method': metode.name},
+    );
+    return ambil(orderId);
+  }
+
+  /// Satu ulasan per order selesai; trigger database memperbarui rating mitra.
+  Future<void> kirimUlasan(Order order, int rating, String? komentar) async {
+    final teks = komentar?.trim();
+    await _client.from('reviews').insert({
+      'order_id': order.id,
+      'customer_id': order.customerId,
+      'partner_id': order.partnerId,
+      'rating': rating,
+      'comment': (teks == null || teks.isEmpty) ? null : teks,
+    });
   }
 
   /// Membatalkan lewat RPC cancel_order. Bila waktu pencarian sudah habis,
