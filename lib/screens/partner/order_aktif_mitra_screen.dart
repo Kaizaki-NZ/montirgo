@@ -1,0 +1,700 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/app_icons.dart';
+import '../../core/colors.dart';
+import '../../core/constants.dart';
+import '../../core/format.dart';
+import '../../core/theme.dart';
+import '../../models/order.dart';
+import '../../providers/order_aktif_mitra_provider.dart';
+import '../../services/location_service.dart';
+import '../../services/notification_service.dart';
+import '../../services/order_service.dart';
+import '../../widgets/ambil_foto.dart';
+import '../../widgets/dialog_batal.dart';
+import '../../widgets/error_banner.dart';
+import '../../widgets/icon_tile.dart';
+import '../../widgets/peta_osm.dart';
+import '../../widgets/primary_button.dart';
+import '../../widgets/status_chip.dart';
+
+/// Order Aktif mitra (layar 9): peta pelanggan, info order, satu tombol
+/// status besar yang labelnya selalu menyebut langkah berikutnya.
+class OrderAktifMitraScreen extends StatelessWidget {
+  const OrderAktifMitraScreen({
+    super.key,
+    required this.order,
+    required this.partnerId,
+    this.posisiAwal,
+  });
+
+  final Order order;
+  final String partnerId;
+  final LatLng? posisiAwal;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) => OrderAktifMitraProvider(
+        pesanan: context.read<OrderService>(),
+        lokasi: context.read<LocationService>(),
+        notifikasi: context.read<NotificationService>(),
+        order: order,
+        partnerId: partnerId,
+        posisiAwal: posisiAwal,
+      ),
+      child: const _Isi(),
+    );
+  }
+}
+
+class _Isi extends StatefulWidget {
+  const _Isi();
+
+  @override
+  State<_Isi> createState() => _IsiState();
+}
+
+class _IsiState extends State<_Isi> {
+  final _peta = MapController();
+  late final _kamera = PemaskanKamera(_peta);
+
+  Future<void> _tekanTombolUtama(OrderAktifMitraProvider om) async {
+    if (om.order.status == OrderStatus.inProgress) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => ChangeNotifierProvider.value(
+          value: om,
+          child: const _FormSelesai(),
+        ),
+      );
+    } else {
+      await om.majukan();
+    }
+  }
+
+  Future<void> _batalkan(OrderAktifMitraProvider om) async {
+    final alasan = await tampilkanDialogBatal(
+      context,
+      judul: 'Batalkan order ini?',
+      isi:
+          'Order dikembalikan ke pencarian supaya mitra lain bisa '
+          'mengambilnya. Pilih alasannya:',
+      daftarAlasan: alasanBatalMitra,
+    );
+    if (alasan == null || !mounted) return;
+    final berhasil = await om.batalkan(alasan);
+    if (berhasil && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Order dibatalkan dan dikembalikan ke pencarian.'),
+        ),
+      );
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.watch<OrderAktifMitraProvider>();
+    final o = om.order;
+
+    if (o.status == OrderStatus.completed) return _Selesai(order: o);
+    if (o.status == OrderStatus.cancelled ||
+        o.status == OrderStatus.searching) {
+      return _TidakAktif(order: o);
+    }
+
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final pelanggan = LatLng(o.pickupLat, o.pickupLng);
+    final mitra = om.posisi;
+    _kamera.ikuti(pelanggan, mitra);
+
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, ukuran) {
+          final tinggiPeta = ukuran.maxHeight * 0.42;
+          return SizedBox.expand(
+            child: Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: tinggiPeta,
+                  child: PetaOsm(
+                    controller: _peta,
+                    pusatAwal: pelanggan,
+                    zoomAwal: 15,
+                    tampilkanAtribusi: false,
+                    penanda: [
+                      penandaTujuan(context, pelanggan),
+                      if (mitra != null) penandaMitra(context, mitra),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  top: tinggiPeta - 52,
+                  right: AppSpace.sm,
+                  child: const AtribusiOsm(),
+                ),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.sm),
+                    child: IconButton.filled(
+                      tooltip: 'Kembali',
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size.square(AppSpace.touchTarget),
+                        backgroundColor: p.surface,
+                        foregroundColor: p.navy,
+                        side: BorderSide(color: p.border),
+                      ),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(AppIcons.arrowLeft),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  top: tinggiPeta - 24,
+                  child: Material(
+                    color: p.surface,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.xl),
+                      ),
+                    ),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.pageMargin,
+                        AppSpace.lg,
+                        AppSpace.pageMargin,
+                        AppSpace.lg,
+                      ),
+                      children: [
+                        Wrap(
+                          spacing: AppSpace.xs,
+                          runSpacing: AppSpace.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            StatusChip(
+                              label: o.status.label,
+                              tone: ChipTone.navy,
+                              icon: AppIcons.clockCountdown,
+                            ),
+                            if (kShowDemoTools &&
+                                o.status == OrderStatus.onTheWay)
+                              ActionChip(
+                                avatar: Icon(
+                                  om.sedangSimulasi
+                                      ? AppIcons.pause
+                                      : AppIcons.play,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  om.sedangSimulasi
+                                      ? 'Simulasi berjalan…'
+                                      : 'Demo: Simulasi Perjalanan',
+                                ),
+                                onPressed: om.sedangSimulasi
+                                    ? null
+                                    : om.mulaiSimulasi,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpace.md),
+                        _KartuPelanggan(order: o),
+                        const SizedBox(height: AppSpace.md),
+                        _BarisInfo(
+                          ikon: AppIcons.wallet,
+                          label: 'Estimasi pendapatanmu',
+                          nilai: o.estimasiPendapatanMitra == null
+                              ? '-'
+                              : formatRupiah(o.estimasiPendapatanMitra!),
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                        Container(
+                          padding: const EdgeInsets.all(AppSpace.sm),
+                          decoration: BoxDecoration(
+                            color: p.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(AppIcons.info, color: p.textSecondary),
+                              const SizedBox(width: AppSpace.xs),
+                              Expanded(
+                                child: Text(
+                                  'Langkah berikutnya: ${om.langkahBerikutnya}',
+                                  style: text.bodyMedium?.copyWith(
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (om.galat != null) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          ErrorBanner(pesan: om.galat!),
+                        ],
+                        if (o.status.bisaDibatalkan) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: p.danger,
+                              minimumSize: const Size.fromHeight(
+                                AppSpace.touchTarget,
+                              ),
+                            ),
+                            onPressed: om.memproses
+                                ? null
+                                : () => _batalkan(om),
+                            child: const Text('Batalkan Order'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      bottomNavigationBar: om.labelTombol == null
+          ? null
+          : _BarBawah(
+              child: PrimaryButton(
+                label: om.labelTombol!,
+                icon: o.status == OrderStatus.inProgress
+                    ? AppIcons.checkCircle
+                    : AppIcons.arrowRight,
+                isLoading: om.memproses,
+                loadingLabel: 'Menyimpan…',
+                onPressed: () => _tekanTombolUtama(om),
+              ),
+            ),
+    );
+  }
+}
+
+class _BarBawah extends StatelessWidget {
+  const _BarBawah({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        border: Border(top: BorderSide(color: p.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.pageMargin,
+        AppSpace.sm,
+        AppSpace.pageMargin,
+        AppSpace.sm,
+      ),
+      child: SafeArea(top: false, child: child),
+    );
+  }
+}
+
+class _BarisInfo extends StatelessWidget {
+  const _BarisInfo({
+    required this.ikon,
+    required this.label,
+    required this.nilai,
+  });
+
+  final IconData ikon;
+  final String label;
+  final String nilai;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        Icon(ikon, color: p.navy),
+        const SizedBox(width: AppSpace.xs),
+        Expanded(
+          child: Text(
+            label,
+            style: text.bodyMedium?.copyWith(color: p.textSecondary),
+          ),
+        ),
+        Text(
+          nilai,
+          style: text.titleMedium?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pelanggan, kendaraan, kendala, alamat, dan tombol telepon & navigasi.
+class _KartuPelanggan extends StatelessWidget {
+  const _KartuPelanggan({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final r = order.relasi;
+    final hp = r.hpPelanggan;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        border: Border.all(color: p.border),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.namaPelanggan ?? 'Pelanggan',
+                      style: text.titleMedium,
+                    ),
+                    if (r.namaKendaraan != null)
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: '${r.namaKendaraan}  '),
+                            if (r.platNomor != null)
+                              TextSpan(
+                                text: r.platNomor,
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
+                        ),
+                        style: text.bodyMedium?.copyWith(
+                          color: p.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (hp != null)
+                IconButton.outlined(
+                  tooltip: 'Telepon pelanggan',
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size.square(AppSpace.touchTarget),
+                  ),
+                  onPressed: () => launchUrl(Uri(scheme: 'tel', path: hp)),
+                  icon: const Icon(AppIcons.phone),
+                ),
+            ],
+          ),
+          const Divider(height: AppSpace.lg),
+          Text(order.judul, style: text.titleSmall),
+          if (order.issueDescription != null &&
+              order.issueDescription!.isNotEmpty)
+            Text(
+              order.issueDescription!,
+              style: text.bodyMedium?.copyWith(color: p.textSecondary),
+            ),
+          const SizedBox(height: AppSpace.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(AppIcons.mapPin, size: 20, color: p.danger),
+              const SizedBox(width: AppSpace.xs),
+              Expanded(
+                child: Text(
+                  order.pickupAddress ?? 'Lokasi di peta',
+                  style: text.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSpace.touchTarget),
+            ),
+            onPressed: () => launchUrl(
+              Uri.parse(
+                'geo:${order.pickupLat},${order.pickupLng}'
+                '?q=${order.pickupLat},${order.pickupLng}',
+              ),
+              mode: LaunchMode.externalApplication,
+            ),
+            icon: const Icon(AppIcons.navigationArrow),
+            label: const Text('Buka Navigasi'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Form "Selesai": foto bukti wajib, harga final, odometer opsional.
+class _FormSelesai extends StatefulWidget {
+  const _FormSelesai();
+
+  @override
+  State<_FormSelesai> createState() => _FormSelesaiState();
+}
+
+class _FormSelesaiState extends State<_FormSelesai> {
+  late final TextEditingController _harga;
+  final _odometer = TextEditingController();
+  Uint8List? _foto;
+
+  @override
+  void initState() {
+    super.initState();
+    final est = context.read<OrderAktifMitraProvider>().order.estimatedPrice;
+    _harga = TextEditingController(text: est?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _harga.dispose();
+    _odometer.dispose();
+    super.dispose();
+  }
+
+  int? get _nilaiHarga => int.tryParse(_harga.text);
+
+  Future<void> _simpan(OrderAktifMitraProvider om) async {
+    final foto = _foto, harga = _nilaiHarga;
+    if (foto == null || harga == null || harga <= 0) return;
+    final berhasil = await om.selesai(
+      foto: foto,
+      hargaFinal: harga,
+      odometerKm: int.tryParse(_odometer.text),
+    );
+    if (berhasil && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final om = context.watch<OrderAktifMitraProvider>();
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final harga = _nilaiHarga;
+    final bersih = harga == null
+        ? null
+        : harga - (harga * kPotonganAplikasi).round();
+    final siap = _foto != null && harga != null && harga > 0;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.pageMargin,
+          0,
+          AppSpace.pageMargin,
+          AppSpace.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Selesaikan Order', style: text.headlineSmall),
+            const SizedBox(height: AppSpace.xxs),
+            Text(
+              'Foto hasil kerja wajib, supaya pelanggan bisa melihat buktinya.',
+              style: text.bodyMedium?.copyWith(color: p.textSecondary),
+            ),
+            const SizedBox(height: AppSpace.md),
+            InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              onTap: () async {
+                final foto = await ambilFoto(context);
+                if (foto != null) setState(() => _foto = foto);
+              },
+              child: Container(
+                height: 160,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: p.surfaceSubtle,
+                  border: Border.all(color: p.border),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                ),
+                child: _foto == null
+                    ? Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(AppIcons.camera, size: 32, color: p.navy),
+                          const SizedBox(height: AppSpace.xs),
+                          Text('Foto Bukti Pekerjaan', style: text.titleSmall),
+                          Text(
+                            'Wajib',
+                            style: text.bodySmall?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Image.memory(_foto!, fit: BoxFit.cover),
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            TextField(
+              controller: _harga,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Harga final (Rp)',
+                helperText: 'Termasuk jasa, suku cadang, dan biaya jarak.',
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
+            TextField(
+              controller: _odometer,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Odometer (km), opsional',
+                helperText: 'Dipakai untuk pengingat servis pelanggan.',
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            _BarisInfo(
+              ikon: AppIcons.wallet,
+              label: 'Pendapatanmu (90%)',
+              nilai: bersih == null ? '-' : formatRupiah(bersih),
+            ),
+            if (om.galat != null) ...[
+              const SizedBox(height: AppSpace.sm),
+              ErrorBanner(pesan: om.galat!),
+            ],
+            const SizedBox(height: AppSpace.md),
+            PrimaryButton(
+              label: 'Selesaikan Order',
+              icon: AppIcons.checkCircle,
+              isLoading: om.memproses,
+              loadingLabel: 'Mengunggah…',
+              onPressed: siap ? () => _simpan(om) : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Selesai extends StatelessWidget {
+  const _Selesai({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            children: [
+              const Spacer(),
+              const IconTile(icon: AppIconsFill.sealCheck),
+              const SizedBox(height: AppSpace.lg),
+              Text('Order selesai!', style: text.headlineSmall),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                'Kerja bagus. Pelanggan sekarang membayar dan memberi ulasan.',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: p.textSecondary),
+              ),
+              const SizedBox(height: AppSpace.lg),
+              _BarisInfo(
+                ikon: AppIcons.receipt,
+                label: 'Harga final',
+                nilai: formatRupiah(order.finalPrice ?? 0),
+              ),
+              const SizedBox(height: AppSpace.xs),
+              _BarisInfo(
+                ikon: AppIcons.wallet,
+                label: 'Pendapatanmu (bersih 90%)',
+                nilai: formatRupiah(order.partnerEarning ?? 0),
+              ),
+              const Spacer(),
+              PrimaryButton(
+                label: 'Kembali ke Beranda',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Order dibatalkan pelanggan (atau sudah tidak aktif).
+class _TidakAktif extends StatelessWidget {
+  const _TidakAktif({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final olehPelanggan = order.cancelReason == CancelReason.customer;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            children: [
+              const Spacer(),
+              const IconTile(icon: AppIcons.xCircle, tone: IconTileTone.navy),
+              const SizedBox(height: AppSpace.lg),
+              Text(
+                olehPelanggan
+                    ? 'Pelanggan membatalkan order'
+                    : 'Order tidak aktif lagi',
+                style: text.headlineSmall,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                olehPelanggan && order.cancelNote != null
+                    ? 'Alasan: ${order.cancelNote}. Kamu bisa menerima order lain.'
+                    : 'Kamu bisa menerima order lain dari Beranda.',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: p.textSecondary),
+              ),
+              const Spacer(),
+              PrimaryButton(
+                label: 'Kembali ke Beranda',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
