@@ -89,19 +89,38 @@ class MitraProvider extends ChangeNotifier {
     final sekarang = clock.now();
     final hasil = <OrderMasuk>[];
     for (final o in _terbuka) {
-      if (_ditolak.contains(o.id) || !_cocok(o)) continue;
-      final jarak = _jarakKe(o);
-      if (jarak != null && jarak > _profil.serviceRadiusKm) continue;
+      final terlihat = _pertamaTerlihat[o.id];
+      if (terlihat == null || !_bolehTampil(o)) continue;
 
-      var batas = _pertamaTerlihat[o.id]!.add(kHitungMundurOrderMasuk);
+      var batas = terlihat.add(kHitungMundurOrderMasuk);
       final habisDiServer = o.searchExpiresAt;
       if (habisDiServer != null && habisDiServer.isBefore(batas)) {
         batas = habisDiServer;
       }
       if (!batas.isAfter(sekarang)) continue;
-      hasil.add(OrderMasuk(order: o, batas: batas, jarakKm: jarak));
+      hasil.add(OrderMasuk(order: o, batas: batas, jarakKm: _jarakKe(o)));
     }
     return hasil;
+  }
+
+  /// Belum ditolak, cocok, dan di dalam radius layanan mitra.
+  bool _bolehTampil(Order o) {
+    if (_ditolak.contains(o.id) || !_cocok(o)) return false;
+    final jarak = _jarakKe(o);
+    return jarak == null || jarak <= _profil.serviceRadiusKm;
+  }
+
+  /// Mulai hitung mundur 30 detik dan beri tahu mitra untuk order yang baru
+  /// pertama kali boleh tampil. Order di luar radius belum dihitung, supaya
+  /// waktunya masih utuh saat mitra sudah dekat.
+  void _tandaiOrderBaru() {
+    final sekarang = clock.now();
+    for (final o in _terbuka) {
+      if (_pertamaTerlihat.containsKey(o.id) || !_bolehTampil(o)) continue;
+      _pertamaTerlihat[o.id] = sekarang;
+      final masuk = orderMasuk.where((m) => m.order.id == o.id).firstOrNull;
+      if (masuk != null) _beriTahuOrderBaru(masuk);
+    }
   }
 
   /// Jenis kendaraan dan layanan termasuk yang dikerjakan mitra
@@ -150,6 +169,7 @@ class MitraProvider extends ChangeNotifier {
   Future<void> _perbaruiPosisi() async {
     try {
       _posisi = await _lokasi.posisiSaatIni();
+      _tandaiOrderBaru(); // posisi baru bisa memasukkan order ke radius
       notifyListeners();
       if (_online) await _mitra.kirimPresence(_profil.id, _posisi!);
     } catch (_) {
@@ -219,17 +239,8 @@ class MitraProvider extends ChangeNotifier {
   Future<void> _muatTerbuka() async {
     if (!_online) return;
     try {
-      final sebelum = orderMasuk.map((m) => m.order.id).toSet();
-      final daftar = await _pesanan.orderTerbuka();
-      final sekarang = clock.now();
-      for (final o in daftar) {
-        _pertamaTerlihat.putIfAbsent(o.id, () => sekarang);
-      }
-      _terbuka = daftar;
-      final baru = orderMasuk.where((m) => !sebelum.contains(m.order.id));
-      for (final m in baru) {
-        _beriTahuOrderBaru(m);
-      }
+      _terbuka = await _pesanan.orderTerbuka();
+      _tandaiOrderBaru();
       notifyListeners();
     } catch (_) {}
   }

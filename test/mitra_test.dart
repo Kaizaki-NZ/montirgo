@@ -14,11 +14,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'fakes.dart';
 
 class UjiMitra {
-  UjiMitra(this.pesanan, this.mitra, this.notifikasi);
+  UjiMitra(this.pesanan, this.mitra, this.notifikasi, this.lokasi);
 
   final FakeOrderService pesanan;
   final FakeMitraService mitra;
   final FakeNotificationService notifikasi;
+  final FakeLocationService lokasi;
 }
 
 /// Membuka aplikasi sebagai Budi (mitra terverifikasi).
@@ -33,6 +34,10 @@ Future<UjiMitra> bukaBerandaMitra(
   final pesanan = FakeOrderService();
   final mitra = FakeMitraService();
   final notifikasi = FakeNotificationService();
+  final lokasi = FakeLocationService(
+    IzinLokasi.diizinkan,
+    posisi: const LatLng(-7.7900, 110.3700),
+  );
   PetaOsm.tileAktif = false;
 
   await tester.pumpWidget(
@@ -47,15 +52,12 @@ Future<UjiMitra> bukaBerandaMitra(
         mitra: mitra,
         notifikasi: notifikasi,
       ),
-      lokasi: FakeLocationService(
-        IzinLokasi.diizinkan,
-        posisi: const LatLng(-7.7900, 110.3700),
-      ),
+      lokasi: lokasi,
     ),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
-  return UjiMitra(pesanan, mitra, notifikasi);
+  return UjiMitra(pesanan, mitra, notifikasi, lokasi);
 }
 
 void main() {
@@ -90,6 +92,30 @@ void main() {
     expect(find.text('Order Masuk'), findsNothing);
     expect(find.text('Menunggu order masuk…'), findsOneWidget);
   });
+
+  testWidgets(
+    'order di luar radius: hitung mundur baru mulai saat mitra dekat',
+    (tester) async {
+      final uji = await bukaBerandaMitra(tester, online: true);
+      uji.lokasi.posisi = const LatLng(-6.2, 106.8); // ratusan km jauhnya
+      await tester.pump(const Duration(seconds: 31)); // posisi diperbarui
+      uji.pesanan.tambahOrderTerbuka();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Order Masuk'), findsNothing);
+      expect(uji.notifikasi.tampil, isEmpty);
+
+      // Lebih dari 30 detik kemudian mitra sudah berada di dekat pelanggan.
+      await tester.pump(const Duration(seconds: 35));
+      uji.lokasi.posisi = const LatLng(-7.7956, 110.3695);
+      for (var i = 0; i < 31; i++) {
+        await tester.pump(const Duration(seconds: 1));
+        if (find.text('Order Masuk').evaluate().isNotEmpty) break;
+      }
+      expect(find.text('Order Masuk'), findsOneWidget);
+      expect(find.text('0:30'), findsOneWidget);
+      expect(uji.notifikasi.tampil, hasLength(1));
+    },
+  );
 
   testWidgets('Tolak menyembunyikan order', (tester) async {
     final uji = await bukaBerandaMitra(tester, online: true);
