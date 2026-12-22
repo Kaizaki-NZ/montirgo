@@ -45,9 +45,12 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
         : pesanan.urlFoto(path).then<String?>((u) => u).catchError((_) => null);
     // Pesanan dari layar Lacak belum membawa nama mitra & status ulasan.
     if (_order.relasi.namaMitra == null) {
-      pesanan.ambil(_order.id).then((o) {
-        if (mounted) setState(() => _order = o);
-      }).catchError((_) {});
+      pesanan
+          .ambil(_order.id)
+          .then((o) {
+            if (mounted) setState(() => _order = o);
+          })
+          .catchError((_) {});
     }
   }
 
@@ -72,9 +75,10 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
     });
     try {
       if (_perluBayar) {
-        _order = (await pesanan.bayar(_order.id, _metode!)).lengkapiDari(
-          _order,
-        );
+        _order = (await pesanan.bayar(
+          _order.id,
+          _metode!,
+        )).lengkapiDari(_order);
       }
       if (_perluUlasan) {
         await pesanan.kirimUlasan(_order, _rating, _komentar.text);
@@ -162,9 +166,10 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
                 const SizedBox(width: AppSpace.xs),
                 Expanded(
                   child: Text(
-                    'Harga final berbeda lebih dari 20% dari estimasi, '
-                    'biasanya karena suku cadang. Tanyakan rinciannya ke '
-                    'montir bila perlu.',
+                    'Harga final berbeda lebih dari 20% dari estimasi'
+                    '${o.derek ? '' : ', biasanya karena suku cadang'}. '
+                    'Tanyakan rinciannya ke '
+                    '${o.derek ? 'mitra derek' : 'montir'} bila perlu.',
                     style: text.bodySmall?.copyWith(color: p.textSecondary),
                   ),
                 ),
@@ -176,7 +181,8 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
             _PilihanBayar(
               metode: PaymentMethod.cash,
               ikon: AppIcons.money,
-              keterangan: 'Bayar langsung ke montir.',
+              keterangan:
+                  'Bayar langsung ke ${o.derek ? 'mitra derek' : 'montir'}.',
               dipilih: _metode == PaymentMethod.cash,
               onTap: () => setState(() => _metode = PaymentMethod.cash),
             ),
@@ -207,17 +213,14 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
               ],
             ),
             Center(
-              child: Text(
-                switch (_rating) {
-                  0 => 'Ketuk bintang untuk menilai',
-                  1 => 'Sangat kurang',
-                  2 => 'Kurang',
-                  3 => 'Cukup',
-                  4 => 'Baik',
-                  _ => 'Sangat baik',
-                },
-                style: text.bodyMedium?.copyWith(color: p.textSecondary),
-              ),
+              child: Text(switch (_rating) {
+                0 => 'Ketuk bintang untuk menilai',
+                1 => 'Sangat kurang',
+                2 => 'Kurang',
+                3 => 'Cukup',
+                4 => 'Baik',
+                _ => 'Sangat baik',
+              }, style: text.bodyMedium?.copyWith(color: p.textSecondary)),
             ),
             const SizedBox(height: AppSpace.sm),
             TextField(

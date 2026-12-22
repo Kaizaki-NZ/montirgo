@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_icons.dart';
@@ -77,9 +76,9 @@ class _IsiState extends State<_Isi> {
     final alasan = await tampilkanDialogBatal(
       context,
       isi:
-          'Montir yang sudah menerima pesananmu akan diberi tahu. Kamu tidak '
-          'dikenai biaya. Pilih alasannya:',
-      daftarAlasan: alasanBatalDitangani,
+          '${lacak.order.sebutanMitra} yang sudah menerima pesananmu akan '
+          'diberi tahu. Kamu tidak dikenai biaya. Pilih alasannya:',
+      daftarAlasan: alasanBatalDitangani(lacak.order.sebutanMitra),
     );
     if (alasan == null) return;
     await lacak.batalkan(alasan);
@@ -99,9 +98,10 @@ class _IsiState extends State<_Isi> {
 
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    final pelanggan = LatLng(o.pickupLat, o.pickupLng);
+    final dituju = o.titikDituju;
+    final tujuan = o.titikTujuan;
     final mitra = lacak.posisiMitra;
-    _kamera.ikuti(pelanggan, mitra);
+    _kamera.ikuti(dituju, mitra);
 
     return Scaffold(
       body: LayoutBuilder(
@@ -117,12 +117,22 @@ class _IsiState extends State<_Isi> {
                   height: tinggiPeta,
                   child: PetaOsm(
                     controller: _peta,
-                    pusatAwal: pelanggan,
+                    pusatAwal: dituju,
                     zoomAwal: 15,
                     tampilkanAtribusi: false,
                     penanda: [
-                      penandaTujuan(context, pelanggan),
-                      if (mitra != null) penandaMitra(context, mitra),
+                      if (tujuan == null)
+                        penandaTujuan(context, o.titikJemput)
+                      else ...[
+                        penandaJemput(context, o.titikJemput),
+                        penandaAntar(context, tujuan),
+                      ],
+                      if (mitra != null)
+                        penandaMitra(
+                          context,
+                          mitra,
+                          ikon: o.derek ? AppIconsFill.truck : null,
+                        ),
                     ],
                   ),
                 ),
@@ -197,6 +207,16 @@ class _IsiState extends State<_Isi> {
                             ),
                           ],
                         ),
+                        if (tujuan != null) ...[
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            'Diantar ke: '
+                            '${o.dropoffAddress ?? 'titik tujuan di peta'}',
+                            style: text.bodyMedium?.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
                         if (lacak.galat != null) ...[
                           const SizedBox(height: AppSpace.sm),
                           ErrorBanner(pesan: lacak.galat!),
@@ -230,18 +250,20 @@ class _IsiState extends State<_Isi> {
   }
 
   String _judul(LacakProvider lacak) => switch (lacak.order.status) {
-    OrderStatus.accepted => 'Montir bersiap berangkat',
+    OrderStatus.accepted => '${lacak.order.sebutanMitra} bersiap berangkat',
     OrderStatus.onTheWay =>
       lacak.estimasiMenit == null
-          ? 'Montir menuju lokasimu'
-          : 'Montir tiba ±${formatMenit(lacak.estimasiMenit!)}',
+          ? '${lacak.order.sebutanMitra} menuju lokasimu'
+          : '${lacak.order.sebutanMitra} tiba ±${formatMenit(lacak.estimasiMenit!)}',
+    OrderStatus.inProgress when lacak.order.derek =>
+      'Kendaraanmu sedang diantar',
     OrderStatus.inProgress => 'Montir sedang mengerjakan',
     _ => lacak.order.labelStatus,
   };
 
   String _keterangan(Order o) => switch (o.status) {
     OrderStatus.accepted =>
-      'Posisi montir muncul di peta setelah ia berangkat.',
+      'Posisi ${o.sebutanMitra.toLowerCase()} muncul di peta setelah ia berangkat.',
     OrderStatus.onTheWay =>
       'Estimasi dari jarak garis lurus × 1,3; waktu sebenarnya bisa berbeda.',
     OrderStatus.inProgress =>
@@ -277,7 +299,7 @@ class _Dibatalkan extends StatelessWidget {
                     ? '${olehMitra ? 'Mitra membatalkan: ${order.cancelNote ?? '-'}. ' : ''}'
                           'Kamu tidak dikenai biaya.'
                     : 'Kamu tidak dikenai biaya. Butuh bantuan lagi? Tekan '
-                          'Darurat di Beranda.',
+                          '${order.serviceType.label} di Beranda.',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: p.textSecondary),
               ),

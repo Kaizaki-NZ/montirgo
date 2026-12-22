@@ -17,6 +17,7 @@ import '../../widgets/error_banner.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import 'darurat/darurat_form_screen.dart';
+import 'derek/pesan_derek_screen.dart';
 import 'layar_pesanan.dart';
 import 'servis/pilih_cara_servis_screen.dart';
 
@@ -67,7 +68,7 @@ class _PesananScreenState extends State<PesananScreen> {
     final aktif = context.read<PesananAktifProvider>();
     switch (o.serviceType) {
       case ServiceType.towing:
-        return tampilkanSegeraHadir(context, 'Pesan ${o.serviceType.label}');
+        break;
       case ServiceType.routine:
         await Navigator.of(
           context,
@@ -100,9 +101,10 @@ class _PesananScreenState extends State<PesananScreen> {
       return;
     }
     await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            DaruratFormScreen(lokasi: posisi, alamat: lokasi.alamat),
+      MaterialPageRoute<void>(
+        builder: (_) => o.derek
+            ? PesanDerekScreen(lokasi: posisi, alamat: lokasi.alamat, lama: o)
+            : DaruratFormScreen(lokasi: posisi, alamat: lokasi.alamat),
       ),
     );
     if (!mounted) return;
@@ -283,8 +285,8 @@ class _KartuBerlangsung extends StatelessWidget {
         : perluBayar
         ? 'Total ${formatRupiah(o.finalPrice ?? o.estimatedPrice ?? 0)}'
         : mencari
-        ? 'Mencari montir terdekat…'
-        : 'Montir: ${o.relasi.namaMitra ?? '-'}';
+        ? 'Mencari ${o.sebutanMitra.toLowerCase()} terdekat…'
+        : '${o.sebutanMitra}: ${o.relasi.namaMitra ?? '-'}';
 
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),

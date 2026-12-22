@@ -8,6 +8,7 @@ import '../core/uuid.dart';
 import '../models/mitra_terdekat.dart';
 import '../models/order.dart';
 import '../models/permintaan_darurat.dart';
+import '../models/permintaan_derek.dart';
 import '../models/permintaan_servis.dart';
 import '../models/service_package.dart';
 import '../models/vehicle.dart';
@@ -70,6 +71,29 @@ class OrderService {
     }, p.foto);
   }
 
+  /// Membuat pesanan Derek berstatus `searching` (batas 3 menit). Hanya mitra
+  /// bertipe derek yang bisa melihatnya.
+  Future<Order> buatDerek(
+    PermintaanDerek p, {
+    required String customerId,
+  }) async {
+    final hasil = await _sisip({
+      'customer_id': customerId,
+      'vehicle_id': p.kendaraan?.id,
+      'service_type': ServiceType.towing.name,
+      'package_id': p.paket.id,
+      'pickup_lat': p.jemput.latitude,
+      'pickup_lng': p.jemput.longitude,
+      'pickup_address': p.alamatJemput,
+      'dropoff_lat': p.tujuan.latitude,
+      'dropoff_lng': p.tujuan.longitude,
+      'dropoff_address': p.alamatTujuan,
+      'distance_km': p.estimasi.jarakKm,
+      'estimated_price': p.estimasi.total,
+    }, null);
+    return hasil.order;
+  }
+
   /// Membuat pesanan Servis Berkala untuk satu mitra pilihan. Database memberi
   /// mitra itu 2 jam untuk menjawab.
   Future<Order> buatServis(
@@ -103,6 +127,9 @@ class OrderService {
       'pickup_lat': lama.pickupLat,
       'pickup_lng': lama.pickupLng,
       'pickup_address': lama.pickupAddress,
+      'dropoff_lat': lama.dropoffLat,
+      'dropoff_lng': lama.dropoffLng,
+      'dropoff_address': lama.dropoffAddress,
       'issue_category': lama.issueCategory,
       'issue_description': lama.issueDescription,
       'distance_km': lama.distanceKm,

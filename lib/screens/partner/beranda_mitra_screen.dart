@@ -522,7 +522,11 @@ class _KartuOrderMasuk extends StatelessWidget {
               StatusChip(
                 label: o.serviceType.label,
                 tone: darurat ? ChipTone.danger : ChipTone.navy,
-                icon: darurat ? AppIconsFill.siren : AppIcons.wrench,
+                icon: darurat
+                    ? AppIconsFill.siren
+                    : o.derek
+                    ? AppIcons.truck
+                    : AppIcons.wrench,
               ),
               const Spacer(),
               Icon(AppIcons.timer, size: 18, color: p.navy),
@@ -537,7 +541,7 @@ class _KartuOrderMasuk extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.sm),
           Text(
-            '${o.jenisKendaraan?.label ?? 'Kendaraan'} • ${o.judul}',
+            o.judulLengkap,
             style: text.titleMedium?.copyWith(color: p.navy),
           ),
           const SizedBox(height: AppSpace.sm),
@@ -574,6 +578,27 @@ class _KartuOrderMasuk extends StatelessWidget {
               ),
             ],
           ),
+          if (o.titikTujuan != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Row(
+              children: [
+                Icon(AppIcons.flag, size: 18, color: p.textSecondary),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    [
+                      if (o.distanceKm != null)
+                        'Antar ±${formatJarak(o.distanceKm!)}',
+                      o.dropoffAddress ?? 'Titik tujuan di peta',
+                    ].join(' • '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),

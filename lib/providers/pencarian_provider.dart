@@ -73,8 +73,8 @@ class PencarianProvider extends ChangeNotifier {
       HapticFeedback.mediumImpact();
       _notifikasi?.tampilkan(
         id: baru.id.hashCode,
-        judul: 'Montir ditemukan!',
-        isi: 'Montir menerima pesananmu dan bersiap berangkat.',
+        judul: '${baru.sebutanMitra} ditemukan!',
+        isi: '${baru.sebutanMitra} menerima pesananmu dan bersiap berangkat.',
       );
     }
     _order = baru;

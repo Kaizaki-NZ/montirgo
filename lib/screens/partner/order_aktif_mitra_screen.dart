@@ -122,9 +122,10 @@ class _IsiState extends State<_Isi> {
 
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    final pelanggan = LatLng(o.pickupLat, o.pickupLng);
+    final dituju = o.titikDituju;
+    final tujuan = o.titikTujuan;
     final mitra = om.posisi;
-    _kamera.ikuti(pelanggan, mitra);
+    _kamera.ikuti(dituju, mitra);
 
     return Scaffold(
       body: LayoutBuilder(
@@ -140,12 +141,22 @@ class _IsiState extends State<_Isi> {
                   height: tinggiPeta,
                   child: PetaOsm(
                     controller: _peta,
-                    pusatAwal: pelanggan,
+                    pusatAwal: dituju,
                     zoomAwal: 15,
                     tampilkanAtribusi: false,
                     penanda: [
-                      penandaTujuan(context, pelanggan),
-                      if (mitra != null) penandaMitra(context, mitra),
+                      if (tujuan == null)
+                        penandaTujuan(context, o.titikJemput)
+                      else ...[
+                        penandaJemput(context, o.titikJemput),
+                        penandaAntar(context, tujuan),
+                      ],
+                      if (mitra != null)
+                        penandaMitra(
+                          context,
+                          mitra,
+                          ikon: o.derek ? AppIconsFill.truck : null,
+                        ),
                     ],
                   ),
                 ),
@@ -197,8 +208,7 @@ class _IsiState extends State<_Isi> {
                               tone: ChipTone.navy,
                               icon: AppIcons.clockCountdown,
                             ),
-                            if (kShowDemoTools &&
-                                o.status == OrderStatus.onTheWay)
+                            if (kShowDemoTools && om.bergerak)
                               ActionChip(
                                 avatar: Icon(
                                   om.sedangSimulasi
@@ -366,6 +376,7 @@ class _KartuPelanggan extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final r = order.relasi;
     final hp = r.hpPelanggan;
+    final dituju = order.titikDituju;
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
@@ -445,6 +456,22 @@ class _KartuPelanggan extends StatelessWidget {
               ),
             ],
           ),
+          if (order.titikTujuan != null) ...[
+            const SizedBox(height: AppSpace.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(AppIcons.flag, size: 20, color: p.primary),
+                const SizedBox(width: AppSpace.xs),
+                Expanded(
+                  child: Text(
+                    'Antar ke: ${order.dropoffAddress ?? 'titik tujuan di peta'}',
+                    style: text.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -452,13 +479,17 @@ class _KartuPelanggan extends StatelessWidget {
             ),
             onPressed: () => launchUrl(
               Uri.parse(
-                'geo:${order.pickupLat},${order.pickupLng}'
-                '?q=${order.pickupLat},${order.pickupLng}',
+                'geo:${dituju.latitude},${dituju.longitude}'
+                '?q=${dituju.latitude},${dituju.longitude}',
               ),
               mode: LaunchMode.externalApplication,
             ),
             icon: const Icon(AppIcons.navigationArrow),
-            label: const Text('Buka Navigasi'),
+            label: Text(
+              order.derek && order.status == OrderStatus.inProgress
+                  ? 'Navigasi ke Tujuan'
+                  : 'Buka Navigasi',
+            ),
           ),
         ],
       ),
@@ -544,7 +575,11 @@ class _FormSelesaiState extends State<_FormSelesai> {
             Text('Selesaikan Order', style: text.headlineSmall),
             const SizedBox(height: AppSpace.xxs),
             Text(
-              'Foto hasil kerja wajib, supaya pelanggan bisa melihat buktinya.',
+              om.order.derek
+                  ? 'Foto kendaraan di tujuan wajib, supaya pelanggan bisa '
+                        'melihat buktinya.'
+                  : 'Foto hasil kerja wajib, supaya pelanggan bisa melihat '
+                        'buktinya.',
               style: text.bodyMedium?.copyWith(color: p.textSecondary),
             ),
             const SizedBox(height: AppSpace.md),
@@ -590,22 +625,27 @@ class _FormSelesaiState extends State<_FormSelesai> {
                 labelText: 'Harga final (Rp)',
                 helperText: _servis
                     ? 'Termasuk jasa, suku cadang, dan biaya kunjungan.'
+                    : om.order.derek
+                    ? 'Tarif dasar dan jarak antar.'
                     : 'Termasuk jasa, suku cadang, dan biaya jarak.',
               ),
             ),
-            const SizedBox(height: AppSpace.sm),
-            TextField(
-              controller: _odometer,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: _wajibOdometer
-                    ? 'Odometer (km)'
-                    : 'Odometer (km), opsional',
-                helperText: 'Dipakai untuk pengingat servis pelanggan.',
+            // Derek tidak menyervis kendaraan, jadi odometer tidak ditanyakan.
+            if (!om.order.derek) ...[
+              const SizedBox(height: AppSpace.sm),
+              TextField(
+                controller: _odometer,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: _wajibOdometer
+                      ? 'Odometer (km)'
+                      : 'Odometer (km), opsional',
+                  helperText: 'Dipakai untuk pengingat servis pelanggan.',
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: AppSpace.md),
             _BarisInfo(
               ikon: AppIcons.wallet,

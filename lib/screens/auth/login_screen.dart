@@ -24,7 +24,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 /// Tombol mana yang sedang memproses (spinner hanya di tombol itu).
-enum _Proses { tidakAda, masuk, demoPelanggan, demoMitra }
+enum _Proses { tidakAda, masuk, demo }
 
 class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
@@ -32,6 +32,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _sandi = TextEditingController();
   String? _error;
   _Proses _proses = _Proses.tidakAda;
+
+  /// Akun demo yang tombolnya sedang memuat.
+  AkunDemo? _demo;
 
   bool get _sibuk => _proses != _Proses.tidakAda;
 
@@ -44,12 +47,19 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _masukDemo({required bool sebagaiMitra}) {
+  Future<void> _masukDemo(AkunDemo akun) {
+    _demo = akun;
     return _jalankan(
-      sebagaiMitra ? _Proses.demoMitra : _Proses.demoPelanggan,
-      () => context.read<AuthProvider>().masukDemo(sebagaiMitra: sebagaiMitra),
+      _Proses.demo,
+      () => context.read<AuthProvider>().masukDemo(akun),
     );
   }
+
+  Widget _tombolDemo(String label, AkunDemo akun) => _TombolDemo(
+    label: label,
+    sedangMemuat: _proses == _Proses.demo && _demo == akun,
+    onPressed: _sibuk ? null : () => _masukDemo(akun),
+  );
 
   Future<void> _jalankan(_Proses jenis, Future<String?> Function() aksi) async {
     setState(() {
@@ -168,21 +178,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: _TombolDemo(
-                            label: 'Demo Pelanggan',
-                            sedangMemuat: _proses == _Proses.demoPelanggan,
-                            onPressed: _sibuk ? null : () => _masukDemo(sebagaiMitra: false),
+                          child: _tombolDemo(
+                            'Demo Pelanggan',
+                            AkunDemo.pelanggan,
                           ),
                         ),
                         const SizedBox(width: AppSpace.xs),
                         Expanded(
-                          child: _TombolDemo(
-                            label: 'Demo Mitra',
-                            sedangMemuat: _proses == _Proses.demoMitra,
-                            onPressed: _sibuk ? null : () => _masukDemo(sebagaiMitra: true),
-                          ),
+                          child: _tombolDemo('Demo Mitra', AkunDemo.mitra),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      child: _tombolDemo('Demo Derek', AkunDemo.derek),
                     ),
                   ],
                 ),

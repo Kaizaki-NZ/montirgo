@@ -23,10 +23,22 @@ class LokasiTerpilih {
 /// Pilih lokasi manual: pengguna menggeser peta sampai pin di tengah tepat di
 /// lokasinya. Dipakai saat GPS gagal / izin ditolak, atau untuk mengubah lokasi.
 class PilihLokasiScreen extends StatefulWidget {
-  const PilihLokasiScreen({super.key, this.awal});
+  const PilihLokasiScreen({
+    super.key,
+    this.awal,
+    this.judul = 'Pilih Lokasi di Peta',
+    this.labelTombol = 'Pakai Lokasi Ini',
+    this.harusDigeser = false,
+  });
 
   /// Titik awal; null = tampilan seluruh Indonesia.
   final LatLng? awal;
+  final String judul;
+  final String labelTombol;
+
+  /// True bila [awal] hanya titik pandang, bukan pilihan yang masuk akal
+  /// (mis. tujuan derek dibuka di titik jemput).
+  final bool harusDigeser;
 
   @override
   State<PilihLokasiScreen> createState() => _PilihLokasiScreenState();
@@ -35,7 +47,7 @@ class PilihLokasiScreen extends StatefulWidget {
 class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
   final _peta = MapController();
   late LatLng _tengah = widget.awal ?? kTengahIndonesia;
-  late bool _sudahDigeser = widget.awal != null;
+  late bool _sudahDigeser = widget.awal != null && !widget.harusDigeser;
   String? _alamat;
   bool _memuatAlamat = false;
   Timer? _jeda;
@@ -44,7 +56,7 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.awal != null) _cariAlamat();
+    if (_sudahDigeser) _cariAlamat();
   }
 
   @override
@@ -107,13 +119,17 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
     final perluDekat = !_sudahDigeser;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pilih Lokasi di Peta')),
+      appBar: AppBar(title: Text(widget.judul)),
       body: Stack(
         children: [
           PetaOsm(
             controller: _peta,
             pusatAwal: _tengah,
-            zoomAwal: widget.awal == null ? 4.5 : 17,
+            zoomAwal: widget.awal == null
+                ? 4.5
+                : widget.harusDigeser
+                ? 14
+                : 17,
             onPosisiBerubah: _petaBergerak,
           ),
           // Pin di tengah peta; ujung bawah pin menunjuk titik yang dipilih.
@@ -162,7 +178,9 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
                   Expanded(
                     child: Text(
                       perluDekat
-                          ? 'Geser dan perbesar peta sampai pin tepat di lokasimu.'
+                          ? widget.harusDigeser
+                                ? 'Geser peta sampai pin tepat di tujuan.'
+                                : 'Geser dan perbesar peta sampai pin tepat di lokasimu.'
                           : _memuatAlamat
                           ? 'Mencari alamat…'
                           : _alamat ?? 'Alamat tidak ditemukan, titik di peta tetap dipakai.',
@@ -173,7 +191,7 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
               ),
               const SizedBox(height: AppSpace.md),
               PrimaryButton(
-                label: 'Pakai Lokasi Ini',
+                label: widget.labelTombol,
                 onPressed: perluDekat
                     ? null
                     : () =>

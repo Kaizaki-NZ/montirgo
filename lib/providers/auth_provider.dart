@@ -24,8 +24,15 @@ enum AuthStatus {
 }
 
 /// Akun demo (lihat supabase/seed.sql). Kata sandinya dari env.json, bukan dari kode.
-const String kEmailDemoPelanggan = 'demo.pelanggan@montirgo.test';
-const String kEmailDemoMitra = 'demo.mitra@montirgo.test';
+enum AkunDemo {
+  pelanggan('demo.pelanggan@montirgo.test'),
+  mitra('demo.mitra@montirgo.test'),
+  derek('demo.derek@montirgo.test');
+
+  const AkunDemo(this.email);
+
+  final String email;
+}
 
 /// Dikembalikan daftar() bila akun dibuat tapi Supabase masih mewajibkan
 /// konfirmasi email. Ini bukan error, jadi layar menampilkannya sebagai info.
@@ -96,12 +103,12 @@ class AuthProvider extends ChangeNotifier {
     return _jalankan(() => _auth.masuk(email: email, kataSandi: kataSandi));
   }
 
-  /// Tombol "Demo Pelanggan" / "Demo Mitra".
-  Future<String?> masukDemo({required bool sebagaiMitra}) {
+  /// Tombol "Demo Pelanggan" / "Demo Mitra" / "Demo Derek".
+  Future<String?> masukDemo(AkunDemo akun) {
     if (Env.demoPassword.isEmpty) {
       return Future.value('Kata sandi demo belum diatur (DEMO_PASSWORD di env.json).');
     }
-    return masuk(sebagaiMitra ? kEmailDemoMitra : kEmailDemoPelanggan, Env.demoPassword);
+    return masuk(akun.email, Env.demoPassword);
   }
 
   /// Membuat akun baru. Mengembalikan pesan error, atau null bila berhasil.

@@ -30,3 +30,21 @@ class EstimasiDarurat {
 
   int get total => hargaPaket + biayaJarak;
 }
+
+/// Rincian estimasi Derek. Jarak jemput → tujuan ditagih per 0,1 km supaya
+/// angka yang tampil ("3,1 km × Rp15.000") sama persis dengan hitungannya.
+class EstimasiDerek {
+  EstimasiDerek({
+    required this.tarifDasar,
+    required this.tarifPerKm,
+    required double jarakKm,
+  }) : jarakKm = (jarakKm * 10).round() / 10;
+
+  final int tarifDasar;
+  final int tarifPerKm;
+  final double jarakKm;
+
+  int get biayaJarak => (jarakKm * tarifPerKm).round();
+
+  int get total => tarifDasar + biayaJarak;
+}

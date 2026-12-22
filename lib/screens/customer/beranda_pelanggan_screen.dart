@@ -22,6 +22,7 @@ import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import '../shared/izin_lokasi_screen.dart';
 import 'darurat/darurat_form_screen.dart';
+import 'derek/pesan_derek_screen.dart';
 import 'garasi/tambah_kendaraan_screen.dart';
 import 'layar_pesanan.dart';
 import 'pilih_lokasi_screen.dart';
@@ -163,7 +164,18 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
     _segarkan();
   }
 
-  Future<void> _darurat() async {
+  Future<void> _darurat() => _pesanSekarang(
+    (posisi, alamat) => DaruratFormScreen(lokasi: posisi, alamat: alamat),
+  );
+
+  Future<void> _derek() => _pesanSekarang(
+    (posisi, alamat) => PesanDerekScreen(lokasi: posisi, alamat: alamat),
+  );
+
+  /// Darurat & Derek ditangani saat ini juga, jadi hanya satu dalam satu waktu.
+  Future<void> _pesanSekarang(
+    Widget Function(LatLng posisi, String? alamat) form,
+  ) async {
     final aktif = context.read<PesananAktifProvider>().penghalang;
     if (aktif != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -179,10 +191,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
     if (posisi == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => DaruratFormScreen(
-          lokasi: posisi,
-          alamat: context.read<LokasiProvider>().alamat,
-        ),
+        builder: (_) => form(posisi, context.read<LokasiProvider>().alamat),
       ),
     );
     _segarkan();
@@ -283,6 +292,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
               onBukaGarasi: widget.onBukaGarasi,
               onDarurat: _darurat,
               onServis: _servisBerkala,
+              onDerek: _derek,
               onBukaPesanan: _bukaPesanan,
             ),
           ),
@@ -464,6 +474,7 @@ class _IsiSheet extends StatelessWidget {
     required this.onBukaGarasi,
     required this.onDarurat,
     required this.onServis,
+    required this.onDerek,
     required this.onBukaPesanan,
   });
 
@@ -472,6 +483,7 @@ class _IsiSheet extends StatelessWidget {
   final VoidCallback? onBukaGarasi;
   final VoidCallback onDarurat;
   final VoidCallback onServis;
+  final VoidCallback onDerek;
   final void Function(Order) onBukaPesanan;
 
   @override
@@ -543,7 +555,7 @@ class _IsiSheet extends StatelessWidget {
                     warnaIkon: p.navy,
                     judul: 'Derek',
                     isi: 'Angkut kendaraan',
-                    onTap: () => tampilkanSegeraHadir(context, 'Pesan derek'),
+                    onTap: onDerek,
                   ),
                 ),
               ],
@@ -650,7 +662,7 @@ class _KartuPesananAktif extends StatelessWidget {
               ? 'Mitra belum menjawab'
               : 'Mitra tidak bisa'
         : mencari && !order.menungguJadwal
-        ? 'Mencari montir…'
+        ? 'Mencari ${order.sebutanMitra.toLowerCase()}…'
         : perluBayar
         ? 'Selesai, belum dibayar'
         : order.labelStatus;

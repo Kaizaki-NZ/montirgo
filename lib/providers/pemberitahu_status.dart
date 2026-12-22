@@ -32,17 +32,20 @@ class PemberitahuStatus {
   static String _isi(Order o) {
     final servis = o.serviceType == ServiceType.routine;
     final jadwal = o.scheduledAt;
+    final mitra = o.sebutanMitra;
     return switch (o.status) {
       OrderStatus.accepted when servis =>
         'Mitra menerima pesananmu'
             '${jadwal == null ? '' : ' untuk ${formatJadwal(jadwal)}'}.',
       OrderStatus.accepted =>
-        'Montir menerima pesananmu dan bersiap berangkat.',
-      OrderStatus.onTheWay => 'Montir sedang menuju lokasimu.',
+        '$mitra menerima pesananmu dan bersiap berangkat.',
+      OrderStatus.onTheWay => '$mitra sedang menuju lokasimu.',
+      OrderStatus.inProgress when o.derek =>
+        'Kendaraanmu sudah dimuat dan sedang diantar.',
       OrderStatus.inProgress => 'Montir sudah sampai dan mulai mengerjakan.',
       OrderStatus.completed => 'Pekerjaan selesai. Cek hasil dan bayar.',
       OrderStatus.searching =>
-        'Montir membatalkan. Kami carikan montir lain untukmu.',
+        '$mitra membatalkan. Kami carikan ${mitra.toLowerCase()} lain untukmu.',
       OrderStatus.cancelled
           when o.cancelReason == CancelReason.partnerDeclined =>
         'Mitra tidak bisa mengerjakan. Pilih mitra lain untuk jadwalmu.',

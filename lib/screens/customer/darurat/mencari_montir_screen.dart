@@ -15,6 +15,7 @@ import '../../../providers/pencarian_provider.dart';
 import '../../../providers/pesanan_aktif_provider.dart';
 import '../../../services/notification_service.dart';
 import '../../../services/order_service.dart';
+import '../derek/pesan_derek_screen.dart';
 import '../lacak_montir_screen.dart';
 import '../servis/pilih_cara_servis_screen.dart';
 import '../../../widgets/dialog_batal.dart';
@@ -23,7 +24,6 @@ import '../../../widgets/icon_tile.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../models/vehicle.dart';
 import '../../../widgets/peta_osm.dart';
-import '../../../widgets/segera_hadir.dart';
 
 /// Layar 23 Mencari Montir (Stitch 23), sekaligus hasilnya: 24 Tidak
 /// Ditemukan, Dibatalkan, atau Montir Ditemukan (lanjut ke Lacak Montir).
@@ -133,7 +133,7 @@ class _MencariState extends State<_Mencari> {
         '${totalDetik ~/ 60}:${(totalDetik % 60).toString().padLeft(2, '0')}';
 
     final jenis = order.jenisKendaraan;
-    final ringkasan = [if (jenis != null) jenis.label, order.judul].join(' • ');
+    final mitra = order.sebutanMitra.toLowerCase();
 
     return Scaffold(
       // SizedBox.expand: Stack memenuhi layar supaya sheet sampai ke bawah.
@@ -215,7 +215,7 @@ class _MencariState extends State<_Mencari> {
                       ),
                       const SizedBox(height: AppSpace.sm),
                       Text(
-                        'Mencari montir terdekat…',
+                        'Mencari $mitra terdekat…',
                         style: text.headlineSmall,
                       ),
                       const SizedBox(height: AppSpace.xxs),
@@ -226,7 +226,7 @@ class _MencariState extends State<_Mencari> {
                         ),
                       ),
                       const SizedBox(height: AppSpace.md),
-                      const _Tahapan(),
+                      _Tahapan(mitra: mitra),
                       const SizedBox(height: AppSpace.md),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -262,7 +262,10 @@ class _MencariState extends State<_Mencari> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(ringkasan, style: text.titleSmall),
+                                  Text(
+                                    order.judulLengkap,
+                                    style: text.titleSmall,
+                                  ),
                                   if (order.estimatedPrice != null)
                                     Text(
                                       'Estimasi ${formatRupiah(order.estimatedPrice!)}',
@@ -354,7 +357,10 @@ class _ChipWaktu extends StatelessWidget {
 /// Tiga tahap pencarian: dibuat (selesai), ditawarkan (berjalan),
 /// menunggu montir menerima (belum).
 class _Tahapan extends StatelessWidget {
-  const _Tahapan();
+  const _Tahapan({required this.mitra});
+
+  /// "montir" atau "derek".
+  final String mitra;
 
   @override
   Widget build(BuildContext context) {
@@ -408,7 +414,7 @@ class _Tahapan extends StatelessWidget {
             ikon: AppIcons.arrowsClockwise,
             latar: p.brandTint,
             warna: p.primary,
-            teks: 'Menawarkan ke montir di sekitarmu',
+            teks: 'Menawarkan ke $mitra di sekitarmu',
             gaya: text.titleSmall?.copyWith(color: p.primary),
           ),
           const SizedBox(height: AppSpace.sm),
@@ -417,7 +423,7 @@ class _Tahapan extends StatelessWidget {
             latar: p.surface,
             warna: p.textSecondary,
             garis: p.border,
-            teks: 'Menunggu montir menerima',
+            teks: 'Menunggu $mitra menerima',
             gaya: text.bodyMedium?.copyWith(color: p.textSecondary),
           ),
         ],
@@ -490,7 +496,13 @@ Future<void> _konfirmasiBatal(
   BuildContext context,
   PencarianProvider cari,
 ) async {
-  final alasan = await tampilkanDialogBatal(context);
+  final mitra = cari.order.sebutanMitra.toLowerCase();
+  final alasan = await tampilkanDialogBatal(
+    context,
+    isi:
+        'Pencarian $mitra dihentikan. Kamu tidak dikenai biaya. Pilih '
+        'alasannya:',
+  );
   if (alasan == null) return;
   await cari.batalkan(alasan);
 }
@@ -627,14 +639,16 @@ class _TidakDitemukanState extends State<_TidakDitemukan> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final derek = widget.order.derek;
+    final mitra = widget.order.sebutanMitra.toLowerCase();
     return _Hasil(
       ilustrasi: const _Ilustrasi(
         ikon: AppIcons.hourglassMedium,
         nada: IconTileTone.navy,
       ),
-      judul: 'Belum ada montir yang tersedia',
+      judul: 'Belum ada $mitra yang tersedia',
       isi:
-          'Semua montir di sekitarmu sedang sibuk. Pesananmu dibatalkan otomatis '
+          'Semua $mitra di sekitarmu sedang sibuk. Pesananmu dibatalkan otomatis '
           'dan kamu tidak dikenai biaya.',
       tombol: [
         Text(
@@ -649,31 +663,47 @@ class _TidakDitemukanState extends State<_TidakDitemukan> {
           isLoading: _mengirim,
           onPressed: _mengirim ? null : _cariLagi,
         ),
-        const SizedBox(height: AppSpace.xs),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(AppSpace.buttonHeight),
-          ),
-          onPressed: () => tampilkanSegeraHadir(context, 'Pesan derek'),
-          icon: const Icon(AppIcons.truck),
-          label: const Text('Pesan Derek'),
-        ),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          'Kendaraan dibawa ke bengkel terdekat',
-          style: text.bodySmall,
-          textAlign: TextAlign.center,
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(
-              builder: (_) => PilihCaraServisScreen(
-                lokasi: LatLng(widget.order.pickupLat, widget.order.pickupLng),
-                alamat: widget.order.pickupAddress,
+        if (!derek) ...[
+          const SizedBox(height: AppSpace.xs),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSpace.buttonHeight),
+            ),
+            onPressed: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => PesanDerekScreen(
+                  lokasi: widget.order.titikJemput,
+                  alamat: widget.order.pickupAddress,
+                  lama: widget.order,
+                ),
               ),
             ),
+            icon: const Icon(AppIcons.truck),
+            label: const Text('Pesan Derek'),
           ),
-          child: const Text('Jadwalkan Servis Berkala untuk nanti'),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            'Kendaraan diantar ke bengkel atau rumah pilihanmu',
+            style: text.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
+        TextButton(
+          onPressed: derek
+              ? () => Navigator.of(context).pop()
+              : () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PilihCaraServisScreen(
+                      lokasi: widget.order.titikJemput,
+                      alamat: widget.order.pickupAddress,
+                    ),
+                  ),
+                ),
+          child: Text(
+            derek
+                ? 'Kembali ke Beranda'
+                : 'Jadwalkan Servis Berkala untuk nanti',
+          ),
         ),
       ],
     );
@@ -714,11 +744,12 @@ class _Ditemukan extends StatelessWidget {
         ikon: AppIconsFill.sealCheck,
         nada: IconTileTone.brand,
       ),
-      judul: 'Montir ditemukan!',
-      isi: 'Montir sedang bersiap menuju lokasimu. Kamu bayar setelah pekerjaan selesai.',
+      judul: '${order.sebutanMitra} ditemukan!',
+      isi:
+          '${order.sebutanMitra} sedang bersiap menuju lokasimu. Kamu bayar setelah pekerjaan selesai.',
       tombol: [
         PrimaryButton(
-          label: 'Lacak Montir',
+          label: 'Lacak ${order.sebutanMitra}',
           icon: AppIcons.mapTrifold,
           onPressed: () => Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (_) => LacakMontirScreen(order: order)),

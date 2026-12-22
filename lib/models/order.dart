@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../core/constants.dart';
 import 'profile.dart';
 import 'service_package.dart';
@@ -36,6 +38,7 @@ enum OrderStatus {
     OrderStatus.searching when jenis == ServiceType.routine =>
       'Menunggu Konfirmasi',
     OrderStatus.accepted when jenis == ServiceType.routine => 'Terjadwal',
+    OrderStatus.searching when jenis == ServiceType.towing => 'Mencari Derek',
     _ => label,
   };
 
@@ -83,6 +86,9 @@ class Order {
     this.partnerId,
     this.vehicleId,
     this.pickupAddress,
+    this.dropoffLat,
+    this.dropoffLng,
+    this.dropoffAddress,
     this.scheduledAt,
     this.issueCategory,
     this.issueDescription,
@@ -114,6 +120,11 @@ class Order {
   final double pickupLat;
   final double pickupLng;
   final String? pickupAddress;
+
+  /// Tujuan pengantaran (hanya Derek).
+  final double? dropoffLat;
+  final double? dropoffLng;
+  final String? dropoffAddress;
 
   /// Jadwal servis (hanya Servis Berkala).
   final DateTime? scheduledAt;
@@ -150,6 +161,30 @@ class Order {
     return issueCategory ??
         (paket == null ? serviceType.label : tanpaJenisKendaraan(paket));
   }
+
+  bool get derek => serviceType == ServiceType.towing;
+
+  LatLng get titikJemput => LatLng(pickupLat, pickupLng);
+
+  LatLng? get titikTujuan {
+    final lat = dropoffLat, lng = dropoffLng;
+    return lat == null || lng == null ? null : LatLng(lat, lng);
+  }
+
+  /// Titik yang sedang dituju mitra: tempat jemput, lalu (Derek yang sudah
+  /// memuat kendaraan) tujuan pengantaran.
+  LatLng get titikDituju => status == OrderStatus.inProgress
+      ? titikTujuan ?? titikJemput
+      : titikJemput;
+
+  /// "Motor • Ban bocor". Paket Derek sudah menyebut jenis kendaraannya.
+  String get judulLengkap {
+    final jenis = jenisKendaraan;
+    return jenis == null || derek ? judul : '${jenis.label} • $judul';
+  }
+
+  /// Sebutan mitra untuk pelanggan (ALUR.md bagian 4: pakai kata spesifik).
+  String get sebutanMitra => derek ? 'Derek' : 'Montir';
 
   /// Label status sesuai jenis layanan (ALUR.md bagian 5).
   String get labelStatus => status.labelUntuk(serviceType);
@@ -207,6 +242,9 @@ class Order {
     pickupLat: pickupLat,
     pickupLng: pickupLng,
     pickupAddress: pickupAddress,
+    dropoffLat: dropoffLat,
+    dropoffLng: dropoffLng,
+    dropoffAddress: dropoffAddress,
     scheduledAt: scheduledAt,
     issueCategory: issueCategory,
     issueDescription: issueDescription,
@@ -244,6 +282,9 @@ class Order {
       pickupLat: (map['pickup_lat'] as num).toDouble(),
       pickupLng: (map['pickup_lng'] as num).toDouble(),
       pickupAddress: map['pickup_address'] as String?,
+      dropoffLat: angkaDb(map['dropoff_lat']),
+      dropoffLng: angkaDb(map['dropoff_lng']),
+      dropoffAddress: map['dropoff_address'] as String?,
       scheduledAt: _waktu(map['scheduled_at']),
       issueCategory: map['issue_category'] as String?,
       issueDescription: map['issue_description'] as String?,

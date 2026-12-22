@@ -42,7 +42,9 @@ class TahapanStatus extends StatelessWidget {
                     ),
                   ),
                   child: Icon(
-                    _urutan[i].$2,
+                    order.derek && _urutan[i].$1 == OrderStatus.inProgress
+                        ? AppIcons.truck
+                        : _urutan[i].$2,
                     size: 18,
                     color: i <= sekarang ? Colors.white : p.textSecondary,
                   ),

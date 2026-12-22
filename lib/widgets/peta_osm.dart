@@ -19,6 +19,7 @@ class PetaOsm extends StatelessWidget {
     required this.pusatAwal,
     this.zoomAwal = 16,
     this.penanda = const [],
+    this.garis = const [],
     this.onPosisiBerubah,
     this.posisiAtribusi = Alignment.bottomRight,
     this.tampilkanAtribusi = true,
@@ -31,6 +32,9 @@ class PetaOsm extends StatelessWidget {
   final LatLng pusatAwal;
   final double zoomAwal;
   final List<Marker> penanda;
+
+  /// Titik-titik garis penghubung (garis lurus, bukan rute jalan).
+  final List<LatLng> garis;
   final PositionCallback? onPosisiBerubah;
 
   /// Letak teks atribusi OSM; pindahkan bila bagian bawah peta tertutup sheet.
@@ -63,6 +67,17 @@ class PetaOsm extends StatelessWidget {
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             userAgentPackageName: 'id.montirgo.montirgo',
             tileBuilder: gelap ? darkModeTileBuilder : null,
+          ),
+        if (garis.length > 1)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: garis,
+                strokeWidth: 4,
+                color: AppPalette.of(context).primary,
+                pattern: StrokePattern.dashed(segments: const [10, 8]),
+              ),
+            ],
           ),
         MarkerLayer(markers: penanda),
         // Atribusi wajib selalu terlihat (lisensi ODbL & kebijakan tile OSM).
@@ -140,6 +155,42 @@ Marker penandaTujuan(BuildContext context, LatLng titik) {
   );
 }
 
+/// Penanda titik jemput Derek: lingkaran hijau (Stitch 7).
+Marker penandaJemput(BuildContext context, LatLng titik) => _penandaBulat(
+  context,
+  titik,
+  AppPalette.of(context).success,
+  AppIcons.crosshair,
+);
+
+/// Penanda tujuan Derek: lingkaran oranye berbendera (Stitch 7).
+Marker penandaAntar(BuildContext context, LatLng titik) => _penandaBulat(
+  context,
+  titik,
+  AppPalette.of(context).primary,
+  AppIconsFill.flag,
+);
+
+Marker _penandaBulat(
+  BuildContext context,
+  LatLng titik,
+  Color warna,
+  IconData ikon,
+) => Marker(
+  point: titik,
+  width: 40,
+  height: 40,
+  child: Container(
+    decoration: BoxDecoration(
+      color: warna,
+      shape: BoxShape.circle,
+      border: Border.all(color: Colors.white, width: 3),
+      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
+    ),
+    child: Icon(ikon, size: 18, color: AppPalette.of(context).surface),
+  ),
+);
+
 /// Penanda posisi mitra: lingkaran navy berikon, lingkar putih.
 Marker penandaMitra(BuildContext context, LatLng titik, {IconData? ikon}) {
   final p = AppPalette.of(context);
@@ -154,7 +205,8 @@ Marker penandaMitra(BuildContext context, LatLng titik, {IconData? ikon}) {
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
       ),
-      child: Icon(ikon ?? AppIconsFill.wrench, size: 18, color: Colors.white),
+      // surface = putih di mode terang, gelap di mode gelap (navy jadi terang).
+      child: Icon(ikon ?? AppIconsFill.wrench, size: 18, color: p.surface),
     ),
   );
 }
@@ -168,15 +220,18 @@ class PemaskanKamera {
   final MapController peta;
   final double ambangMeter;
   LatLng? _terakhir;
+  LatLng? _tujuanTerakhir;
 
   void ikuti(LatLng tujuan, LatLng? mitra, {EdgeInsets? padding}) {
     if (mitra == null) return;
     final lama = _terakhir;
     if (lama != null &&
+        tujuan == _tujuanTerakhir &&
         const Distance().as(LengthUnit.Meter, lama, mitra) < ambangMeter) {
       return;
     }
     _terakhir = mitra;
+    _tujuanTerakhir = tujuan;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       try {
         peta.fitCamera(

@@ -23,7 +23,7 @@ class KartuMitraPesanan extends StatelessWidget {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final r = order.relasi;
-    final nama = r.namaMitra ?? 'Montir';
+    final nama = r.namaMitra ?? order.sebutanMitra;
     final hp = r.hpMitra;
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
@@ -51,7 +51,7 @@ class KartuMitraPesanan extends StatelessWidget {
                 Row(
                   children: [
                     Text(
-                      r.tipeMitra?.label ?? 'Montir',
+                      r.tipeMitra?.label ?? order.sebutanMitra,
                       style: text.bodyMedium?.copyWith(color: p.textSecondary),
                     ),
                     if (r.ratingMitra != null && r.ratingMitra! > 0) ...[
@@ -72,7 +72,7 @@ class KartuMitraPesanan extends StatelessWidget {
           ),
           if (hp != null && denganTelepon)
             IconButton.outlined(
-              tooltip: 'Telepon montir',
+              tooltip: 'Telepon ${order.sebutanMitra.toLowerCase()}',
               style: IconButton.styleFrom(
                 fixedSize: const Size.square(AppSpace.touchTarget),
               ),

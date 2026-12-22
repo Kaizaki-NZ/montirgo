@@ -32,7 +32,7 @@ class OrderAktifMitraProvider extends ChangeNotifier {
        _partnerId = partnerId,
        _posisi = posisiAwal {
     _sub = _pesanan.pantau(order.id).listen(_terima, onError: (_) {});
-    if (order.status == OrderStatus.onTheWay) _mulaiKirimPosisi();
+    if (bergerak) _mulaiKirimPosisi();
   }
 
   final OrderService _pesanan;
@@ -49,6 +49,10 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   Timer? _simulasi;
   int _langkahSimulasi = 0;
 
+  /// Setelah Simulasi dipakai, GPS asli tidak boleh menimpa posisinya sampai
+  /// status berikutnya (kalau tidak, titik mitra melompat balik).
+  bool _posisiDariSimulasi = false;
+
   static const jumlahLangkahSimulasi = 30;
 
   Order get order => _order;
@@ -56,6 +60,12 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   bool get memproses => _memproses;
   String? get galat => _galat;
   bool get sedangSimulasi => _simulasi != null;
+
+  /// Posisi dikirim selama mitra bergerak: menuju lokasi, dan (Derek) selama
+  /// mengantar kendaraan ke tujuan. Alat demo Simulasi mengikuti aturan ini.
+  bool get bergerak =>
+      _order.status == OrderStatus.onTheWay ||
+      (_order.derek && _order.status == OrderStatus.inProgress);
 
   /// Pelanggan membatalkan saat mitra masih di jalan.
   bool get dibatalkanPelanggan =>
@@ -65,7 +75,9 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   /// Label tombol utama: selalu menyebut langkah berikutnya (MASTER.md 9).
   String? get labelTombol => switch (_order.status) {
     OrderStatus.accepted => 'Berangkat ke Lokasi',
+    OrderStatus.onTheWay when _order.derek => 'Sudah Dimuat, Antar ke Tujuan',
     OrderStatus.onTheWay => 'Sudah Sampai, Mulai Kerjakan',
+    OrderStatus.inProgress when _order.derek => 'Sudah Sampai Tujuan',
     OrderStatus.inProgress => 'Selesai',
     _ => null,
   };
@@ -74,8 +86,12 @@ class OrderAktifMitraProvider extends ChangeNotifier {
     OrderStatus.accepted when _order.scheduledAt != null =>
       'Berangkat sesuai jadwal ${formatJadwal(_order.scheduledAt!)}.',
     OrderStatus.accepted => 'Tekan Berangkat saat kamu mulai jalan.',
+    OrderStatus.onTheWay when _order.derek =>
+      'Setelah kendaraan dimuat, tekan "Sudah Dimuat, Antar ke Tujuan".',
     OrderStatus.onTheWay =>
       'Setelah sampai, tekan "Sudah Sampai, Mulai Kerjakan".',
+    OrderStatus.inProgress when _order.derek =>
+      'Antar kendaraan ke tujuan, lalu foto dan isi harga final.',
     OrderStatus.inProgress =>
       'Setelah beres, foto hasil kerja dan isi harga final.',
     OrderStatus.completed => 'Order selesai. Pendapatan masuk ke riwayatmu.',
@@ -109,11 +125,8 @@ class OrderAktifMitraProvider extends ChangeNotifier {
       () => _pesanan.ubahStatus(_order.id, tujuan),
     );
     if (berhasil) {
-      if (tujuan == OrderStatus.onTheWay) {
-        _mulaiKirimPosisi();
-      } else {
-        _hentikanKirim();
-      }
+      _hentikanKirim();
+      if (bergerak) _mulaiKirimPosisi();
     }
     return berhasil;
   }
@@ -176,9 +189,10 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   }
 
   Future<void> _kirimPosisiGps() async {
-    if (sedangSimulasi) return;
+    if (_posisiDariSimulasi) return;
     try {
       final p = await _lokasi.posisiSaatIni();
+      if (_posisiDariSimulasi) return;
       _posisi = p;
       notifyListeners();
       await _pesanan.kirimPosisi(_order.id, _partnerId, p);
@@ -192,15 +206,17 @@ class OrderAktifMitraProvider extends ChangeNotifier {
     _kirim = null;
     _simulasi?.cancel();
     _simulasi = null;
+    _posisiDariSimulasi = false;
   }
 
-  /// Alat demo (kShowDemoTools): titik mitra bergerak lurus ke pelanggan
+  /// Alat demo (kShowDemoTools): titik mitra bergerak lurus ke titik tujuan
   /// dalam 30 langkah, 1 detik per langkah.
   void mulaiSimulasi() {
-    if (_order.status != OrderStatus.onTheWay || sedangSimulasi) return;
-    final tujuan = LatLng(_order.pickupLat, _order.pickupLng);
+    if (!bergerak || sedangSimulasi) return;
+    final tujuan = _order.titikDituju;
     final awal = _posisiAwalSimulasi(tujuan);
     _langkahSimulasi = 0;
+    _posisiDariSimulasi = true;
     _simulasi = Timer.periodic(const Duration(seconds: 1), (t) {
       _langkahSimulasi++;
       final f = _langkahSimulasi / jumlahLangkahSimulasi;

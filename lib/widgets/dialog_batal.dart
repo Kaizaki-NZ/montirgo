@@ -11,9 +11,9 @@ const alasanBatalMencari = [
   'Lainnya',
 ];
 
-/// Alasan batal pelanggan setelah montir menerima.
-const alasanBatalDitangani = [
-  'Montir terlalu lama datang',
+/// Alasan batal pelanggan setelah mitra menerima. [mitra]: "Montir"/"Derek".
+List<String> alasanBatalDitangani(String mitra) => [
+  '$mitra terlalu lama datang',
   'Masalah sudah teratasi',
   'Salah pilih lokasi',
   'Lainnya',

@@ -16,6 +16,9 @@ const int kTarifDaruratPerKm = 3000;
 const int kBiayaKunjunganServisBerkala = 10000;
 const int kTarifDerekDasar = 150000;
 const int kTarifDerekPerKm = 15000;
+
+/// Tujuan derek sedekat ini dianggap salah pilih titik.
+const double kJarakMinDerekKm = 0.1;
 const int kBiayaDiagnosaDasar = 25000;
 
 /// Potongan aplikasi 10%; mitra menerima 90%.

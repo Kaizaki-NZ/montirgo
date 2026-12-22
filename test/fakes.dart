@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/permintaan_darurat.dart';
+import 'package:montirgo/models/permintaan_derek.dart';
 import 'package:montirgo/models/permintaan_servis.dart';
 import 'package:montirgo/models/service_package.dart';
 import 'package:montirgo/models/vehicle.dart';
@@ -156,6 +157,14 @@ const budiOnline = Profile(
   ratingAvg: 4.67,
   isOnline: true,
 );
+const agus = Profile(
+  id: 'u-agus',
+  fullName: 'Agus Pratama',
+  role: UserRole.partner,
+  partnerType: PartnerType.towing,
+  verificationStatus: VerificationStatus.verified,
+  isOnline: true,
+);
 const dedi = Profile(
   id: 'u-dedi',
   fullName: 'Dedi Kurniawan',
@@ -236,9 +245,20 @@ class FakeCatalogService implements CatalogService {
   Future<List<ServicePackage>> paket(
     ServiceType layanan,
     VehicleType kendaraan,
-  ) async => layanan == ServiceType.routine
-      ? paketServis[kendaraan] ?? const []
-      : paketPerJenis[kendaraan] ?? const [];
+  ) async => switch (layanan) {
+    ServiceType.routine => paketServis[kendaraan] ?? const [],
+    ServiceType.emergency => paketPerJenis[kendaraan] ?? const [],
+    ServiceType.towing => [
+      ServicePackage(
+        id: 'p-derek-${kendaraan.name}',
+        serviceType: ServiceType.towing,
+        vehicleType: kendaraan,
+        name: 'Derek ${kendaraan.name}',
+        basePrice: 150000,
+        pricePerKm: 15000,
+      ),
+    ],
+  };
 }
 
 class FakeVehicleService implements VehicleService {
@@ -481,6 +501,58 @@ class FakeOrderService implements OrderService {
     return o;
   }
 
+  final derekDibuat = <PermintaanDerek>[];
+
+  @override
+  Future<Order> buatDerek(
+    PermintaanDerek p, {
+    required String customerId,
+  }) async {
+    derekDibuat.add(p);
+    return tambahDerek(
+      tujuan: p.tujuan,
+      alamatTujuan: p.alamatTujuan,
+      jarakKm: p.estimasi.jarakKm,
+      harga: p.estimasi.total,
+    );
+  }
+
+  /// Pesanan Derek terbuka (batas 3 menit), hanya untuk mitra derek.
+  Order tambahDerek({
+    LatLng tujuan = const LatLng(-7.7600, 110.3800),
+    String? alamatTujuan = 'Bengkel Sinar Jaya Motor',
+    double jarakKm = 3.1,
+    int harga = 196500,
+  }) {
+    final o = Order(
+      id: 'o-${++_nomor}',
+      customerId: rina.id,
+      vehicleId: 'v-beat',
+      serviceType: ServiceType.towing,
+      packageId: 'p-derek-motor',
+      status: OrderStatus.searching,
+      pickupLat: -7.7960,
+      pickupLng: 110.3700,
+      pickupAddress: 'Jl. Malioboro',
+      dropoffLat: tujuan.latitude,
+      dropoffLng: tujuan.longitude,
+      dropoffAddress: alamatTujuan,
+      distanceKm: jarakKm,
+      estimatedPrice: harga,
+      searchExpiresAt: clock.now().add(const Duration(minutes: 3)),
+      createdAt: clock.now(),
+      relasi: const RelasiOrder(
+        namaPaket: 'Derek motor',
+        jenisKendaraan: VehicleType.motor,
+        namaKendaraan: 'Honda Beat',
+        platNomor: 'AB 1234 XY',
+      ),
+    );
+    pesanan[o.id] = o;
+    _perubahan.add(null);
+    return o;
+  }
+
   /// Meniru mitra menolak permintaan Servis Berkala.
   void tolakOlehMitra(String id, String alasan) =>
       _ubah(id, OrderStatus.cancelled, CancelReason.partnerDeclined, alasan);
@@ -520,7 +592,7 @@ class FakeOrderService implements OrderService {
       partnerId: o.serviceType == ServiceType.routine
           ? o.partnerId
           : status.ditangani || status == OrderStatus.completed
-          ? 'u-budi'
+          ? (o.derek ? agus.id : budi.id)
           : null,
       vehicleId: o.vehicleId,
       scheduledAt: o.scheduledAt,
@@ -536,6 +608,9 @@ class FakeOrderService implements OrderService {
       pickupLat: o.pickupLat,
       pickupLng: o.pickupLng,
       pickupAddress: o.pickupAddress,
+      dropoffLat: o.dropoffLat,
+      dropoffLng: o.dropoffLng,
+      dropoffAddress: o.dropoffAddress,
       issueCategory: o.issueCategory,
       estimatedPrice: o.estimatedPrice,
       searchExpiresAt: o.searchExpiresAt,
@@ -685,6 +760,10 @@ class FakeOrderService implements OrderService {
     'pickup_lat': o.pickupLat,
     'pickup_lng': o.pickupLng,
     'pickup_address': o.pickupAddress,
+    'dropoff_lat': o.dropoffLat,
+    'dropoff_lng': o.dropoffLng,
+    'dropoff_address': o.dropoffAddress,
+    'distance_km': o.distanceKm,
     'issue_category': o.issueCategory,
     'scheduled_at': o.scheduledAt?.toUtc().toIso8601String(),
     'estimated_price': o.estimatedPrice,

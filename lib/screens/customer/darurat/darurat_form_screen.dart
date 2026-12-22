@@ -10,7 +10,6 @@ import '../../../core/app_icons.dart';
 import '../../../core/colors.dart';
 import '../../../core/pesan_error.dart';
 import '../../../core/theme.dart';
-import '../../../models/vehicle.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/darurat_provider.dart';
 import '../../../providers/lokasi_provider.dart';
@@ -25,7 +24,7 @@ import '../../../widgets/field_label.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../widgets/rincian_estimasi.dart';
 import '../../../widgets/pilih_jenis_kendaraan.dart';
-import '../garasi/tambah_kendaraan_screen.dart';
+import '../garasi/pilih_kendaraan_garasi.dart';
 import '../pilih_lokasi_screen.dart';
 import 'mencari_montir_screen.dart';
 
@@ -196,7 +195,15 @@ class _FormState extends State<_Form> {
             dipilih: form.jenisKendaraan,
             onPilih: form.pilihJenis,
           ),
-          _PilihKendaraan(form: form),
+          PilihKendaraanGarasi(
+            garasi: form.garasi,
+            jenis: form.jenisKendaraan,
+            dipilih: form.kendaraanDipilih,
+            onPilih: (k) => k == null
+                ? form.pilihJenisLain(form.jenisKendaraan)
+                : form.pilihKendaraan(k),
+            onDitambah: form.muat,
+          ),
           const FieldLabel('Pilih Keluhan'),
           Wrap(
             spacing: AppSpace.xs,
@@ -319,102 +326,6 @@ class _KartuLokasi extends StatelessWidget {
           TextButton(onPressed: onUbah, child: const Text('Ubah')),
         ],
       ),
-    );
-  }
-}
-
-/// Kendaraan di Garasi yang sejenis, bila ada: pilih salah satu atau
-/// "Kendaraan lain". Garasi kosong → hanya ajakan menambah kendaraan.
-class _PilihKendaraan extends StatelessWidget {
-  const _PilihKendaraan({required this.form});
-
-  final DaruratProvider form;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final p = AppPalette.of(context);
-    final sejenis = form.garasiSejenis;
-
-    if (form.garasi.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: AppSpace.xxs),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Belum ada kendaraan di Garasi. Pilih jenisnya saja dulu.',
-                style: text.bodySmall,
-              ),
-            ),
-            TextButton(
-              onPressed: () async {
-                final baru = await Navigator.of(context).push<Vehicle>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        TambahKendaraanScreen(jenisAwal: form.jenisKendaraan),
-                  ),
-                );
-                if (baru != null) await form.muat();
-              },
-              child: const Text('Tambah Kendaraan'),
-            ),
-          ],
-        ),
-      );
-    }
-    if (sejenis.isEmpty) return const SizedBox.shrink();
-
-    Widget baris({
-      required bool dipilih,
-      required VoidCallback onTap,
-      required Widget isi,
-    }) {
-      return Padding(
-        padding: const EdgeInsets.only(top: AppSpace.xs),
-        child: Semantics(
-          selected: dipilih,
-          child: AppCard(
-            isActive: dipilih,
-            onTap: onTap,
-            child: Row(
-              children: [
-                Expanded(child: isi),
-                Icon(
-                  dipilih ? AppIconsFill.checkCircle : AppIcons.circle,
-                  color: dipilih ? p.brand : p.border,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final k in sejenis)
-          baris(
-            dipilih: form.kendaraanDipilih?.id == k.id,
-            onTap: () => form.pilihKendaraan(k),
-            isi: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(k.nama, style: text.titleSmall),
-                Text(
-                  k.plateNumber,
-                  style: text.bodySmall?.copyWith(fontFamily: kFontMono),
-                ),
-              ],
-            ),
-          ),
-        baris(
-          dipilih: form.kendaraanDipilih == null,
-          onTap: () => form.pilihJenisLain(form.jenisKendaraan),
-          isi: Text('Kendaraan lain', style: text.titleSmall),
-        ),
-      ],
     );
   }
 }
