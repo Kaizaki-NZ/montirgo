@@ -26,6 +26,7 @@ import '../../widgets/icon_tile.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/tombol_chat.dart';
 import 'sheet_butuh_derek.dart';
 
 /// Order Aktif mitra (layar 9): peta pelanggan, info order, satu tombol
@@ -432,7 +433,7 @@ class _MenungguDerek extends StatelessWidget {
   }
 }
 
-/// Pelanggan, kendaraan, kendala, alamat, dan tombol telepon & navigasi.
+/// Pelanggan, kendaraan, kendala, alamat, dan tombol chat, telepon & navigasi.
 class _KartuPelanggan extends StatelessWidget {
   const _KartuPelanggan({required this.order});
 
@@ -486,7 +487,9 @@ class _KartuPelanggan extends StatelessWidget {
                   ],
                 ),
               ),
-              if (hp != null)
+              TombolChat(order: order, lawan: 'pelanggan'),
+              if (hp != null) ...[
+                const SizedBox(width: AppSpace.xs),
                 IconButton.outlined(
                   tooltip: 'Telepon pelanggan',
                   style: IconButton.styleFrom(
@@ -495,6 +498,7 @@ class _KartuPelanggan extends StatelessWidget {
                   onPressed: () => launchUrl(Uri(scheme: 'tel', path: hp)),
                   icon: const Icon(AppIcons.phone),
                 ),
+              ],
             ],
           ),
           const Divider(height: AppSpace.lg),

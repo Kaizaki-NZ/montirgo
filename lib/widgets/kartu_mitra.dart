@@ -6,8 +6,9 @@ import '../core/colors.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../models/order.dart';
+import 'tombol_chat.dart';
 
-/// Mitra yang menangani pesanan: nama, tipe, rating, dan tombol telepon.
+/// Mitra yang menangani pesanan: nama, tipe, rating, tombol chat & telepon.
 class KartuMitraPesanan extends StatelessWidget {
   const KartuMitraPesanan({
     super.key,
@@ -70,6 +71,8 @@ class KartuMitraPesanan extends StatelessWidget {
               ],
             ),
           ),
+          TombolChat(order: order, lawan: order.sebutanMitra.toLowerCase()),
+          if (order.bisaChat) const SizedBox(width: AppSpace.xs),
           if (hp != null && denganTelepon)
             IconButton.outlined(
               tooltip: 'Telepon ${order.sebutanMitra.toLowerCase()}',

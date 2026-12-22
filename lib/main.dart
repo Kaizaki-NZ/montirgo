@@ -6,7 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/env.dart';
 import 'core/theme.dart';
+import 'models/profile.dart';
 import 'providers/auth_provider.dart';
+import 'providers/kabar_chat_provider.dart';
 import 'providers/lokasi_provider.dart';
 import 'providers/onboarding_provider.dart';
 import 'providers/pesanan_aktif_provider.dart';
@@ -15,6 +17,7 @@ import 'screens/shared/auth_gate.dart';
 import 'screens/shared/setup_supabase_screen.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
+import 'services/chat_service.dart';
 import 'services/location_service.dart';
 import 'services/mitra_service.dart';
 import 'services/notification_service.dart';
@@ -47,6 +50,7 @@ Future<void> main() async {
       kendaraan: VehicleService(client),
       pesanan: OrderService(client),
       mitra: MitraService(client),
+      chat: ChatService(client),
       notifikasi: notifikasi,
     );
   }
@@ -63,6 +67,7 @@ class Layanan {
     required this.kendaraan,
     required this.pesanan,
     required this.mitra,
+    required this.chat,
     required this.notifikasi,
   });
 
@@ -70,6 +75,7 @@ class Layanan {
   final VehicleService kendaraan;
   final OrderService pesanan;
   final MitraService mitra;
+  final ChatService chat;
   final NotificationService notifikasi;
 }
 
@@ -112,6 +118,7 @@ class MontirGoApp extends StatelessWidget {
           Provider<VehicleService>.value(value: layanan.kendaraan),
           Provider<OrderService>.value(value: layanan.pesanan),
           Provider<MitraService>.value(value: layanan.mitra),
+          Provider<ChatService>.value(value: layanan.chat),
           Provider<NotificationService>.value(value: layanan.notifikasi),
           // Dipakai Beranda dan layar yang dibuka darinya (route lain), jadi
           // dipasang di atas MaterialApp. Beranda memuat ulang saat dibuka.
@@ -123,6 +130,17 @@ class MontirGoApp extends StatelessWidget {
             create: (_) =>
                 PesananAktifProvider(layanan.pesanan, layanan.notifikasi),
             update: (_, auth, aktif) => aktif!..gantiAkun(auth.profile?.id),
+          ),
+          // Sejak awal (bukan lazy): notifikasi chat harus muncul walau layar
+          // pesanan belum pernah dibuka. Admin tidak ikut dalam chat.
+          ChangeNotifierProxyProvider<AuthProvider, KabarChatProvider>(
+            lazy: false,
+            create: (_) => KabarChatProvider(layanan.chat, layanan.notifikasi),
+            update: (_, auth, kabar) {
+              final profil = auth.profile;
+              final ikutChat = profil != null && profil.role != UserRole.admin;
+              return kabar!..gantiAkun(ikutChat ? profil.id : null);
+            },
           ),
         ],
       ],

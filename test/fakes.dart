@@ -8,9 +8,11 @@ import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/permintaan_darurat.dart';
 import 'package:montirgo/models/permintaan_derek.dart';
 import 'package:montirgo/models/permintaan_servis.dart';
+import 'package:montirgo/models/pesan.dart';
 import 'package:montirgo/models/service_package.dart';
 import 'package:montirgo/models/vehicle.dart';
 import 'package:montirgo/services/catalog_service.dart';
+import 'package:montirgo/services/chat_service.dart';
 import 'package:montirgo/services/mitra_service.dart';
 import 'package:montirgo/services/notification_service.dart';
 import 'package:montirgo/services/order_service.dart';
@@ -977,6 +979,99 @@ class FakeMitraService implements MitraService {
 }
 
 /// Notifikasi di tes cukup dicatat.
+/// Pengganti ChatService: pesan di memori, bisa dibuat gagal kirim.
+class FakeChatService implements ChatService {
+  final pesan = <Pesan>[];
+  final dibaca = <String>[]; // order yang ditandai dibaca
+  final _aliran = StreamController<void>.broadcast();
+  bool gagalKirim = false;
+  bool gagalMuat = false;
+  int unggahan = 0;
+
+  /// Akun yang memakai aplikasi, untuk menandai pesan lawannya dibaca.
+  String? pemakai;
+
+  List<Pesan> _pada(String orderId) =>
+      pesan.where((p) => p.orderId == orderId).toList();
+
+  /// Pesan masuk dari lawan bicara (realtime).
+  void masuk(Order o, String pengirim, String isi, {String? nama}) {
+    pesan.add(
+      Pesan(
+        id: 'm-${pesan.length + 1}',
+        orderId: o.id,
+        partnerId: o.partnerId!,
+        senderId: pengirim,
+        isi: isi,
+        namaPengirim: nama,
+        createdAt: clock.now(),
+      ),
+    );
+    _aliran.add(null);
+  }
+
+  @override
+  Stream<List<Pesan>> pantau(String orderId) async* {
+    if (gagalMuat) throw TimeoutException('putus');
+    yield _pada(orderId);
+    yield* _aliran.stream.map((_) => _pada(orderId));
+  }
+
+  @override
+  Future<Pesan> kirim({
+    required String id,
+    required String orderId,
+    String? isi,
+    String? pathFoto,
+  }) async {
+    if (gagalKirim) throw TimeoutException('putus');
+    final p = Pesan(
+      id: id,
+      orderId: orderId,
+      partnerId: budi.id,
+      senderId: pemakai!,
+      isi: isi,
+      pathFoto: pathFoto,
+      createdAt: clock.now(),
+    );
+    if (!pesan.any((x) => x.id == id)) pesan.add(p);
+    _aliran.add(null);
+    return p;
+  }
+
+  @override
+  Future<String> unggahFoto(String orderId, String id, Uint8List foto) async {
+    unggahan++;
+    return '$orderId/chat-$id.jpg';
+  }
+
+  @override
+  Future<void> tandaiDibaca(String orderId) async {
+    dibaca.add(orderId);
+    for (var i = 0; i < pesan.length; i++) {
+      final p = pesan[i];
+      if (p.orderId != orderId || p.senderId == pemakai || p.dibaca) continue;
+      pesan[i] = Pesan(
+        id: p.id,
+        orderId: p.orderId,
+        partnerId: p.partnerId,
+        senderId: p.senderId,
+        isi: p.isi,
+        createdAt: p.createdAt,
+        dibaca: true,
+      );
+    }
+    _aliran.add(null);
+  }
+
+  @override
+  Future<List<Pesan>> belumDibaca(String userId) async =>
+      pesan.where((p) => p.senderId != userId && !p.dibaca).toList();
+
+  @override
+  Stream<void> perubahan() => _aliran.stream;
+}
+
 class FakeNotificationService implements NotificationService {
   final tampil = <String>[];
 

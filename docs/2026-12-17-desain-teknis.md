@@ -178,6 +178,12 @@ supaya layar admin punya isi.
     sebagai dasar keputusan derek). Potongan 10% berlaku seperti order lain.
   - Bila pelanggan menolak derek, `needs_towing` kembali `false` dan mitra melanjutkan atau menutup order seperti biasa.
 - **Chat** = tabel `messages` per order, realtime, hanya dua pihak order yang bisa baca/tulis.
+  - Dibuka sejak mitra menerima (`accepted`) sampai order selesai; setelah itu hanya bisa dibaca.
+  - Tabel hanya bisa dibaca klien. Menulis lewat RPC `send_message` (id dibuat aplikasi, jadi kirim ulang tidak
+    menggandakan pesan) dan `mark_messages_read`.
+  - `messages.partner_id` = mitra saat pesan dikirim. Bila mitra membatalkan dan order diambil mitra lain, mitra baru
+    tidak membaca percakapan lama.
+  - Foto disimpan di `order-photos/{order_id}/chat-{id}.jpg`.
 
 ### 2.5 Servis di Dealer Resmi (Lapis 3, simulasi)
 
@@ -251,7 +257,7 @@ Keputusan: `pending` di rancangan awal **diganti** `searching` supaya sama denga
 
 | Tabel | Kolom penting |
 |---|---|
-| `messages` | `id`, `order_id`, `sender_id`, `body`, `created_at` |
+| `messages` | `id`, `order_id`, `partner_id` (mitra saat itu), `sender_id`, `body` (≤ 500), `photo_path`, `created_at`, `read_at` |
 | `partner_applications` | `user_id` (unique), `nik_last4`, `specialization text[]`, `experience_years`, `service_area`, `business_name/address/lat/lng`, `tow_type`, `tow_capacity_kg`, `nib_number`, `quiz_passed`, `consent_version`, `consent_at`, `reviewer_id`, `review_note`, `reviewed_at`, `submitted_at`, `probation_jobs_done` |
 | `partner_documents` | `id`, `application_id`, `doc_type`, `storage_path`, `is_verified`, `expires_on` |
 | `quiz_questions` | `id`, `category`, `question`, `options jsonb`, `correct_index`, `active` — **tanpa policy SELECT untuk klien** |
@@ -307,7 +313,7 @@ mudah dijelaskan ("lihat fungsi ini") dan aman dari klien yang dimodifikasi.
 | `partner_presence` | — (hanya jarak via RPC `nearby_partners`) | baca/tulis baris miliknya | baca |
 | `partner_locations` | baca untuk order miliknya | insert/update untuk order miliknya yang aktif | baca |
 | `reviews` | insert untuk order completed miliknya, satu kali | baca tentang dirinya | baca |
-| `messages` | baca/tulis di order miliknya | baca/tulis di order miliknya | baca |
+| `messages` | baca order miliknya, tulis lewat RPC | baca percakapannya sendiri, tulis lewat RPC | baca |
 | `service_catalog` | baca | baca | CRUD |
 | `quiz_questions` | — | — (hanya via RPC) | CRUD |
 | `dealers` | baca | baca | CRUD |

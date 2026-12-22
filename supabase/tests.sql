@@ -753,6 +753,93 @@ select pg_temp.cek(
    from public.update_order_status(pg_temp.id('naik1'), 'completed', 90000, 'x/bukti.jpg')),
   'order yang dieskalasi ditagih biaya cek, bukan harga isian mitra');
 
+-- -----------------------------------------------------------------------------
+-- Chat per order
+-- -----------------------------------------------------------------------------
+create function pg_temp.kirim(p_order text, p_isi text, p_foto text default null)
+returns public.messages language sql as $$
+  select public.send_message(gen_random_uuid(), pg_temp.id(p_order), p_isi, p_foto);
+$$;
+
+select pg_temp.masuk('rina');
+select pg_temp.buat_digital('chat1');
+select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', 'Halo')$$,
+  'selama pesanan ditangani', 'chat belum bisa dipakai selagi mencari montir');
+select pg_temp.masuk('budi');
+select public.accept_order(pg_temp.id('chat1'));
+
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select body = 'Saya di depan minimarket' and sender_id = pg_temp.u('rina')
+          and partner_id = pg_temp.u('budi') and read_at is null
+   from pg_temp.kirim('chat1', '  Saya di depan minimarket ')),
+  'pelanggan mengirim pesan ke montirnya');
+select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', '   ')$$,
+  'Tulis pesan', 'pesan kosong ditolak');
+select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', repeat('a', 501))$$,
+  'maksimal 500', 'pesan terlalu panjang ditolak');
+select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', null, 'order-lain/chat-1.jpg')$$,
+  'Foto tidak valid', 'foto di luar folder order ditolak');
+select pg_temp.cek(
+  (select photo_path is not null and body is null
+   from pg_temp.kirim('chat1', null, pg_temp.id('chat1') || '/chat-1.jpg')),
+  'foto boleh dikirim tanpa teks');
+select pg_temp.harus_gagal(
+  format($$insert into public.messages (order_id, partner_id, sender_id, body)
+           values (%L, %L, %L, 'palsu')$$, pg_temp.id('chat1'), pg_temp.u('budi'), pg_temp.u('budi')),
+  'permission denied', 'pesan tidak bisa ditulis langsung ke tabel');
+select pg_temp.harus_gagal($$update public.messages set body = 'diubah'$$,
+  'permission denied', 'pesan terkirim tidak bisa diubah');
+
+-- Kirim ulang dengan id yang sama tidak menggandakan pesan.
+select public.send_message('00000000-0000-4000-b000-0000000000c1', pg_temp.id('chat1'), 'Halo');
+select public.send_message('00000000-0000-4000-b000-0000000000c1', pg_temp.id('chat1'), 'Halo');
+select pg_temp.cek(
+  (select count(*) = 1 from public.messages where id = '00000000-0000-4000-b000-0000000000c1'),
+  'kirim ulang pesan yang sama tidak membuat pesan ganda');
+
+select pg_temp.masuk('sari');
+select pg_temp.cek((select count(*) = 0 from public.messages),
+  'pelanggan lain tidak bisa membaca chat');
+select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', 'Halo')$$,
+  'tidak ditemukan', 'pelanggan lain tidak bisa mengirim chat');
+select pg_temp.cek(public.mark_messages_read(pg_temp.id('chat1')) = 0,
+  'orang lain tidak bisa menandai chat dibaca');
+
+select pg_temp.masuk('budi');
+select pg_temp.cek(
+  (select count(*) = 3 from public.messages where order_id = pg_temp.id('chat1')),
+  'montir membaca chat order-nya');
+select pg_temp.kirim('chat1', 'Siap, saya berangkat');
+select pg_temp.cek(public.mark_messages_read(pg_temp.id('chat1')) = 3,
+  'menandai dibaca hanya berlaku untuk pesan lawan bicara');
+select pg_temp.cek(
+  (select count(*) = 1 from public.messages
+   where order_id = pg_temp.id('chat1') and read_at is null and sender_id = pg_temp.u('budi')),
+  'pesan sendiri tetap belum dibaca sampai pelanggan membukanya');
+
+-- Montir membatalkan, montir lain mengambil: percakapan lama tetap tertutup.
+select public.cancel_order(pg_temp.id('chat1'), 'Ban motor saya bocor');
+select pg_temp.cek(
+  (select count(*) = 0 from public.messages where order_id = pg_temp.id('chat1')),
+  'montir yang sudah melepas order tidak lagi membaca chat-nya');
+select pg_temp.masuk('joko');
+select public.accept_order(pg_temp.id('chat1'));
+select pg_temp.cek(
+  (select count(*) = 0 from public.messages where order_id = pg_temp.id('chat1')),
+  'montir pengganti tidak bisa membaca chat montir sebelumnya');
+select pg_temp.cek(public.mark_messages_read(pg_temp.id('chat1')) = 0,
+  'montir pengganti tidak menandai chat montir sebelumnya');
+select pg_temp.kirim('chat1', 'Halo, ini Bengkel Joko');
+
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select count(*) = 5 from public.messages where order_id = pg_temp.id('chat1')),
+  'pelanggan membaca semua chat pada pesanannya');
+select public.cancel_order(pg_temp.id('chat1'), 'Sudah beres sendiri');
+select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', 'Halo')$$,
+  'selama pesanan ditangani', 'chat ditutup setelah pesanan berakhir');
+
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
 

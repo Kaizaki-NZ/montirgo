@@ -49,6 +49,7 @@ Future<UjiMitra> bukaBerandaMitra(
         kendaraan: FakeVehicleService(),
         pesanan: pesanan,
         mitra: mitra,
+        chat: FakeChatService(),
         notifikasi: notifikasi,
       ),
       lokasi: lokasi,

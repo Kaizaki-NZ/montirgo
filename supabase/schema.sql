@@ -226,6 +226,24 @@ create table public.reviews (
 
 create index reviews_partner_idx on public.reviews (partner_id, created_at desc);
 
+-- 2.9 messages: chat per order antara pelanggan dan mitranya. partner_id =
+--     mitra saat pesan dikirim: bila mitra membatalkan dan order diambil mitra
+--     lain, mitra baru tidak bisa membaca percakapan sebelumnya.
+create table public.messages (
+  id         uuid primary key default gen_random_uuid(),
+  order_id   uuid not null references public.orders (id) on delete cascade,
+  partner_id uuid not null references public.profiles (id),
+  sender_id  uuid not null references public.profiles (id),
+  body       text check (char_length(body) between 1 and 500),
+  photo_path text,
+  created_at timestamptz not null default now(),
+  read_at    timestamptz,
+  constraint messages_ada_isi check (body is not null or photo_path is not null)
+);
+
+create index messages_order_idx on public.messages (order_id, created_at);
+create index messages_belum_dibaca_idx on public.messages (order_id) where read_at is null;
+
 
 -- -----------------------------------------------------------------------------
 -- 3. Fungsi bantu (dipakai policy RLS & RPC)
@@ -851,6 +869,78 @@ begin
 end;
 $$;
 
+-- 7.5 Chat per order. Hanya pelanggan dan mitra order itu, dan hanya selama
+--     order ditangani. p_id dibuat aplikasi: mengirim ulang pesan yang sama
+--     (mis. setelah koneksi putus) tidak membuat pesan ganda.
+create function public.send_message(
+  p_id         uuid,
+  p_order_id   uuid,
+  p_body       text,
+  p_photo_path text default null
+)
+returns public.messages
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_pesan public.messages%rowtype;
+  v_isi   text := nullif(trim(coalesce(p_body, '')), '');
+  v_foto  text := nullif(trim(coalesce(p_photo_path, '')), '');
+begin
+  select * into v_order from public.orders where id = p_order_id for share;
+  if not found or auth.uid() is null
+     or (v_order.customer_id <> auth.uid() and v_order.partner_id is distinct from auth.uid()) then
+    raise exception 'Order tidak ditemukan.' using errcode = 'P0002';
+  end if;
+
+  select * into v_pesan from public.messages
+  where id = p_id and order_id = p_order_id and sender_id = auth.uid();
+  if found then
+    return v_pesan;
+  end if;
+
+  if v_order.partner_id is null
+     or v_order.status not in ('accepted', 'on_the_way', 'in_progress') then
+    raise exception 'Chat hanya bisa dipakai selama pesanan ditangani mitra.' using errcode = '22023';
+  end if;
+  if v_isi is null and v_foto is null then
+    raise exception 'Tulis pesan dulu.' using errcode = '22023';
+  end if;
+  if char_length(v_isi) > 500 then
+    raise exception 'Pesan maksimal 500 karakter.' using errcode = '22023';
+  end if;
+  if v_foto is not null and v_foto not like p_order_id::text || '/chat-%' then
+    raise exception 'Foto tidak valid.' using errcode = '22023';
+  end if;
+
+  insert into public.messages (id, order_id, partner_id, sender_id, body, photo_path)
+  values (coalesce(p_id, gen_random_uuid()), p_order_id, v_order.partner_id, auth.uid(), v_isi, v_foto)
+  returning * into v_pesan;
+  return v_pesan;
+end;
+$$;
+
+--      Menandai pesan dari lawan bicara sudah dibaca. Mitra hanya menandai
+--      percakapannya sendiri.
+create function public.mark_messages_read(p_order_id uuid)
+returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_jumlah integer;
+begin
+  update public.messages m
+  set read_at = now()
+  from public.orders o
+  where o.id = p_order_id and m.order_id = o.id
+    and m.read_at is null and m.sender_id <> auth.uid()
+    and (o.customer_id = auth.uid()
+         or (o.partner_id = auth.uid() and m.partner_id = auth.uid()));
+  get diagnostics v_jumlah = row_count;
+  return v_jumlah;
+end;
+$$;
+
 
 -- -----------------------------------------------------------------------------
 -- 8. RPC: pencarian mitra & alat demo
@@ -980,6 +1070,7 @@ alter table public.partner_services  enable row level security;
 alter table public.partner_presence  enable row level security;
 alter table public.partner_locations enable row level security;
 alter table public.reviews           enable row level security;
+alter table public.messages          enable row level security;
 
 -- profiles --------------------------------------------------------------------
 -- Profil mitra lain untuk layar Pilih Mitra diambil lewat RPC nearby_partners,
@@ -1103,6 +1194,19 @@ create policy "ulasan: pelanggan, mitra terkait, atau admin boleh baca"
   on public.reviews for select to authenticated
   using (customer_id = auth.uid() or partner_id = auth.uid() or public.is_admin());
 
+-- messages --------------------------------------------------------------------
+-- Hanya baca. Mengirim dan menandai dibaca lewat RPC di bagian 7.5.
+create policy "chat: pelanggan, mitra percakapan itu, atau admin boleh baca"
+  on public.messages for select to authenticated
+  using (
+    public.is_admin()
+    or exists (
+      select 1 from public.orders o
+      where o.id = order_id
+        and (o.customer_id = auth.uid()
+             or (o.partner_id = auth.uid() and messages.partner_id = auth.uid())))
+  );
+
 
 -- -----------------------------------------------------------------------------
 -- 11. Hak akses tabel dan fungsi
@@ -1116,6 +1220,7 @@ grant usage on schema public to anon, authenticated, service_role;
 revoke all on all tables in schema public from anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
+revoke insert, update, delete, truncate on public.messages from authenticated;
 
 -- Fungsi bantu yang dipanggil kebijakan RLS ikut berjalan sebagai pengguna login.
 grant execute on function
@@ -1137,6 +1242,8 @@ revoke execute on function
   public.respond_towing(uuid, boolean),
   public.cancel_order(uuid, text),
   public.pay_order(uuid, public.payment_method),
+  public.send_message(uuid, uuid, text, text),
+  public.mark_messages_read(uuid),
   public.nearby_partners(double precision, double precision, public.vehicle_type, uuid),
   public.demo_place_near_me(double precision, double precision)
 from public, anon;
@@ -1148,6 +1255,8 @@ grant execute on function
   public.respond_towing(uuid, boolean),
   public.cancel_order(uuid, text),
   public.pay_order(uuid, public.payment_method),
+  public.send_message(uuid, uuid, text, text),
+  public.mark_messages_read(uuid),
   public.nearby_partners(double precision, double precision, public.vehicle_type, uuid),
   public.demo_place_near_me(double precision, double precision)
 to authenticated;
@@ -1165,12 +1274,13 @@ from public, anon, authenticated;
 -- -----------------------------------------------------------------------------
 -- 12. Realtime
 -- -----------------------------------------------------------------------------
--- Aplikasi mendengarkan perubahan orders (status) dan partner_locations
--- (posisi mitra). Realtime tetap menghormati RLS di atas.
+-- Aplikasi mendengarkan perubahan orders (status), partner_locations
+-- (posisi mitra), dan messages (chat). Realtime tetap menghormati RLS di atas.
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    alter publication supabase_realtime add table public.orders, public.partner_locations;
+    alter publication supabase_realtime add table
+      public.orders, public.partner_locations, public.messages;
   end if;
 end;
 $$;
@@ -1180,7 +1290,7 @@ $$;
 -- 13. Storage (foto)
 -- -----------------------------------------------------------------------------
 -- avatars      : publik baca, tulis hanya ke folder sendiri  → {user_id}/avatar.jpg
--- order-photos : privat, hanya pelanggan & mitra order itu   → {order_id}/issue-*.jpg, proof-*.jpg
+-- order-photos : privat, hanya pelanggan & mitra order itu   → {order_id}/issue-*.jpg, proof-*.jpg, chat-*.jpg
 -- (Bucket partner-docs ditambahkan di M6 bersama pendaftaran mitra.)
 
 insert into storage.buckets (id, name, public)

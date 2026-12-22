@@ -166,6 +166,9 @@ Catatan layar baru (17 Des 2026):
     tombol kedua "Tolak, Lanjut Diperbaiki di Tempat"; catatan biaya cek tetap dibayar.
   - 19 Butuh Derek: alasan (Mesin rusak berat / Butuh alat bengkel / Kecelakaan) + tujuan di peta; tombol "Sarankan ke
     Pelanggan" (derek belum dipanggil sebelum pelanggan setuju); tampilkan estimasi derek dan biaya cek untuk montir.
+  - 13 Chat (pelanggan & mitra): dibuka dari ikon chat di samping telepon (angka = belum dibaca), sejak mitra menerima
+    sampai selesai; sesudahnya hanya bisa dibaca. "Lihat Peta" di Stitch menjadi "Lihat Pesanan". Balasan cepat berbeda
+    per peran; "Kirim lokasi" tidak dipakai karena titik jemput sudah ada di peta mitra. Pesan gagal bisa diketuk ulang.
   - 8 Beranda Mitra: switch oranye, judul kartu navy (bukan merah), "Estimasi pendapatanmu Rp45.000 – Rp108.000"
     paling menonjol + "Sudah dipotong biaya aplikasi 10%", keterangan "Order otomatis ditolak bila waktu habis".
   - 27 Beranda Mitra Offline: state kosong menjelaskan akibat offline + tombol "Mulai Terima Order".

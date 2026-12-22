@@ -50,6 +50,7 @@ Future<void> bukaAplikasi(WidgetTester tester, UjiM5 uji, Profile akun) async {
         kendaraan: uji.kendaraan,
         pesanan: uji.pesanan,
         mitra: FakeMitraService(),
+        chat: FakeChatService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

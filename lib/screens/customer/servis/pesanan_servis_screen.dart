@@ -82,9 +82,14 @@ class _IsiState extends State<_Isi> {
     });
   }
 
-  /// Mitra berangkat atau pekerjaan selesai → layar lain.
+  /// Mitra berangkat atau pekerjaan selesai → layar lain. Bila chat atau
+  /// dialog sedang terbuka di atasnya, menunggu ditutup dulu.
   void _ikutiStatus(Order o) {
-    if (_pindah || o.menungguJadwal || o.status == OrderStatus.cancelled) {
+    final diDepan = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_pindah ||
+        !diDepan ||
+        o.menungguJadwal ||
+        o.status == OrderStatus.cancelled) {
       return;
     }
     _pindah = true;

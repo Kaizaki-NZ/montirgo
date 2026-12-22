@@ -6,7 +6,7 @@
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
 | `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
-| `tests.sql` | Uji RLS & RPC (101 pengecekan), di-rollback di akhir | ya |
+| `tests.sql` | Uji RLS & RPC (121 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
@@ -37,6 +37,8 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | File | Isi |
 |---|---|
 | `2026-12-22_bayar_di_awal.sql` | Metode bayar dipilih saat memesan; dana digital ditahan sampai mitra menekan Selesaikan |
+| `2026-12-22_eskalasi_derek.sql` | Mitra menyarankan derek, pelanggan menyetujui atau menolak |
+| `2026-12-22_chat.sql` | Chat per order antara pelanggan dan mitranya |
 
 ## Akun demo
 
@@ -57,6 +59,8 @@ Semua mitra demo dipindah ke 0,5–3 km dari posisi HP saat Demo Pelanggan meman
   `accept_order`, `update_order_status`, `cancel_order`, `pay_order`.
 - Order baru dibuat dengan `insert` biasa. Trigger `prepare_new_order` memaksa status `searching`,
   mengosongkan kolom yang hanya boleh diisi mitra/server, dan mengisi batas waktu mencari.
+- Chat (`messages`) hanya bisa dibaca langsung; mengirim lewat `send_message` dan hanya selama order ditangani mitra.
+  Bila order berpindah mitra, mitra baru tidak melihat percakapan dengan mitra sebelumnya.
 - Posisi semua mitra (`partner_presence`) privat. Pelanggan hanya menerima **jarak** lewat `nearby_partners`,
   dan posisi mitranya sendiri lewat `partner_locations` selama order berjalan.
 - Kolom `role`, `verification_status`, `is_probation`, `rating_*` hanya bisa diubah admin atau fungsi server.

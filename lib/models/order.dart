@@ -232,6 +232,11 @@ class Order {
 
   bool get derek => serviceType == ServiceType.towing;
 
+  /// Chat dibuka sejak mitra menerima sampai pekerjaan selesai (sama dengan
+  /// aturan send_message di database).
+  bool get bisaChat =>
+      partnerId != null && status.aktif && status != OrderStatus.searching;
+
   /// Montir menyarankan derek dan pelanggan belum menjawab.
   bool get menungguJawabanDerek =>
       status == OrderStatus.inProgress &&

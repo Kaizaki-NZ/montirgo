@@ -20,6 +20,7 @@ class Uji {
   final pesanan = FakeOrderService();
   final kendaraan = FakeVehicleService();
   final notifikasi = FakeNotificationService();
+  final chat = FakeChatService();
 }
 
 /// Selasa 22 Des 2026 pukul 09.30: jam 13, 15, 17 hari ini masih bisa dipesan.
@@ -49,6 +50,7 @@ Future<void> bukaAplikasi(
         kendaraan: uji.kendaraan,
         pesanan: uji.pesanan,
         mitra: FakeMitraService(),
+        chat: uji.chat,
         notifikasi: uji.notifikasi,
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

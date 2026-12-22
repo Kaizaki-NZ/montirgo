@@ -59,8 +59,11 @@ class _IsiState extends State<_Isi> {
   bool _pindah = false;
 
   /// Pindah layar sesuai status: selesai → bayar, dicarikan ulang → Mencari.
+  /// Bila chat atau dialog sedang terbuka di atasnya, menunggu ditutup dulu
+  /// (layar ini dibangun ulang begitu kembali di depan).
   void _ikutiStatus(Order o) {
-    if (_pindah) return;
+    final diDepan = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_pindah || !diDepan) return;
     final Widget? tujuan = switch (o.status) {
       // Servis Berkala tidak pernah kembali mencari; ini hanya Darurat/Derek.
       OrderStatus.completed => BayarUlasanScreen(order: o),
@@ -217,14 +220,15 @@ class _IsiState extends State<_Isi> {
                         const SizedBox(height: AppSpace.md),
                         KartuMitraPesanan(order: o),
                         const SizedBox(height: AppSpace.sm),
-                        Row(
+                        // Wrap: harga turun ke baris baru saat teks HP besar.
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: AppSpace.sm,
                           children: [
-                            Expanded(
-                              child: Text(
-                                o.judul,
-                                style: text.bodyMedium?.copyWith(
-                                  color: p.textSecondary,
-                                ),
+                            Text(
+                              o.judul,
+                              style: text.bodyMedium?.copyWith(
+                                color: p.textSecondary,
                               ),
                             ),
                             Text(
