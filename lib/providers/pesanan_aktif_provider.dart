@@ -28,6 +28,7 @@ class PesananAktifProvider extends ChangeNotifier {
   bool _dibuang = false;
   final _kabarDitutup = <String>{};
   bool _memuat = false;
+  String? _akun;
 
   Order? get order => _order;
 
@@ -45,7 +46,18 @@ class PesananAktifProvider extends ChangeNotifier {
 
   bool get memuat => _memuat;
 
+  /// Akun berganti atau keluar: berhenti mengikuti pesanan akun sebelumnya,
+  /// supaya kabarnya tidak muncul di akun lain pada HP yang sama. Dipanggil
+  /// saat build, jadi tanpa notifyListeners.
+  void gantiAkun(String? akun) {
+    if (akun == _akun) return;
+    _akun = akun;
+    _order = null;
+    _pantau();
+  }
+
   Future<void> muat() async {
+    final akun = _akun;
     // Tanpa notifyListeners di sini: muat() dipanggil dari initState (saat
     // build) dan kartu tidak menampilkan keadaan memuat.
     _memuat = true;
@@ -78,6 +90,7 @@ class PesananAktifProvider extends ChangeNotifier {
       // Kartu ini pelengkap: bila gagal, Beranda tetap bisa dipakai.
     } finally {
       _memuat = false;
+      if (akun != _akun) _order = null; // akun berganti selagi memuat
       if (!_dibuang) {
         _pantau();
         notifyListeners();

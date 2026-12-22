@@ -9,6 +9,7 @@ import 'package:montirgo/core/estimasi.dart';
 import 'package:montirgo/core/teks_bayar.dart';
 import 'package:montirgo/models/order.dart';
 import 'package:montirgo/providers/order_aktif_mitra_provider.dart';
+import 'package:montirgo/providers/pesanan_aktif_provider.dart';
 import 'package:montirgo/screens/customer/pilih_lokasi_screen.dart';
 import 'package:montirgo/services/location_service.dart';
 
@@ -231,6 +232,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('ganti akun di HP yang sama: kabar akun lama tidak muncul', () async {
+    final pesanan = FakeOrderService();
+    final notifikasi = FakeNotificationService();
+    final o = dikerjakan(pesanan);
+    final aktif = PesananAktifProvider(pesanan, notifikasi)..gantiAkun(rina.id);
+    await aktif.muat();
+    expect(aktif.order?.id, o.id);
+    aktif.gantiAkun(budi.id);
+    expect(aktif.order, isNull);
+    await sarankan(pesanan, o);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifikasi.tampil, isEmpty);
+
+    // Keluar selagi memuat: hasilnya tidak dipasang ke akun berikutnya.
+    aktif.gantiAkun(rina.id);
+    final memuat = aktif.muat();
+    aktif.gantiAkun(null);
+    await memuat;
+    expect(aktif.order, isNull);
+    aktif.dispose();
+  });
+
   group('Pelanggan', () {
     testWidgets('diberi tahu, setuju, lalu derek dipesan dari saran', (
       tester,
@@ -299,7 +322,8 @@ void main() {
       await sarankan(uji.pesanan, o);
       await uji.pesanan.jawabDerek(o.id, setuju: true);
       await bukaAplikasi(tester, uji, rina);
-      await tekan(tester, 'Lacak');
+      expect(find.text('Kamu setuju diderek'), findsOneWidget);
+      await tekan(tester, 'Lihat');
       expect(find.text('Kamu setuju diderek'), findsOneWidget);
       expect(find.text('Pesan Derek'), findsOneWidget);
 

@@ -672,6 +672,8 @@ class _KartuPesananAktif extends StatelessWidget {
         ? 'Selesai, beri ulasan'
         : order.menungguJawabanDerek
         ? 'Montir menyarankan derek'
+        : order.derekDisetujui
+        ? 'Kamu setuju diderek'
         : order.labelStatus;
     final rincian = [
       order.judul,
@@ -742,7 +744,8 @@ class _KartuPesananAktif extends StatelessWidget {
                 mencari ||
                         ditolak ||
                         order.menungguJadwal ||
-                        order.menungguJawabanDerek
+                        order.menungguJawabanDerek ||
+                        (order.derekDisetujui && !selesai)
                     ? 'Lihat'
                     : perluBayar
                     ? 'Bayar'

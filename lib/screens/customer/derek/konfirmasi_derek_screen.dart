@@ -295,7 +295,9 @@ class _Baris extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpace.sm),
-          Flexible(child: nilai),
+          Expanded(
+            child: Align(alignment: Alignment.topRight, child: nilai),
+          ),
         ],
       ),
     );
