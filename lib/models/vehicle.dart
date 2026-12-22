@@ -81,6 +81,7 @@ class DataKendaraan {
     this.year,
     this.isPrimary = false,
     this.freeServiceTotal,
+    this.freeServiceUsed = 0,
     this.freeServiceMaxKm,
   });
 
@@ -91,6 +92,7 @@ class DataKendaraan {
   final int? year;
   final bool isPrimary;
   final int? freeServiceTotal;
+  final int freeServiceUsed;
   final int? freeServiceMaxKm;
 
   /// Kolom tabel vehicles. Switch jatah gratis mati = kolom dikosongkan
@@ -103,6 +105,7 @@ class DataKendaraan {
     'year': year,
     'is_primary': isPrimary,
     'free_service_total': freeServiceTotal,
+    'free_service_used': freeServiceUsed,
     'free_service_max_km': freeServiceMaxKm,
   };
 }
