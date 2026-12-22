@@ -417,6 +417,8 @@ Harga final diisi mitra saat Selesai; bila berbeda > 20% dari estimasi, aplikasi
 `platform_fee = round(final_price × 0,10)` dan `partner_earning = final_price − platform_fee`. Layar Pendapatan
 menjumlahkan `partner_earning`. Biaya jarak ikut dihitung dalam `final_price`, jadi juga kena potongan 10%.
 Tarif dasar ditetapkan platform (`service_catalog`), mitra tidak bisa mengubahnya (layar 41 Layanan & Tarif).
+Layar 41 menulis langsung ke `partner_services` dan `profiles` lewat RLS yang sudah ada, tanpa RPC: layanan baru ditambah
+dulu, baru yang lama dihapus, lalu radius dan jenis kendaraan. Aman diulang bila koneksi putus di tengah.
 
 ---
 

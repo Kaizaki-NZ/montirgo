@@ -55,7 +55,7 @@ class MitraProvider extends ChangeNotifier {
   final MitraService _mitra;
   final LocationService _lokasi;
   final NotificationService _notifikasi;
-  final Profile _profil;
+  Profile _profil;
 
   bool _online;
   bool _mengubahOnline = false;
@@ -207,6 +207,14 @@ class MitraProvider extends ChangeNotifier {
           b.scheduledAt ?? b.createdAt,
         ),
       );
+  }
+
+  /// Layanan & Tarif (41) baru disimpan: saringan order masuk langsung ikut.
+  void perbaruiLayanan(Profile profil, Set<String> layanan) {
+    _profil = profil;
+    _layanan = layanan;
+    _tandaiOrderBaru();
+    notifyListeners();
   }
 
   Future<void> _perbaruiPosisi() async {

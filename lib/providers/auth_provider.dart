@@ -97,6 +97,13 @@ class AuthProvider extends ChangeNotifier {
     if (userId != null) await _muatProfil(userId);
   }
 
+  /// Memasang profil yang baru disimpan tanpa memuat ulang layar.
+  void perbaruiProfil(Profile baru) {
+    if (_profile?.id != baru.id) return;
+    _profile = baru;
+    notifyListeners();
+  }
+
   /// Masuk dengan email & kata sandi. Mengembalikan pesan error, atau null bila berhasil.
   /// Setelah berhasil, perubahan sesi otomatis memuat profil dan AuthGate pindah layar.
   Future<String?> masuk(String email, String kataSandi) {

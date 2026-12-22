@@ -74,47 +74,50 @@ class BarisMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.md,
-            vertical: AppSpace.xs,
-          ),
-          child: Row(
-            children: [
-              Icon(ikon, size: 22, color: p.navy),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(judul, style: text.titleSmall),
-                    if (keterangan != null)
-                      Text(keterangan!, style: text.bodySmall),
-                  ],
-                ),
-              ),
-              if (nilai != null) ...[
-                const SizedBox(width: AppSpace.xs),
-                // Bukan Flexible: nilai cukup selebar teksnya supaya nilai dan
-                // panah tetap rata ke tepi kanan kartu.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 140),
-                  child: Text(
-                    nilai!,
-                    textAlign: TextAlign.end,
-                    style: text.bodySmall?.copyWith(color: warnaNilai),
+    // Tiap baris satu elemen sendiri untuk pembaca layar.
+    return MergeSemantics(
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.xs,
+            ),
+            child: Row(
+              children: [
+                Icon(ikon, size: 22, color: p.navy),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(judul, style: text.titleSmall),
+                      if (keterangan != null)
+                        Text(keterangan!, style: text.bodySmall),
+                    ],
                   ),
                 ),
+                if (nilai != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  // Bukan Flexible: nilai cukup selebar teksnya supaya nilai dan
+                  // panah tetap rata ke tepi kanan kartu.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      nilai!,
+                      textAlign: TextAlign.end,
+                      style: text.bodySmall?.copyWith(color: warnaNilai),
+                    ),
+                  ),
+                ],
+                if (onTap != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  Icon(AppIcons.caretRight, size: 18, color: p.textSecondary),
+                ],
               ],
-              if (onTap != null) ...[
-                const SizedBox(width: AppSpace.xs),
-                Icon(AppIcons.caretRight, size: 18, color: p.textSecondary),
-              ],
-            ],
+            ),
           ),
         ),
       ),

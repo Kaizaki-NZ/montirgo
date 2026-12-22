@@ -14,6 +14,7 @@ import '../../widgets/baris_menu.dart';
 import '../../widgets/konfirmasi_keluar.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
+import '../partner/layanan_tarif_screen.dart';
 import 'pengaturan_screen.dart';
 
 /// Tab Akun: layar 11 (pelanggan) dan 12 (mitra, header navy).
@@ -56,6 +57,12 @@ class AkunScreen extends StatelessWidget {
             judul: 'Usaha',
             isi: [
               BarisMenu(
+                ikon: AppIcons.wrench,
+                judul: 'Layanan & Tarif',
+                keterangan: 'Layanan, kendaraan, dan radius kerja',
+                onTap: () => bukaLayananTarif(context, profil),
+              ),
+              BarisMenu(
                 ikon: AppIcons.mapTrifold,
                 judul: 'Radius Layanan',
                 nilai: '${profil.serviceRadiusKm} km',
@@ -72,11 +79,6 @@ class AkunScreen extends StatelessWidget {
                     ? 'Belum ada ulasan'
                     : '${formatRating(profil.ratingAvg)} dari '
                           '${profil.ratingCount} ulasan',
-              ),
-              BarisMenu(
-                ikon: AppIcons.wrench,
-                judul: 'Layanan & Tarif',
-                onTap: () => segera('Layanan & Tarif'),
               ),
             ],
           ),

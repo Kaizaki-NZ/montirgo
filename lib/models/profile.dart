@@ -58,6 +58,27 @@ class Profile {
   bool get isVerifiedPartner =>
       role == UserRole.partner && verificationStatus == VerificationStatus.verified;
 
+  /// Profil yang sama dengan radius kerja dan jenis kendaraan baru.
+  Profile denganLayanan({
+    required int radiusKm,
+    required Set<VehicleType> kendaraan,
+  }) => Profile(
+    id: id,
+    fullName: fullName,
+    role: role,
+    phone: phone,
+    partnerType: partnerType,
+    avatarUrl: avatarUrl,
+    isOnline: isOnline,
+    isDemo: isDemo,
+    ratingAvg: ratingAvg,
+    ratingCount: ratingCount,
+    verificationStatus: verificationStatus,
+    isProbation: isProbation,
+    serviceRadiusKm: radiusKm,
+    vehicleTypes: kendaraan,
+  );
+
   /// Nama depan untuk sapaan ("Halo, Rina").
   String get firstName {
     final nama = fullName.trim();

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
@@ -261,6 +262,17 @@ class FakeCatalogService implements CatalogService {
       ),
     ],
   };
+
+  bool gagalMuat = false;
+
+  @override
+  Future<List<ServicePackage>> semuaPaket() async {
+    if (gagalMuat) throw const SocketException('offline');
+    return [
+      for (final layanan in ServiceType.values)
+        for (final jenis in VehicleType.values) ...await paket(layanan, jenis),
+    ];
+  }
 }
 
 class FakeVehicleService implements VehicleService {
@@ -976,6 +988,23 @@ class FakeMitraService implements MitraService {
 
   @override
   Future<Set<String>> layananSaya(String partnerId) async => layanan;
+
+  int? radiusTersimpan;
+  Set<VehicleType>? kendaraanTersimpan;
+  bool gagalSimpan = false;
+
+  @override
+  Future<void> simpanLayanan(
+    String partnerId, {
+    required Set<String> paket,
+    required int radiusKm,
+    required Set<VehicleType> kendaraan,
+  }) async {
+    if (gagalSimpan) throw const SocketException('offline');
+    layanan = paket;
+    radiusTersimpan = radiusKm;
+    kendaraanTersimpan = kendaraan;
+  }
 }
 
 /// Notifikasi di tes cukup dicatat.

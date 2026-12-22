@@ -28,6 +28,7 @@ class ServicePackage {
     required this.basePrice,
     required this.pricePerKm,
     this.description,
+    this.isLight = true,
   });
 
   final String id;
@@ -39,6 +40,9 @@ class ServicePackage {
   final String? description;
   final int basePrice;
   final int pricePerKm;
+
+  /// Layanan ringan: boleh dikerjakan mitra yang masih masa percobaan.
+  final bool isLight;
 
   /// Nama tanpa keterangan jenis kendaraan di akhir, untuk chip kendala:
   /// "Ban bocor (motor)" → "Ban bocor".
@@ -53,6 +57,7 @@ class ServicePackage {
       description: map['description'] as String?,
       basePrice: map['base_price'] as int,
       pricePerKm: map['price_per_km'] as int,
+      isLight: (map['is_light'] as bool?) ?? false,
     );
   }
 }

@@ -188,6 +188,8 @@ Catatan layar baru (17 Des 2026):
 - 40 Booking Servis Berkala: estimasi = harga paket + biaya kunjungan Rp10.000 (sesuai desain teknis bagian 4).
 - 41 Layanan & Tarif: tarif **ditetapkan platform** (read-only); mitra hanya memilih layanan yang dikerjakan
   dan radius kerja. Potongan aplikasi **10%** (sudah diputuskan), mitra menerima 90%.
+  Beda dari Stitch: isi daftar mengikuti `service_catalog` (dikelompokkan Darurat / Servis Berkala, harga motor dan mobil
+  sebaris), tanpa ikon per layanan. Mitra derek hanya mengatur kendaraan dan radius. Keluar tanpa menyimpan ditanya dulu.
 - 17 Pengingat Servis: tiap item hanya menampilkan target km ("Berikutnya di 14.450 km") + km & tanggal servis
   terakhir + tombol "Jadwalkan Servis". Tanpa hitung mundur hari dan tanpa lingkaran (lihat desain teknis 3.7).
   Stitch sudah disesuaikan.

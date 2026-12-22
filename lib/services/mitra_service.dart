@@ -1,6 +1,8 @@
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/vehicle.dart';
+
 /// Data kerja mitra: status online, posisi terakhir, dan layanan yang
 /// dikerjakan. Trigger database menolak online bila mitra belum verified.
 class MitraService {
@@ -34,5 +36,31 @@ class MitraService {
         .select('catalog_id')
         .eq('partner_id', partnerId);
     return {for (final b in baris) b['catalog_id'] as String};
+  }
+
+  /// Menyimpan layanan, radius kerja, dan jenis kendaraan. Yang baru ditambah
+  /// dulu sebelum yang lama dihapus, jadi bila koneksi putus di tengah jalan
+  /// mitra tidak pernah kehilangan semua layanannya. Aman diulang.
+  Future<void> simpanLayanan(
+    String partnerId, {
+    required Set<String> paket,
+    required int radiusKm,
+    required Set<VehicleType> kendaraan,
+  }) async {
+    await _client.from('partner_services').upsert([
+      for (final id in paket) {'partner_id': partnerId, 'catalog_id': id},
+    ], ignoreDuplicates: true);
+    await _client
+        .from('partner_services')
+        .delete()
+        .eq('partner_id', partnerId)
+        .not('catalog_id', 'in', paket.toList());
+    await _client
+        .from('profiles')
+        .update({
+          'service_radius_km': radiusKm,
+          'vehicle_types': [for (final v in kendaraan) v.name],
+        })
+        .eq('id', partnerId);
   }
 }

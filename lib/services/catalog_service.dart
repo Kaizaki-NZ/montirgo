@@ -25,6 +25,16 @@ class CatalogService {
         .order('base_price', ascending: true); // bawaan supabase-dart: menurun
     return baris.map(ServicePackage.fromMap).toList();
   }
+
+  /// Semua paket aktif, termurah dulu (layar 41 Layanan & Tarif).
+  Future<List<ServicePackage>> semuaPaket() async {
+    final baris = await _client
+        .from('service_catalog')
+        .select()
+        .eq('is_active', true)
+        .order('base_price', ascending: true);
+    return baris.map(ServicePackage.fromMap).toList();
+  }
 }
 
 extension EstimasiKatalog on CatalogService {
