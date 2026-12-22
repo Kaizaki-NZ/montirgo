@@ -154,6 +154,15 @@ class Order {
   /// Label status sesuai jenis layanan (ALUR.md bagian 5).
   String get labelStatus => status.labelUntuk(serviceType);
 
+  /// Servis Berkala yang ditolak atau tidak dijawab mitra, dan jadwalnya belum
+  /// lewat: pelanggan masih bisa memilih mitra lain untuk waktu yang sama.
+  bool perluMitraLain(DateTime sekarang) =>
+      serviceType == ServiceType.routine &&
+      status == OrderStatus.cancelled &&
+      (cancelReason == CancelReason.partnerDeclined ||
+          cancelReason == CancelReason.noPartner) &&
+      (scheduledAt?.isAfter(sekarang) ?? false);
+
   /// Servis Berkala yang masih menunggu konfirmasi atau menunggu harinya.
   /// Belum ada yang bergerak, jadi tidak menghalangi pesanan Darurat.
   bool get menungguJadwal =>

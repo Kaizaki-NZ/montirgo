@@ -298,7 +298,10 @@ class _Batal extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.xs),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    context.read<PesananAktifProvider>().tutupKabar(order);
+                    Navigator.of(context).pop();
+                  },
                   child: const Text('Kembali ke Beranda'),
                 ),
               ] else

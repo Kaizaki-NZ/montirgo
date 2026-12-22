@@ -170,6 +170,18 @@ class OrderService {
     return baris.map(Order.fromMap).toList();
   }
 
+  /// Servis Berkala yang terakhir dibuat pelanggan, apa pun statusnya.
+  Future<Order?> servisTerbaru() async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('service_type', 'routine')
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return baris == null ? null : Order.fromMap(baris);
+  }
+
   /// Pesanan selesai terbaru, untuk bagian Riwayat Terakhir di Beranda.
   Future<Order?> riwayatTerakhir() async {
     final baris = await _client

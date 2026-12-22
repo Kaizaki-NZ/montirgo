@@ -563,6 +563,11 @@ class FakeOrderService implements OrderService {
       pesanan.values.where((o) => o.status.aktif).toList().reversed.toList();
 
   @override
+  Future<Order?> servisTerbaru() async => pesanan.values
+      .where((o) => o.serviceType == ServiceType.routine)
+      .lastOrNull;
+
+  @override
   Future<Order> batalkan(String orderId, {String? catatan}) async {
     final o = pesanan[orderId]!;
     final habis = !o.searchExpiresAt!.isAfter(clock.now());

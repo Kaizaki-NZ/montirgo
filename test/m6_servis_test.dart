@@ -214,6 +214,40 @@ void main() {
       expect(uji.notifikasi.tampil, hasLength(2));
     });
 
+    dengan('ditolak saat aplikasi tertutup tetap terlihat di Beranda', (
+      tester,
+    ) async {
+      final uji = Uji();
+      final o = uji.pesanan.tambahServis(jadwal: _besok10);
+      uji.pesanan.tolakOlehMitra(o.id, 'Jadwal saya sudah penuh');
+      await bukaAplikasi(tester, uji, rina);
+      expect(find.text('Mitra tidak bisa'), findsOneWidget);
+
+      // Kabar ini tidak menghalangi Darurat.
+      await tekan(tester, 'Darurat');
+      expect(find.text('Mitra tidak bisa'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tekan(tester, 'Lihat');
+      expect(find.textContaining('Jadwal saya sudah penuh'), findsOneWidget);
+      expect(find.text('Pilih Mitra Lain'), findsOneWidget);
+      await tekan(tester, 'Kembali ke Beranda');
+      expect(find.text('Mitra tidak bisa'), findsNothing);
+    });
+
+    dengan('kabar penolakan hilang bila sudah ada booking baru', (
+      tester,
+    ) async {
+      final uji = Uji();
+      final lama = uji.pesanan.tambahServis(jadwal: _besok10);
+      uji.pesanan.tolakOlehMitra(lama.id, 'Jadwal saya sudah penuh');
+      uji.pesanan.tambahServis(jadwal: _besok10);
+      await bukaAplikasi(tester, uji, rina);
+      expect(find.text('Mitra tidak bisa'), findsNothing);
+      expect(find.text('Menunggu Konfirmasi'), findsOneWidget);
+    });
+
     dengan('Darurat tetap bisa saat servis baru terjadwal', (tester) async {
       final uji = Uji();
       uji.pesanan.tambahServis(jadwal: _besok10);

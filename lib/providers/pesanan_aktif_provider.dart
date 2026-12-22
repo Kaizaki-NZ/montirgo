@@ -10,7 +10,8 @@ import 'pemberitahu_status.dart';
 
 /// Pesanan pelanggan yang paling perlu dilihat, untuk kartu Pesanan Aktif di
 /// Beranda. Urutannya: yang sedang ditangani sekarang, lalu yang selesai
-/// tetapi belum dibayar, lalu Servis Berkala terjadwal yang paling dekat.
+/// tetapi belum dibayar, lalu Servis Berkala yang ditolak mitra (perlu pilih
+/// mitra lain), lalu Servis Berkala terjadwal yang paling dekat.
 class PesananAktifProvider extends ChangeNotifier {
   PesananAktifProvider(this._layanan, NotificationService notifikasi)
     : pemberitahu = PemberitahuStatus(notifikasi);
@@ -24,6 +25,7 @@ class PesananAktifProvider extends ChangeNotifier {
   StreamSubscription<Order>? _sub;
   String? _idDipantau;
   bool _dibuang = false;
+  final _kabarDitutup = <String>{};
   bool _memuat = false;
 
   Order? get order => _order;
@@ -32,7 +34,9 @@ class PesananAktifProvider extends ChangeNotifier {
   /// Berkala yang baru terjadwal tidak menghalangi.
   Order? get penghalang {
     final o = _order;
-    return o == null || o.menungguJadwal ? null : o;
+    final menghalangi =
+        o != null && !o.menungguJadwal && o.status != OrderStatus.cancelled;
+    return menghalangi ? o : null;
   }
 
   bool get memuat => _memuat;
@@ -63,6 +67,7 @@ class PesananAktifProvider extends ChangeNotifier {
       _order =
           sekarang.firstOrNull ??
           await _layanan.belumDibayar() ??
+          await _servisDitolak() ??
           terjadwal.firstOrNull;
     } catch (_) {
       // Kartu ini pelengkap: bila gagal, Beranda tetap bisa dipakai.
@@ -73,6 +78,19 @@ class PesananAktifProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Hanya bila belum ada booking servis yang lebih baru.
+  Future<Order?> _servisDitolak() async {
+    final o = await _layanan.servisTerbaru();
+    if (o == null || _kabarDitutup.contains(o.id)) return null;
+    return o.perluMitraLain(clock.now()) ? o : null;
+  }
+
+  /// Pelanggan sudah membaca kabar penolakan dan memilih kembali ke Beranda.
+  void tutupKabar(Order o) {
+    _kabarDitutup.add(o.id);
+    muat();
   }
 
   /// Mengikuti pesanan di kartu secara realtime, supaya jawaban mitra (bisa
