@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -130,6 +131,14 @@ class MontirGoApp extends StatelessWidget {
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: tema.mode,
+          // Gaya dasar status bar untuk layar tanpa AppBar. Header navy
+          // (Pendapatan, Akun mitra) menimpanya dengan ikon terang.
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: Theme.of(context).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark,
+            child: child!,
+          ),
           home: supabaseSiap ? const AuthGate() : const SetupSupabaseScreen(),
         ),
       ),

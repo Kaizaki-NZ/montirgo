@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:montirgo/main.dart';
@@ -116,6 +115,22 @@ void main() {
       expect(uji.notifikasi.tampil, hasLength(1));
     },
   );
+
+  testWidgets('ikon status bar terbaca lagi setelah header navy', (
+    tester,
+  ) async {
+    Brightness? ikon() => SystemChrome.latestStyle?.statusBarIconBrightness;
+    await bukaBerandaMitra(tester, online: true);
+    expect(ikon(), Brightness.dark);
+    await tester.tap(find.text('Pendapatan'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(ikon(), Brightness.light);
+    await tester.tap(find.text('Beranda'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(ikon(), Brightness.dark);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('Tolak menyembunyikan order', (tester) async {
     final uji = await bukaBerandaMitra(tester, online: true);
