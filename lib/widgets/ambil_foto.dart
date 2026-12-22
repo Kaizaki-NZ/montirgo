@@ -5,10 +5,16 @@ import 'package:image_picker/image_picker.dart';
 import '../core/app_icons.dart';
 import '../core/theme.dart';
 
+/// Untuk tes: pengganti kamera/galeri. Null = kamera sungguhan.
+@visibleForTesting
+Future<Uint8List?> Function()? sumberFotoUji;
+
 /// Menanyakan sumber foto (kamera / galeri), lalu mengambil foto yang sudah
 /// dikompres di HP: lebar maks. 1280 px, kualitas 70 (desain teknis 3.6).
 /// Null bila dibatalkan atau gagal (pesan gagal ditampilkan sebagai SnackBar).
 Future<Uint8List?> ambilFoto(BuildContext context) async {
+  final uji = sumberFotoUji;
+  if (uji != null) return uji();
   final sumber = await showModalBottomSheet<ImageSource>(
     context: context,
     showDragHandle: true,

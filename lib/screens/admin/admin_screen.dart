@@ -2,38 +2,84 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_icons.dart';
-import '../../core/pesan_error.dart';
+import '../../core/colors.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../models/pengajuan_mitra.dart';
 import '../../models/profile.dart';
-import '../../services/profile_service.dart';
+import '../../providers/verifikasi_provider.dart';
+import '../../services/pendaftaran_service.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/chip_pilihan.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/konfirmasi_keluar.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
+import 'detail_verifikasi_screen.dart';
 
-/// Layar 37 Verifikasi Mitra (versi M2): daftar mitra yang menunggu verifikasi.
-/// Detail dokumen dan tombol Setujui/Revisi/Tolak dibangun di M6.
-class AdminScreen extends StatefulWidget {
+/// Layar 37 Verifikasi Mitra: daftar pengajuan per status.
+class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
 
   @override
-  State<AdminScreen> createState() => _AdminScreenState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) =>
+          VerifikasiProvider(context.read<PendaftaranService>())..muat(),
+      child: const _Daftar(),
+    );
+  }
 }
 
-class _AdminScreenState extends State<AdminScreen> {
-  late Future<List<Profile>> _daftar = _muat();
+const _filter = {
+  VerificationStatus.pendingVerification: 'Menunggu',
+  VerificationStatus.needsRevision: 'Perlu Revisi',
+  VerificationStatus.verified: 'Disetujui',
+  VerificationStatus.rejected: 'Ditolak',
+};
 
-  Future<List<Profile>> _muat() => context.read<ProfileService>().mitraMenungguVerifikasi();
+class _Daftar extends StatefulWidget {
+  const _Daftar();
 
-  Future<void> _segarkan() async {
-    setState(() => _daftar = _muat());
-    await _daftar.catchError((_) => <Profile>[]);
+  @override
+  State<_Daftar> createState() => _DaftarState();
+}
+
+class _DaftarState extends State<_Daftar> {
+  var _pilihan = VerificationStatus.pendingVerification;
+  late final AppLifecycleListener _siklus;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pengajuan baru bisa masuk selagi aplikasi di latar.
+    _siklus = AppLifecycleListener(
+      onResume: () => context.read<VerifikasiProvider>().muat(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _siklus.dispose();
+    super.dispose();
+  }
+
+  void _buka(PengajuanMitra pengajuan) {
+    final verifikasi = context.read<VerifikasiProvider>();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChangeNotifierProvider.value(
+          value: verifikasi,
+          child: DetailVerifikasiScreen(pengajuan: pengajuan),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final verifikasi = context.watch<VerifikasiProvider>();
+    final daftar = verifikasi.daftar(_pilihan);
 
     return Scaffold(
       appBar: AppBar(
@@ -47,66 +93,132 @@ class _AdminScreenState extends State<AdminScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _segarkan,
-        child: FutureBuilder<List<Profile>>(
-          future: _daftar,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snap.hasError) {
-              return ListView(
-                padding: const EdgeInsets.all(AppSpace.pageMargin),
+        onRefresh: verifikasi.muat,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpace.pageMargin),
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
-                  ErrorBanner(pesan: pesanError(snap.error!)),
-                  const SizedBox(height: AppSpace.md),
-                  OutlinedButton(onPressed: _segarkan, child: const Text('Coba Lagi')),
+                  for (final f in _filter.entries) ...[
+                    ChipPilihan(
+                      label: verifikasi.adaData
+                          ? '${f.value} (${verifikasi.daftar(f.key).length})'
+                          : f.value,
+                      dipilih: _pilihan == f.key,
+                      onTap: () => setState(() => _pilihan = f.key),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                  ],
                 ],
-              );
-            }
-            final daftar = snap.data!;
-            if (daftar.isEmpty) {
-              // ListView supaya tetap bisa ditarik untuk menyegarkan.
-              return ListView(
-                children: const [
-                  SizedBox(height: 120),
-                  SegeraHadir(
-                    icon: AppIcons.sealCheck,
-                    judul: 'Tidak ada pengajuan',
-                    isi: 'Semua pengajuan mitra sudah ditinjau.',
-                  ),
-                ],
-              );
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.all(AppSpace.pageMargin),
-              itemCount: daftar.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
-              itemBuilder: (context, i) {
-                if (i == 0) {
-                  return Text('${daftar.length} menunggu verifikasi', style: text.labelMedium);
-                }
-                final mitra = daftar[i - 1];
-                return AppCard(
-                  onTap: () => tampilkanSegeraHadir(context, 'Detail verifikasi'),
-                  child: Row(
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            if (verifikasi.galat != null) ...[
+              ErrorBanner(pesan: verifikasi.galat!),
+              const SizedBox(height: AppSpace.sm),
+              OutlinedButton(
+                onPressed: verifikasi.muat,
+                child: const Text('Coba Lagi'),
+              ),
+              const SizedBox(height: AppSpace.sm),
+            ],
+            if (verifikasi.memuatAwal)
+              const Padding(
+                padding: EdgeInsets.only(top: 80),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (verifikasi.adaData && daftar.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 48),
+                child: SegeraHadir(
+                  icon: AppIcons.sealCheck,
+                  judul: 'Tidak ada pengajuan',
+                  isi: _pilihan == VerificationStatus.pendingVerification
+                      ? 'Semua pengajuan mitra sudah ditinjau.'
+                      : 'Belum ada pengajuan berstatus '
+                            '${_filter[_pilihan]!.toLowerCase()}.',
+                ),
+              )
+            else
+              for (final p in daftar) ...[
+                _Kartu(pengajuan: p, onTap: () => _buka(p)),
+                const SizedBox(height: AppSpace.sm),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Kartu extends StatelessWidget {
+  const _Kartu({required this.pengajuan, required this.onTap});
+
+  final PengajuanMitra pengajuan;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final profil = pengajuan.profil!;
+    final kuis = pengajuan.kuisTerbaik;
+    final menunggu =
+        profil.verificationStatus == VerificationStatus.pendingVerification;
+    final waktu = menunggu ? pengajuan.dikirim : pengajuan.ditinjau;
+    return MergeSemantics(
+      child: AppCard(
+        onTap: onTap,
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: p.navyTint,
+              child: MediaQuery.withNoTextScaling(
+                child: Text(
+                  inisial(profil.fullName),
+                  style: text.titleSmall?.copyWith(color: p.navy),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(profil.fullName, style: text.titleMedium),
+                  const SizedBox(height: AppSpace.xxs),
+                  Wrap(
+                    spacing: AppSpace.xs,
+                    runSpacing: AppSpace.xxs,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(mitra.fullName, style: text.titleMedium),
-                            if (mitra.phone != null) Text(mitra.phone!, style: text.bodySmall),
-                          ],
-                        ),
+                      StatusChip(
+                        label: profil.partnerType?.label ?? 'Mitra',
+                        tone: ChipTone.navy,
                       ),
-                      StatusChip(label: mitra.partnerType?.label ?? 'Mitra', tone: ChipTone.navy),
+                      if (kuis?.skor != null)
+                        StatusChip(
+                          label: 'Kuis ${kuis!.skor}/${kuis.total}',
+                          tone: kuis.lulus ? ChipTone.success : ChipTone.danger,
+                        ),
                     ],
                   ),
-                );
-              },
-            );
-          },
+                  if (waktu != null) ...[
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(
+                      '${menunggu ? 'Masuk' : 'Diputuskan'} '
+                      '${formatLalu(waktu)}',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Icon(AppIcons.caretRight, color: p.textSecondary),
+          ],
         ),
       ),
     );

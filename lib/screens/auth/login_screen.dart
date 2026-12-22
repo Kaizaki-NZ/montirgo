@@ -190,9 +190,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                     ),
                     const SizedBox(height: AppSpace.xs),
-                    SizedBox(
-                      width: double.infinity,
-                      child: _tombolDemo('Demo Derek', AkunDemo.derek),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _tombolDemo('Demo Derek', AkunDemo.derek),
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        // Mitra yang belum terverifikasi (alur pendaftaran).
+                        Expanded(
+                          child: _tombolDemo(
+                            'Demo Mitra Baru',
+                            AkunDemo.mitraBaru,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

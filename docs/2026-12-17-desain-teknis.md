@@ -137,7 +137,7 @@ Daftar (pilih peran Mitra + tipe montir/bengkel/towing)   → verification_statu
   → Langkah 3 Bukti keahlian (foto kerja dengan kode unik, toolkit / foto bengkel / foto truk)
   → Langkah 4 Kuis: RPC start_quiz() → 15 soal tanpa kunci; RPC submit_quiz(answers) → skor
   → RPC submit_application() → 'pending_verification'      → Status Pengajuan [34]
-Admin: daftar pengajuan → detail (dokumen via signed URL 60 detik, skor kuis)
+Admin: daftar pengajuan → detail (foto diunduh dengan sesi admin, skor kuis)
   → Setujui ('verified', is_probation = true) / Minta Revisi ('needs_revision' + catatan) / Tolak ('rejected' + alasan, dokumen dihapus)
 ```
 
@@ -327,7 +327,7 @@ mudah dijelaskan ("lihat fungsi ini") dan aman dari klien yang dimodifikasi.
 |---|---|---|
 | `avatars` | publik baca, tulis ke folder sendiri | `{user_id}/avatar.jpg` |
 | `order-photos` | privat; pelanggan & mitra order terkait, via signed URL | `{order_id}/issue-*.jpg`, `{order_id}/proof-*.jpg` |
-| `partner-docs` | privat; pemilik folder + admin, signed URL 60 detik | `{user_id}/{doc_type}-{uuid}.jpg` |
+| `partner-docs` | privat; pemilik folder + admin, diunduh dengan sesi login (tanpa tautan) | `{user_id}/{doc_type}-{uuid}.jpg` |
 
 Semua foto dikompres di klien: `image_picker(maxWidth: 1280, imageQuality: 70)`.
 
@@ -398,6 +398,15 @@ target_km = last_service_km + interval_km      (contoh: 12.450 + 2.000 = 14.450 
   Fungsi server dan SQL Editor tidak terhalang, sehingga trigger rating dan seed tetap bisa memperbarui profil.
 - `demo_place_near_me` baru memindahkan mitra contoh; pemindahan dealer ditambahkan bersama tabel `dealers` di M7.
   Bucket `partner-docs` ditambahkan di M6.
+- **Pendaftaran mitra** (M6, 22 Des 2026). Tidak dibuat: `nib_number`, `service_area`, `expires_on`,
+  `probation_jobs_done`, SKCK, dan log akses dokumen. Ditambah: `photo_code` (kode di foto kerja), `tools`, referensi
+  bengkel, dan `mechanic_name`. Isian disimpan lewat `save_application` / `save_document`; pengajuan yang ditolak dibuka
+  lagi dengan `restart_application` setelah 7 hari; `demo_reset_application` khusus akun demo. Soal kuis dibagi per
+  cakupan (umum, motor, mobil, derek), 5 soal per kategori.
+- **Foto pengajuan** diunduh dengan sesi login admin, bukan signed URL, supaya tidak ada tautan yang bisa disebarkan.
+  Penghapusan foto setelah keputusan dilakukan aplikasi admin karena SQL tidak bisa menghapus file Storage.
+- **Masa percobaan mitra derek**: batas 3 order/hari tetap berlaku, tetapi aturan "hanya layanan ringan" tidak, karena
+  semua paket derek bukan layanan ringan.
 
 ---
 

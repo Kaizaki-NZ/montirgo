@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:clock/clock.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
+import 'package:montirgo/models/pengajuan_mitra.dart';
 import 'package:montirgo/models/permintaan_darurat.dart';
 import 'package:montirgo/models/permintaan_derek.dart';
 import 'package:montirgo/models/permintaan_servis.dart';
@@ -17,6 +19,7 @@ import 'package:montirgo/services/chat_service.dart';
 import 'package:montirgo/services/mitra_service.dart';
 import 'package:montirgo/services/notification_service.dart';
 import 'package:montirgo/services/order_service.dart';
+import 'package:montirgo/services/pendaftaran_service.dart';
 import 'package:montirgo/services/vehicle_service.dart';
 
 import 'package:montirgo/models/profile.dart';
@@ -93,13 +96,6 @@ class FakeProfileService implements ProfileService {
     if (hasil == null) throw StateError('profil tidak ada');
     return hasil;
   }
-
-  @override
-  Future<List<Profile>> mitraMenungguVerifikasi() async => profil.values
-      .where(
-        (p) => p.verificationStatus == VerificationStatus.pendingVerification,
-      )
-      .toList();
 }
 
 /// Pengganti LocationService: izin & posisi GPS bisa diatur dari tes.
@@ -1117,5 +1113,320 @@ class FakeNotificationService implements NotificationService {
     required String isi,
   }) async {
     tampil.add('$judul: $isi');
+  }
+}
+
+/// Profil yang sama dengan status verifikasi baru.
+Profile denganStatus(
+  Profile p,
+  VerificationStatus status, {
+  bool percobaan = false,
+}) => Profile(
+  id: p.id,
+  fullName: p.fullName,
+  role: p.role,
+  phone: p.phone,
+  partnerType: p.partnerType,
+  isDemo: p.isDemo,
+  verificationStatus: status,
+  isProbation: percobaan,
+);
+
+/// Pengganti PendaftaranService yang meniru aturan RPC di schema.sql
+/// bagian 14. Status mitra disimpan di [profil].
+class FakePendaftaranService implements PendaftaranService {
+  FakePendaftaranService([FakeProfileService? profil])
+    : profil = profil ?? FakeProfileService();
+
+  final FakeProfileService profil;
+
+  /// Baris partner_applications per id pengguna.
+  final baris = <String, Map<String, dynamic>>{};
+  final kuis = <String, List<HasilKuis>>{};
+  final isian = <Map<String, dynamic>>[];
+  final fotoDihapus = <String>[];
+  final keputusan =
+      <
+        ({
+          String userId,
+          VerificationStatus status,
+          String? catatan,
+          Set<String> ulang,
+        })
+      >[];
+  final _aliran = StreamController<void>.broadcast();
+
+  /// Akun yang memakai aplikasi (pengganti auth.uid()).
+  String pemakai = dedi.id;
+
+  /// Jawaban benar yang diberikan server saat kuis dinilai.
+  int skorBerikutnya = 13;
+  List<int?>? jawabanTerakhir;
+  Duration sisaKuis = kKuisBatasWaktu;
+
+  bool gagalMuat = false;
+  bool gagalUnggah = false;
+  bool gagalKirimKuis = false;
+  bool gagalKirimPengajuan = false;
+  bool gagalHapus = false;
+  int _nomor = 0;
+
+  static const _putus = SocketException('offline');
+
+  Map<String, dynamic> _buka(String userId) => baris.putIfAbsent(
+    userId,
+    () => {
+      'id': 'a-$userId',
+      'user_id': userId,
+      'photo_code': 'MG-7K42',
+      'partner_documents': <Map<String, dynamic>>[],
+    },
+  );
+
+  void _status(String userId, VerificationStatus s, {bool percobaan = false}) {
+    final p = profil.profil[userId];
+    if (p == null) return;
+    profil.profil[userId] = denganStatus(p, s, percobaan: percobaan);
+  }
+
+  List<Map<String, dynamic>> _dokumen(String userId) =>
+      _buka(userId)['partner_documents'] as List<Map<String, dynamic>>;
+
+  void tambahFoto(String userId, SlotFoto s, {String? path, bool? diterima}) {
+    _dokumen(userId)
+      ..removeWhere((d) => d['doc_type'] == s.$1.db && d['slot'] == s.$2)
+      ..add({
+        'id': 'd-${s.$1.db}-${s.$2}',
+        'doc_type': s.$1.db,
+        'slot': s.$2,
+        'storage_path': path ?? '$userId/${s.$1.db}-${++_nomor}.jpg',
+        'is_verified': diterima,
+      });
+  }
+
+  /// Pengajuan lengkap yang siap diperiksa admin.
+  void tambahContoh(Profile p, {bool contoh = false}) {
+    profil.profil.putIfAbsent(p.id, () => p);
+    final tipe = p.partnerType!;
+    _buka(p.id).addAll({
+      'nik_last4': '1234',
+      'consent_at': '2026-12-20T02:00:00Z',
+      'specialization': ['motor'],
+      'experience_years': 3,
+      'tools': ['obeng', 'tang'],
+      if (tipe == PartnerType.bengkel) ...{
+        'business_name': 'Bengkel Maju Jaya',
+        'business_address': 'Jl. Kaliurang KM 5',
+        'business_lat': -7.75,
+        'business_lng': 110.38,
+        'mechanic_name': 'Joko',
+      },
+      if (tipe == PartnerType.towing) ...{
+        'tow_type': 'flatbed',
+        'tow_capacity_kg': 3000,
+      },
+      'quiz_passed': true,
+      'submitted_at': '2026-12-21T02:00:00Z',
+    });
+    for (final s in [...dokumenWajib(tipe), ...buktiWajib(tipe)]) {
+      tambahFoto(
+        p.id,
+        s,
+        path: contoh ? 'contoh/${s.$1.db}-${s.$2}.jpg' : null,
+      );
+    }
+    kuis[p.id] = [
+      HasilKuis(
+        id: 'q-${p.id}',
+        mulai: DateTime.utc(2026, 12, 21, 1),
+        selesai: DateTime.utc(2026, 12, 21, 1, 15),
+        skor: 13,
+        lulus: true,
+        perKategori: const {'mesin': 4, 'kelistrikan': 4, 'keselamatan': 5},
+      ),
+    ];
+  }
+
+  /// Admin di HP lain memutuskan pengajuan.
+  void putusanDariAdmin(
+    String userId,
+    VerificationStatus status, {
+    String? catatan,
+    Set<SlotFoto> ulang = const {},
+  }) {
+    _putuskan(userId, status, catatan, {
+      for (final s in ulang) 'd-${s.$1.db}-${s.$2}',
+    });
+    _aliran.add(null);
+  }
+
+  void _putuskan(
+    String userId,
+    VerificationStatus status,
+    String? catatan,
+    Set<String> ulang,
+  ) {
+    _buka(userId).addAll({
+      'review_note': catatan,
+      'reviewed_at': clock.now().toUtc().toIso8601String(),
+    });
+    for (final d in _dokumen(userId)) {
+      d['is_verified'] = switch (status) {
+        VerificationStatus.verified => true,
+        VerificationStatus.needsRevision => !ulang.contains(d['id']),
+        _ => d['is_verified'],
+      };
+    }
+    _status(userId, status, percobaan: status == VerificationStatus.verified);
+  }
+
+  @override
+  Future<PengajuanMitra?> ambil(String userId) async {
+    if (gagalMuat) throw _putus;
+    final b = baris[userId];
+    if (b == null) return null;
+    return PengajuanMitra.fromMap(b, kuis: kuis[userId] ?? const []);
+  }
+
+  @override
+  Future<void> simpan(IsianPengajuan data) async {
+    final params = data.keParams();
+    isian.add(params);
+    final b = _buka(pemakai);
+    for (final MapEntry(:key, :value) in params.entries) {
+      if (key == 'p_consent_version') {
+        b['consent_at'] = '2026-12-20T02:00:00Z';
+      } else {
+        b[key.substring(2)] = value == '' ? null : value;
+      }
+    }
+  }
+
+  @override
+  Future<void> unggah(String userId, SlotFoto slot, Uint8List foto) async {
+    if (gagalUnggah) throw _putus;
+    tambahFoto(userId, slot);
+  }
+
+  @override
+  Future<SesiKuis> mulaiKuis() async {
+    final daftar = kuis.putIfAbsent(pemakai, () => []);
+    if (daftar.firstOrNull?.masihBerjalan != true) {
+      daftar.insert(
+        0,
+        HasilKuis(id: 'q-${daftar.length + 1}', mulai: clock.now()),
+      );
+    }
+    return SesiKuis(
+      id: daftar.first.id,
+      batas: clock.now().add(sisaKuis),
+      soal: [
+        for (var i = 1; i <= kKuisJumlahSoal; i++)
+          SoalKuis('Pertanyaan $i?', ['A$i', 'B$i', 'C$i', 'D$i']),
+      ],
+    );
+  }
+
+  @override
+  Future<HasilKuis> kirimKuis(String id, List<int?> jawaban) async {
+    if (gagalKirimKuis) throw _putus;
+    jawabanTerakhir = [...jawaban];
+    final daftar = kuis[pemakai]!;
+    final hasil = HasilKuis(
+      id: id,
+      mulai: daftar.first.mulai,
+      selesai: clock.now(),
+      skor: skorBerikutnya,
+      lulus: skorBerikutnya >= kKuisMinBenar,
+    );
+    daftar[0] = hasil;
+    if (hasil.lulus) _buka(pemakai)['quiz_passed'] = true;
+    return hasil;
+  }
+
+  @override
+  Future<void> kirimPengajuan() async {
+    if (gagalKirimPengajuan) throw _putus;
+    _buka(pemakai)['submitted_at'] = clock.now().toUtc().toIso8601String();
+    _status(pemakai, VerificationStatus.pendingVerification);
+  }
+
+  @override
+  Future<void> daftarUlang() async {
+    _buka(pemakai).addAll({'submitted_at': null, 'reviewed_at': null});
+    _dokumen(pemakai).clear();
+    _status(pemakai, VerificationStatus.draft);
+  }
+
+  @override
+  Future<void> ulangiDemo(PengajuanMitra pengajuan) async {
+    baris.remove(pengajuan.userId);
+    kuis.remove(pengajuan.userId);
+    _status(pengajuan.userId, VerificationStatus.draft);
+  }
+
+  @override
+  Stream<void> perubahan(String userId) => _aliran.stream;
+
+  @override
+  Future<List<PengajuanMitra>> semuaPengajuan() async {
+    if (gagalMuat) throw _putus;
+    return [
+      for (final b in baris.entries)
+        if (b.value['submitted_at'] != null)
+          PengajuanMitra.fromMap(
+            b.value,
+            kuis: kuis[b.key] ?? const [],
+            profil: profil.profil[b.key],
+          ),
+    ];
+  }
+
+  @override
+  Future<void> putuskan(
+    String userId,
+    VerificationStatus status, {
+    String? catatan,
+    Set<String> perluUlang = const {},
+  }) async {
+    if (profil.profil[userId]?.verificationStatus !=
+        VerificationStatus.pendingVerification) {
+      throw const PostgrestException(
+        message: 'Pengajuan ini sudah tidak menunggu verifikasi.',
+        code: '22023',
+      );
+    }
+    keputusan.add((
+      userId: userId,
+      status: status,
+      catatan: catatan,
+      ulang: {...perluUlang},
+    ));
+    _putuskan(userId, status, catatan, perluUlang);
+  }
+
+  @override
+  Future<void> hapusFoto(List<DokumenMitra> dokumen) async {
+    if (dokumen.isEmpty) return;
+    if (gagalHapus) throw _putus;
+    final id = {for (final d in dokumen) d.id};
+    fotoDihapus.addAll(id);
+    for (final b in baris.values) {
+      (b['partner_documents'] as List).removeWhere((d) => id.contains(d['id']));
+    }
+  }
+
+  /// PNG 1×1 piksel, cukup untuk memeriksa bahwa foto ditampilkan.
+  static final foto = Uint8List.fromList(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9Q'
+      'DwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    ),
+  );
+
+  @override
+  Future<Uint8List> unduhFoto(String path) async {
+    if (gagalMuat) throw _putus;
+    return foto;
   }
 }

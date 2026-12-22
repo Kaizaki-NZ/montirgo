@@ -257,4 +257,132 @@ join (values
 ) as r (paket, rating, komentar) on r.paket = c.name
 where o.customer_id = '00000000-0000-4000-a000-000000000001';
 
+
+-- -----------------------------------------------------------------------------
+-- 8. Bank soal kuis (40 soal contoh)
+-- -----------------------------------------------------------------------------
+-- 15 soal dari docs/research/2026-12-17-persyaratan-pendaftaran-mitra.md 6.3,
+-- sisanya tambahan. BELUM ditinjau ahli: perlu diperiksa dosen/guru otomotif
+-- sebelum dipakai sungguhan. Urutan pilihan diacak saat kuis dimulai.
+insert into public.quiz_questions (scope, category, question, options, correct_index)
+values
+  -- Umum -----------------------------------------------------------------------
+  ('umum', 'mesin', 'Fungsi utama busi pada mesin bensin adalah…',
+   '["Memercikkan bunga api untuk membakar campuran udara dan bahan bakar", "Mengatur campuran udara dan bahan bakar", "Mengisi ulang aki", "Mendinginkan kepala silinder"]', 0),
+  ('umum', 'mesin', 'Elektroda busi tampak hitam, basah, dan berkerak karbon. Penyebab paling umum adalah…',
+   '["Campuran bahan bakar terlalu kurus", "Campuran bahan bakar terlalu kaya atau oli ikut terbakar", "Tegangan aki terlalu tinggi", "Tekanan ban kurang"]', 1),
+  ('umum', 'mesin', 'Pada oli berkode SAE 10W-40, bagian "10W" menunjukkan…',
+   '["Kandungan aditif 10%", "Interval ganti oli 10.000 km", "Tingkat kekentalan oli pada suhu dingin", "Kekentalan pada suhu kerja mesin"]', 2),
+  ('umum', 'kelistrikan', 'Komponen yang menaikkan tegangan rendah menjadi tegangan tinggi untuk busi adalah…',
+   '["Regulator", "Motor starter", "Sekring", "Koil pengapian"]', 3),
+  ('umum', 'kelistrikan', 'Tegangan nominal aki pada mobil penumpang dan kebanyakan sepeda motor adalah…',
+   '["12 volt", "6 volt", "24 volt", "220 volt"]', 0),
+  ('umum', 'kelistrikan', 'Saat melepas aki, kabel mana yang dilepas lebih dulu?',
+   '["Positif (+)", "Negatif (−)", "Keduanya bersamaan", "Bebas, tidak ada bedanya"]', 1),
+  ('umum', 'kelistrikan', 'Sekring putus. Penggantinya sebaiknya…',
+   '["Sekring dengan ampere lebih besar supaya tidak putus lagi", "Kawat tembaga", "Sekring dengan ampere yang sama, lalu dicari penyebab putusnya", "Disambung langsung tanpa sekring"]', 2),
+  ('umum', 'keselamatan', 'Lampu indikator tekanan oli menyala saat mesin hidup. Tindakan yang benar adalah…',
+   '["Lanjutkan perjalanan sampai bengkel terdekat", "Tambah putaran mesin agar tekanan naik", "Abaikan bila suara mesin masih normal", "Matikan mesin secepatnya, lalu periksa jumlah dan kebocoran oli"]', 3),
+  ('umum', 'keselamatan', 'Mengapa tutup radiator tidak boleh dibuka saat mesin masih panas?',
+   '["Cairan pendingin bertekanan dan panas bisa menyembur dan melukai", "Air radiator akan membeku", "Kipas radiator akan mati", "Termostat akan rusak"]', 0),
+  ('umum', 'keselamatan', 'Kamu menangani kendaraan mogok di tepi jalan. Yang dilakukan lebih dulu adalah…',
+   '["Langsung membuka kap mesin", "Menyalakan lampu hazard dan memasang segitiga pengaman", "Meminta pelanggan mengatur lalu lintas", "Mematikan semua lampu supaya aki hemat"]', 1),
+  ('umum', 'keselamatan', 'Sebelum bekerja di bawah kendaraan yang didongkrak, kamu harus…',
+   '["Memastikan mesin tetap hidup", "Cukup mengandalkan dongkrak", "Memasang penyangga (jack stand) dan mengganjal roda", "Membuka semua pintu"]', 2),
+  -- Motor ----------------------------------------------------------------------
+  ('motor', 'mesin', 'Pada motor matic (CVT), komponen yang meneruskan putaran dari puli depan ke puli belakang adalah…',
+   '["Rantai keteng", "Kabel gas", "Kampas rem", "V-belt"]', 3),
+  ('motor', 'mesin', 'Motor matic bergetar ("gredek") saat mulai berjalan. Yang paling dulu diperiksa adalah…',
+   '["Kampas kopling sentrifugal dan mangkok kopling", "Lampu depan", "Saringan bensin", "Kaca spion"]', 0),
+  ('motor', 'mesin', 'Rantai roda motor disetel terlalu kencang. Akibatnya…',
+   '["Konsumsi bensin turun", "Gir dan rantai lebih cepat aus serta bantalan roda terbebani", "Rem lebih pakem", "Lampu lebih terang"]', 1),
+  ('motor', 'mesin', 'Oli gardan pada motor matic berfungsi untuk…',
+   '["Mendinginkan V-belt", "Melumasi piston", "Melumasi gigi reduksi akhir di roda belakang", "Menggerakkan rem"]', 2),
+  ('motor', 'mesin', 'Motor sulit hidup dan kompresi mesin rendah. Penyebab yang mungkin adalah…',
+   '["Tekanan ban kurang", "Kampas rem habis", "Bohlam lampu putus", "Ring piston aus atau klep tidak menutup rapat"]', 3),
+  ('motor', 'kelistrikan', 'Tombol starter ditekan, terdengar bunyi "cetek-cetek" dan lampu meredup. Dugaan pertama adalah…',
+   '["Aki lemah atau terminal aki kendur", "Bensin habis", "Oli mesin berlebih", "Ban kempis"]', 0),
+  ('motor', 'kelistrikan', 'Aki motor masih baru tetapi sering tekor. Bagian yang perlu diperiksa adalah…',
+   '["Saringan udara", "Sistem pengisian (spul dan kiprok)", "Kampas kopling", "Rantai roda"]', 1),
+  ('motor', 'keselamatan', 'Setelah mengganti kampas rem cakram motor, sebelum motor dipakai kamu harus…',
+   '["Melumasi piringan dengan oli", "Mengurangi minyak rem", "Menekan tuas rem berulang sampai terasa keras, lalu mencoba rem pelan-pelan", "Langsung mengembalikannya ke pelanggan"]', 2),
+  ('motor', 'keselamatan', 'Setelah memasang kembali roda belakang motor, yang wajib dipastikan adalah…',
+   '["Warna velg sama", "Bensin penuh", "Klakson berbunyi", "Mur as roda kencang sesuai spesifikasi dan rem berfungsi"]', 3),
+  -- Mobil ----------------------------------------------------------------------
+  ('mobil', 'mesin', 'Pedal rem terasa empuk dan harus diinjak dalam. Penyebab umum dan tindakannya adalah…',
+   '["Ada udara di saluran rem, jadi dilakukan buang angin (bleeding)", "Ban kempis, jadi dipompa", "Aki lemah, jadi diisi ulang", "Oli mesin kurang, jadi ditambah"]', 0),
+  ('mobil', 'mesin', 'Minyak rem DOT 3 atau DOT 4 perlu diganti berkala terutama karena…',
+   '["Warnanya berubah", "Menyerap air sehingga titik didihnya turun", "Cepat menguap habis", "Membuat pedal terlalu keras"]', 1),
+  ('mobil', 'mesin', 'Suhu mesin naik saat macet dan kipas radiator tidak berputar. Yang diperiksa adalah…',
+   '["Kampas kopling", "Tekanan ban", "Motor kipas, relai, sekring, dan sensor suhunya", "Wiper"]', 2),
+  ('mobil', 'mesin', 'Putaran mesin naik tetapi laju mobil manual tidak bertambah. Gejala ini menunjukkan…',
+   '["Aki soak", "Busi terlalu panas", "Ban terlalu keras", "Kopling selip"]', 3),
+  ('mobil', 'mesin', 'Setir bergetar hanya pada kecepatan tinggi. Pemeriksaan pertama yang tepat adalah…',
+   '["Keseimbangan roda (balancing) dan kondisi ban", "Kampas kopling", "Saringan kabin", "Koil pengapian"]', 0),
+  ('mobil', 'kelistrikan', 'Mobil injeksi brebet dan lampu "Check Engine" menyala. Langkah awal yang paling tepat adalah…',
+   '["Langsung mengganti semua busi", "Membaca kode kerusakan dengan alat pemindai OBD", "Menguras tangki bensin", "Mengganti aki"]', 1),
+  ('mobil', 'kelistrikan', 'Saat menjumper aki, ujung terakhir kabel hitam sebaiknya dipasang ke…',
+   '["Terminal positif aki yang soak", "Terminal positif aki penolong", "Bagian logam mesin mobil mogok yang jauh dari aki", "Bodi mobil penolong yang dicat"]', 2),
+  ('mobil', 'keselamatan', 'Tekanan angin ban mobil yang disarankan paling tepat dilihat pada…',
+   '["Angka maksimum di dinding ban", "Perkiraan montir", "Ukuran velg", "Stiker pabrikan di pilar pintu atau buku pedoman pemilik"]', 3),
+  ('mobil', 'keselamatan', 'Cara mengencangkan mur roda mobil yang benar adalah…',
+   '["Menyilang bertahap sampai momen yang disarankan", "Berurutan searah jarum jam sekali kencang", "Cukup dengan tangan", "Hanya dua mur yang dikencangkan penuh"]', 0),
+  -- Derek ----------------------------------------------------------------------
+  ('derek', 'mesin', 'Mobil penggerak empat roda (AWD/4WD) yang mogok sebaiknya diangkut dengan…',
+   '["Diderek dengan roda depan diangkat", "Derek gendong (flatbed) sehingga semua roda terangkat", "Ditarik dengan tali oleh mobil biasa", "Didorong manual"]', 1),
+  ('derek', 'mesin', 'Mobil matic penggerak roda depan diderek jauh dengan roda depan tetap menggelinding. Risikonya…',
+   '["Aki cepat penuh", "Rem belakang lebih pakem", "Transmisi rusak karena tidak terlumasi", "Tidak ada risiko"]', 2),
+  ('derek', 'mesin', 'Sebelum mobil matic ditarik winch ke atas flatbed, posisi yang benar adalah…',
+   '["Tuas di P dan rem parkir aktif", "Tuas di D", "Tuas di R", "Tuas di N dan rem parkir dilepas"]', 3),
+  ('derek', 'mesin', 'Cara mengikat sepeda motor di atas truk derek yang benar adalah…',
+   '["Diikat dari beberapa sisi sampai suspensi sedikit tertekan dan motor tegak", "Cukup memakai standar samping", "Diikat pada kaca spion", "Ditidurkan supaya tidak jatuh"]', 0),
+  ('derek', 'kelistrikan', 'Mobil dengan rem parkir elektrik mogok karena aki habis. Supaya bisa dipindahkan…',
+   '["Ditarik paksa sampai roda berputar", "Beri daya sementara (jumper) lalu lepaskan rem sesuai buku pedoman", "Kabel rem dipotong", "Ban dikempiskan"]', 1),
+  ('derek', 'kelistrikan', 'Kamu diminta mengangkut mobil listrik atau hybrid yang mogok. Langkah yang benar adalah…',
+   '["Membuka baterai tegangan tinggi", "Menderek dengan roda penggerak menggelinding", "Mengikuti panduan darurat pabrikan dan memakai flatbed", "Menyiram baterai dengan air"]', 2),
+  ('derek', 'keselamatan', 'Berat kendaraan melebihi kapasitas truk derekmu. Tindakan yang benar adalah…',
+   '["Tetap diangkut asal pelan", "Mengurangi angin ban truk", "Meminta pelanggan duduk di kabin mobilnya", "Menolak dan menyarankan truk dengan kapasitas yang cukup"]', 3),
+  ('derek', 'keselamatan', 'Sling baja terlihat ada kawat yang putus. Kamu sebaiknya…',
+   '["Tidak memakainya dan menggantinya", "Memakainya untuk kendaraan ringan saja", "Melilitnya dengan lakban", "Melumasinya lalu dipakai lagi"]', 0),
+  ('derek', 'keselamatan', 'Saat winch menarik kendaraan, orang di sekitar harus…',
+   '["Memegang kabel supaya lurus", "Menjauh dari garis tarikan kabel", "Berdiri di antara truk dan kendaraan", "Duduk di atas kap mesin"]', 1),
+  ('derek', 'keselamatan', 'Setelah mobil berada di atas flatbed dan sebelum truk berjalan, yang wajib dilakukan adalah…',
+   '["Membuka jendela mobil", "Menyalakan mesin mobil", "Mengikat roda dengan benar dan memeriksa ulang ikatannya", "Melepas aki mobil"]', 2),
+  ('derek', 'keselamatan', 'Menaikkan mobil di bahu jalan pada malam hari. Perlengkapan yang wajib dipakai adalah…',
+   '["Senter ponsel saja", "Payung", "Tidak perlu apa-apa bila cepat", "Lampu rotator, segitiga pengaman, dan rompi reflektif"]', 3)
+on conflict (question) do nothing;
+
+
+-- -----------------------------------------------------------------------------
+-- 9. Contoh pengajuan mitra (Dedi Kurniawan) yang menunggu verifikasi
+-- -----------------------------------------------------------------------------
+-- Path "contoh/…" tidak punya file; aplikasi menampilkan gambar pengganti.
+-- Akun ini ditandai is_demo supaya pendaftarannya bisa diulang saat demo.
+update public.profiles set is_demo = true
+where id = '00000000-0000-4000-a000-000000000005';
+
+insert into public.partner_applications
+  (user_id, nik_last4, consent_version, consent_at, specialization, experience_years, photo_code,
+   tools, quiz_passed, submitted_at)
+select id, '1234', 'v1.0', now() - interval '3 hours', '{motor}', 3, 'MG-7K42',
+       '{kunci_ring_pas,obeng,kunci_busi,tang,pompa}', true, now() - interval '2 hours'
+from public.profiles
+where id = '00000000-0000-4000-a000-000000000005' and verification_status = 'pending_verification'
+on conflict (user_id) do nothing;
+
+insert into public.partner_documents (application_id, doc_type, slot, storage_path)
+select a.id, d.doc_type, d.slot, 'contoh/' || d.doc_type || '-' || d.slot || '.jpg'
+from public.partner_applications a
+cross join public.required_documents('montir') d
+where a.user_id = '00000000-0000-4000-a000-000000000005' and a.photo_code = 'MG-7K42'
+on conflict do nothing;
+
+insert into public.quiz_attempts
+  (user_id, question_ids, option_order, answers, score, total, category_scores, passed, started_at, finished_at)
+select a.user_id, '{}', '{}', '{}', 13, 15, '{"mesin": 5, "kelistrikan": 4, "keselamatan": 4}', true,
+       now() - interval '150 minutes', now() - interval '135 minutes'
+from public.partner_applications a
+where a.user_id = '00000000-0000-4000-a000-000000000005' and a.photo_code = 'MG-7K42'
+  and not exists (select 1 from public.quiz_attempts q where q.user_id = a.user_id);
+
 commit;

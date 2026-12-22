@@ -77,6 +77,7 @@ Future<_Uji> _buka(
         pesanan: uji.pesanan,
         mitra: uji.mitra,
         chat: FakeChatService(),
+        pendaftaran: FakePendaftaranService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:intl/intl.dart';
 
 final NumberFormat _ribuan = NumberFormat.decimalPattern('id_ID');
@@ -80,6 +81,22 @@ String formatTanggalJamSingkat(DateTime waktu) {
   return '${w.day} ${_namaBulan[w.month - 1]} • '
       '${w.hour.toString().padLeft(2, '0')}.'
       '${w.minute.toString().padLeft(2, '0')}';
+}
+
+/// "baru saja", "12 menit lalu", "2 jam lalu", "3 hari lalu".
+String formatLalu(DateTime waktu) {
+  final d = clock.now().difference(waktu);
+  if (d.inMinutes < 1) return 'baru saja';
+  if (d.inHours < 1) return '${d.inMinutes} menit lalu';
+  if (d.inDays < 1) return '${d.inHours} jam lalu';
+  return '${d.inDays} hari lalu';
+}
+
+/// Huruf awal nama (maks. dua): "Rina Wulandari" → "RW".
+String inisial(String nama) {
+  final kata = nama.trim().split(RegExp(r'\s+')).where((k) => k.isNotEmpty);
+  if (kata.isEmpty) return '?';
+  return kata.take(2).map((k) => k[0].toUpperCase()).join();
 }
 
 const _namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];

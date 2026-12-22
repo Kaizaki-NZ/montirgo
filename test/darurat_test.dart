@@ -55,6 +55,7 @@ Future<UjiDarurat> bukaBeranda(
         pesanan: pesanan,
         mitra: FakeMitraService(),
         chat: FakeChatService(),
+        pendaftaran: FakePendaftaranService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,

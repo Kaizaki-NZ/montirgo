@@ -27,7 +27,8 @@ enum AuthStatus {
 enum AkunDemo {
   pelanggan('demo.pelanggan@montirgo.test'),
   mitra('demo.mitra@montirgo.test'),
-  derek('demo.derek@montirgo.test');
+  derek('demo.derek@montirgo.test'),
+  mitraBaru('mitra.baru@montirgo.test');
 
   const AkunDemo(this.email);
 
@@ -95,6 +96,13 @@ class AuthProvider extends ChangeNotifier {
   Future<void> muatUlangProfil() async {
     final userId = _auth.userIdSaatIni;
     if (userId != null) await _muatProfil(userId);
+  }
+
+  /// Mengambil profil terbaru tanpa layar memuat (mis. status verifikasi
+  /// berubah). Melempar error bila gagal; profil lama tetap dipakai.
+  Future<void> segarkanProfil() async {
+    final userId = _profile?.id;
+    if (userId != null) perbaruiProfil(await _profil.ambil(userId));
   }
 
   /// Memasang profil yang baru disimpan tanpa memuat ulang layar.

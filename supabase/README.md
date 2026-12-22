@@ -6,7 +6,7 @@
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
 | `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
-| `tests.sql` | Uji RLS & RPC (121 pengecekan), di-rollback di akhir | ya |
+| `tests.sql` | Uji RLS & RPC (170 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
@@ -39,6 +39,7 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | `2026-12-22_bayar_di_awal.sql` | Metode bayar dipilih saat memesan; dana digital ditahan sampai mitra menekan Selesaikan |
 | `2026-12-22_eskalasi_derek.sql` | Mitra menyarankan derek, pelanggan menyetujui atau menolak |
 | `2026-12-22_chat.sql` | Chat per order antara pelanggan dan mitranya |
+| `2026-12-22_pendaftaran_mitra.sql` | Pendaftaran mitra, 40 soal kuis, verifikasi admin, bucket `partner-docs`, pengajuan contoh Dedi |
 
 ## Akun demo
 
@@ -47,7 +48,7 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | `demo.pelanggan@montirgo.test` | pelanggan | Rina Wulandari; Garasi: Honda Beat (jatah servis gratis 4×, terpakai 1) & Toyota Avanza; 3 order selesai |
 | `demo.mitra@montirgo.test` | mitra montir | Budi Santoso; terverifikasi, online, motor & mobil, rating 4,67 |
 | `demo.derek@montirgo.test` | mitra derek | Agus Pratama; terverifikasi, online |
-| `mitra.baru@montirgo.test` | mitra montir | Dedi Kurniawan; menunggu verifikasi (isi layar admin) |
+| `mitra.baru@montirgo.test` | mitra montir | Dedi Kurniawan; menunggu verifikasi (isi layar admin). Pengajuan contohnya tidak punya file foto; "Ulangi Pendaftaran (alat demo)" mengembalikannya ke langkah Dokumen |
 | `admin@montirgo.test` | admin | kata sandi terpisah, tanpa tombol demo |
 
 Ditambah 3 mitra contoh (Slamet, Bengkel Joko Maju, Hendra) yang kata sandinya acak, jadi tidak bisa dipakai login.
@@ -63,6 +64,11 @@ Semua mitra demo dipindah ke 0,5–3 km dari posisi HP saat Demo Pelanggan meman
   Bila order berpindah mitra, mitra baru tidak melihat percakapan dengan mitra sebelumnya.
 - Posisi semua mitra (`partner_presence`) privat. Pelanggan hanya menerima **jarak** lewat `nearby_partners`,
   dan posisi mitranya sendiri lewat `partner_locations` selama order berjalan.
+- Pendaftaran mitra: `partner_applications`, `partner_documents`, dan `quiz_attempts` hanya bisa dibaca pemilik dan admin;
+  perubahan lewat `save_application`, `save_document`, `start_quiz`, `submit_quiz`, `submit_application`, dan
+  `review_application` (admin). Soal dan kunci jawaban (`quiz_questions`) hanya bisa dibaca admin.
+- SQL tidak bisa menghapus file di Storage. Setelah keputusan, aplikasi admin yang menghapus foto KTP & selfie (disetujui)
+  atau semua foto (ditolak). Bila gagal, tombol "Hapus Sisa Foto" muncul di Detail Verifikasi.
 - Kolom `role`, `verification_status`, `is_probation`, `rating_*` hanya bisa diubah admin atau fungsi server.
 
 Pesan error RPC sudah dalam Bahasa Indonesia, jadi bisa langsung ditampilkan di SnackBar.

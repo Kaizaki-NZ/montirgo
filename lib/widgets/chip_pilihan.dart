@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/colors.dart';
 import '../core/theme.dart';
 
-/// Chip pilihan tunggal (DESIGN.md: filter chip). Dipilih = tint oranye +
+/// Chip pilihan (DESIGN.md: filter chip), tunggal atau ganda. Dipilih = tint oranye +
 /// garis oranye; belum dipilih = putih + garis abu-abu. Tinggi minimal 48dp.
 class ChipPilihan extends StatelessWidget {
   const ChipPilihan({

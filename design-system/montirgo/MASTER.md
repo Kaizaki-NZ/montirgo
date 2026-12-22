@@ -200,3 +200,11 @@ Pendaftaran mitra (stepper 4 langkah: Akun → Dokumen → Keahlian → Kuis): 2
 34 Status Pengajuan · 35 Perlu Revisi · 36 Beranda Mitra (Terkunci).
 Admin: 37 Verifikasi Mitra (daftar) · 38 Detail Verifikasi. Alur & aturan: lihat
 `docs/research/2026-12-17-persyaratan-pendaftaran-mitra.md` bagian 6.
+Beda dari Stitch (sudah dibangun):
+- 29/30: isi mengikuti tipe mitra (montir, bengkel, derek). Ditambah isian 4 digit NIK dan tautan isi persetujuan.
+- 31/33: menampilkan sisa percobaan dan kapan boleh mengulang. Hasil "Belum lulus" memakai layar 33 yang sama.
+- 34: satu layar untuk menunggu, disetujui, ditolak, dan perlu revisi (35). Tanpa "Hubungi Bantuan" karena belum ada
+  kontak bantuan sungguhan. 35 ditambah "Ubah Data Keahlian".
+- 36: tanpa kartu pendapatan Rp0; header sama dengan Beranda Mitra (8).
+- 38: foto yang perlu diulang ditandai per foto. Setujui butuh semua pemeriksaan dicentang; revisi dan tolak butuh catatan.
+- Pesan kesalahan form tampil tepat di atas tombol bawah (`BarBawah(galat: …)`), bukan di ujung isi yang digulir.

@@ -17,16 +17,4 @@ class ProfileService {
         .single();
     return Profile.fromMap(baris);
   }
-
-  /// Untuk admin: mitra yang menunggu verifikasi, terlama dulu.
-  /// RLS hanya mengizinkan admin membaca profil orang lain.
-  Future<List<Profile>> mitraMenungguVerifikasi() async {
-    final baris = await _client
-        .from('profiles')
-        .select()
-        .eq('role', 'partner')
-        .eq('verification_status', 'pending_verification')
-        .order('created_at', ascending: true); // bawaan supabase-dart: menurun
-    return baris.map(Profile.fromMap).toList();
-  }
 }

@@ -11,6 +11,7 @@ import 'providers/auth_provider.dart';
 import 'providers/kabar_chat_provider.dart';
 import 'providers/lokasi_provider.dart';
 import 'providers/onboarding_provider.dart';
+import 'providers/pendaftaran_provider.dart';
 import 'providers/pesanan_aktif_provider.dart';
 import 'providers/theme_provider.dart';
 import 'screens/shared/auth_gate.dart';
@@ -22,6 +23,7 @@ import 'services/location_service.dart';
 import 'services/mitra_service.dart';
 import 'services/notification_service.dart';
 import 'services/order_service.dart';
+import 'services/pendaftaran_service.dart';
 import 'services/profile_service.dart';
 import 'services/vehicle_service.dart';
 
@@ -51,6 +53,7 @@ Future<void> main() async {
       pesanan: OrderService(client),
       mitra: MitraService(client),
       chat: ChatService(client),
+      pendaftaran: PendaftaranService(client),
       notifikasi: notifikasi,
     );
   }
@@ -68,6 +71,7 @@ class Layanan {
     required this.pesanan,
     required this.mitra,
     required this.chat,
+    required this.pendaftaran,
     required this.notifikasi,
   });
 
@@ -76,6 +80,7 @@ class Layanan {
   final OrderService pesanan;
   final MitraService mitra;
   final ChatService chat;
+  final PendaftaranService pendaftaran;
   final NotificationService notifikasi;
 }
 
@@ -119,6 +124,7 @@ class MontirGoApp extends StatelessWidget {
           Provider<OrderService>.value(value: layanan.pesanan),
           Provider<MitraService>.value(value: layanan.mitra),
           Provider<ChatService>.value(value: layanan.chat),
+          Provider<PendaftaranService>.value(value: layanan.pendaftaran),
           Provider<NotificationService>.value(value: layanan.notifikasi),
           // Dipakai Beranda dan layar yang dibuka darinya (route lain), jadi
           // dipasang di atas MaterialApp. Beranda memuat ulang saat dibuka.
@@ -141,6 +147,14 @@ class MontirGoApp extends StatelessWidget {
               final ikutChat = profil != null && profil.role != UserRole.admin;
               return kabar!..gantiAkun(ikutChat ? profil.id : null);
             },
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, PendaftaranProvider>(
+            create: (_) => PendaftaranProvider(
+              layanan.pendaftaran,
+              auth,
+              layanan.notifikasi,
+            ),
+            update: (_, auth, daftar) => daftar!..gantiAkun(auth.profile),
           ),
         ],
       ],

@@ -62,6 +62,7 @@ class Profile {
   Profile denganLayanan({
     required int radiusKm,
     required Set<VehicleType> kendaraan,
+    bool? percobaan,
   }) => Profile(
     id: id,
     fullName: fullName,
@@ -74,9 +75,17 @@ class Profile {
     ratingAvg: ratingAvg,
     ratingCount: ratingCount,
     verificationStatus: verificationStatus,
-    isProbation: isProbation,
+    isProbation: percobaan ?? isProbation,
     serviceRadiusKm: radiusKm,
     vehicleTypes: kendaraan,
+  );
+
+  /// Profil yang sama dengan aturan masa percobaan (untuk mitra yang belum
+  /// terverifikasi saat memilih layanan).
+  Profile dalamPercobaan() => denganLayanan(
+    radiusKm: serviceRadiusKm,
+    kendaraan: vehicleTypes,
+    percobaan: true,
   );
 
   /// Nama depan untuk sapaan ("Halo, Rina").

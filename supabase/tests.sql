@@ -840,6 +840,265 @@ select public.cancel_order(pg_temp.id('chat1'), 'Sudah beres sendiri');
 select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', 'Halo')$$,
   'selama pesanan ditangani', 'chat ditutup setelah pesanan berakhir');
 
+-- -----------------------------------------------------------------------------
+-- 14. Pendaftaran mitra, kuis, dan verifikasi admin
+-- -----------------------------------------------------------------------------
+-- Akun khusus tes supaya tidak bergantung pada keadaan akun demo.
+select pg_temp.keluar();
+create function pg_temp.akun_baru(p_id uuid, p_nama text, p_tipe text) returns void language sql as $$
+  insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated',
+          'tes.' || left(p_id::text, 8) || p_tipe || '@montirgo.test',
+          jsonb_build_object('full_name', p_nama, 'role', 'partner', 'partner_type', p_tipe), now(), now());
+$$;
+select pg_temp.akun_baru('00000000-0000-4000-a000-0000000000a1', 'Tes Montir', 'montir');
+select pg_temp.akun_baru('00000000-0000-4000-a000-0000000000a2', 'Tes Derek', 'towing');
+select pg_temp.akun_baru('00000000-0000-4000-a000-0000000000a3', 'Tes Pemilik', 'bengkel');
+
+create function pg_temp.masuk_id(p_id uuid) returns void language plpgsql as $$
+begin
+  execute 'reset role';
+  perform set_config('request.jwt.claim.sub', p_id::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_id, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end;
+$$;
+create function pg_temp.a(p_nomor integer) returns uuid language sql immutable as $$
+  select ('00000000-0000-4000-a000-0000000000a' || p_nomor)::uuid;
+$$;
+-- Meniru unggah foto ke Storage lalu mencatatnya.
+create function pg_temp.unggah(p_id uuid, p_jenis text, p_slot integer) returns text language plpgsql as $$
+declare v_path text := p_id || '/' || p_jenis || '-' || gen_random_uuid() || '.jpg';
+begin
+  perform pg_temp.keluar();
+  insert into storage.objects (bucket_id, name) values ('partner-docs', v_path);
+  perform pg_temp.masuk_id(p_id);
+  perform public.save_document(p_jenis, p_slot, v_path);
+  return v_path;
+end;
+$$;
+create function pg_temp.unggah_semua(p_id uuid, p_tipe public.partner_type) returns void language plpgsql as $$
+declare d record;
+begin
+  perform pg_temp.keluar();
+  for d in select * from public.required_documents(p_tipe) loop
+    perform pg_temp.unggah(p_id, d.doc_type, d.slot);
+  end loop;
+end;
+$$;
+-- Jawaban dengan p_benar soal pertama benar dan sisanya salah.
+create function pg_temp.jawaban(p_id uuid, p_benar integer) returns integer[] language plpgsql as $$
+declare v integer[];
+begin
+  perform pg_temp.keluar();
+  select array_agg(case when u.n <= p_benar then k.ke else (k.ke + 1) % 4 end order by u.n) into v
+  from public.quiz_attempts t, unnest(t.question_ids) with ordinality u (id, n)
+  join public.quiz_questions q on q.id = u.id
+  cross join lateral (select i.ke - 1 as ke
+                      from unnest(array(select t2.option_order[x] from public.quiz_attempts t2,
+                                          generate_series((u.n - 1) * 4 + 1, u.n * 4) x
+                                        where t2.id = (select id from public.quiz_attempts
+                                                       where user_id = p_id and finished_at is null)
+                                        order by x)) with ordinality i (asli, ke)
+                      where i.asli = q.correct_index) k
+  where t.user_id = p_id and t.finished_at is null;
+  perform pg_temp.masuk_id(p_id);
+  return v;
+end;
+$$;
+create function pg_temp.kerjakan(p_id uuid, p_benar integer) returns integer language plpgsql as $$
+declare v_id uuid; v_jawab integer[];
+begin
+  perform pg_temp.masuk_id(p_id);
+  v_id := (public.start_quiz() ->> 'attempt_id')::uuid;
+  v_jawab := pg_temp.jawaban(p_id, p_benar);
+  return (public.submit_quiz(v_id, v_jawab)).score;
+end;
+$$;
+
+select pg_temp.cek((select count(*) = 40 from public.quiz_questions), 'bank soal berisi 40 soal');
+select pg_temp.cek((select bool_and((select count(*) from public.quiz_questions
+    where category = k and scope in ('umum', l)) >= 5)
+  from unnest(array['mesin', 'kelistrikan', 'keselamatan']) k, unnest(array['motor', 'mobil', 'derek']) l),
+  'setiap spesialisasi punya cukup soal di setiap kategori');
+
+-- Montir: hak akses langsung ke tabel ditolak.
+select pg_temp.masuk_id(pg_temp.a(1));
+select pg_temp.cek((select count(*) = 0 from public.quiz_questions), 'mitra tidak bisa membaca bank soal');
+select pg_temp.harus_gagal($$insert into public.partner_applications (user_id, quiz_passed) values (auth.uid(), true)$$,
+  'permission denied', 'pengajuan tidak bisa ditulis langsung');
+select pg_temp.harus_gagal($$insert into public.quiz_attempts (user_id, question_ids, option_order, passed) values (auth.uid(), '{}', '{}', true)$$,
+  'permission denied', 'hasil kuis tidak bisa ditulis langsung');
+select pg_temp.harus_gagal($$select public.quiz_payload(null)$$, 'permission denied', 'fungsi bantu kuis tidak bisa dipanggil');
+select pg_temp.harus_gagal($$select public.start_quiz()$$, 'bukti keahlian dulu', 'kuis menunggu spesialisasi diisi');
+select pg_temp.harus_gagal($$select public.save_application(p_nik_last4 => '3401123456780001')$$,
+  '4 digit terakhir', 'NIK utuh ditolak');
+select pg_temp.harus_gagal($$select public.submit_application()$$, 'dokumen identitas', 'pengajuan kosong tidak bisa dikirim');
+
+select public.save_application(p_nik_last4 => '0001', p_consent_version => 'v1.0');
+select public.save_application(p_specialization => '{motor}', p_experience_years => 3, p_reference_name => ' Bengkel A ');
+select pg_temp.cek((select nik_last4 = '0001' and consent_at is not null and reference_name = 'Bengkel A'
+    and photo_code ~ '^MG-[A-F2-9]{4}$' from public.partner_applications where user_id = auth.uid()),
+  'isian tersimpan bertahap dan kode foto dibuat server');
+select public.save_application(p_reference_name => '');
+select pg_temp.cek((select reference_name is null and nik_last4 = '0001' from public.partner_applications where user_id = auth.uid()),
+  'teks kosong menghapus isian opsional tanpa mengubah yang lain');
+
+select pg_temp.harus_gagal(format($$select public.save_document('ktp', 1, '%s/ktp-tidak-ada.jpg')$$, auth.uid()),
+  'belum terunggah', 'foto yang tidak ada di Storage ditolak');
+select pg_temp.harus_gagal(format($$select public.save_document('ktp', 1, '%s/ktp-x.jpg')$$, pg_temp.u('budi')),
+  'belum terunggah', 'foto di folder orang lain ditolak');
+select pg_temp.unggah(pg_temp.a(1), 'ktp', 1);
+select pg_temp.harus_gagal($$select public.submit_application()$$, 'foto wajib', 'foto wajib harus lengkap');
+select pg_temp.unggah_semua(pg_temp.a(1), 'montir');
+select pg_temp.cek((select count(*) = 8 from public.partner_documents), 'foto pengganti tidak menggandakan dokumen');
+select pg_temp.harus_gagal($$select public.submit_application()$$, 'kuis dulu', 'kuis wajib lulus sebelum dikirim');
+
+-- Kuis.
+select pg_temp.cek((select jsonb_array_length(k -> 'questions') = 15
+    and (k -> 'questions' -> 0 -> 'options') is not null and k::text not like '%correct%'
+    and jsonb_array_length(k -> 'questions' -> 14 -> 'options') = 4
+    and (k ->> 'seconds_left')::integer between 1190 and 1200
+  from (select public.start_quiz() as k) s), 'kuis berisi 15 soal tanpa kunci jawaban');
+select pg_temp.cek((select public.start_quiz() ->> 'attempt_id' = id::text from public.quiz_attempts),
+  'kuis yang berjalan dilanjutkan, bukan percobaan baru');
+select pg_temp.cek(pg_temp.kerjakan(pg_temp.a(1), 10) = 10, 'skor 10 dihitung di server');
+select pg_temp.cek((select not passed and (category_scores ->> 'mesin')::integer
+    + (category_scores ->> 'kelistrikan')::integer + (category_scores ->> 'keselamatan')::integer = 10
+  from public.quiz_attempts), '10 benar belum lulus dan skor per kategori cocok');
+select pg_temp.cek((select (public.submit_quiz(id, array_fill(0, array[15]))).score = 10 from public.quiz_attempts),
+  'mengirim ulang tidak mengubah hasil kuis');
+select pg_temp.harus_gagal($$select public.start_quiz()$$, '24 jam', 'kuis diulang setelah 24 jam');
+select pg_temp.keluar();
+update public.quiz_attempts set started_at = now() - interval '26 hours', finished_at = now() - interval '25 hours'
+where user_id = pg_temp.a(1);
+-- Terlambat: jawaban benar pun tidak dinilai.
+select pg_temp.masuk_id(pg_temp.a(1));
+select public.start_quiz();
+select pg_temp.simpan('kuis', id) from public.quiz_attempts where finished_at is null;
+select set_config('tes.jawab', pg_temp.jawaban(pg_temp.a(1), 15)::text, true);
+select pg_temp.keluar();
+update public.quiz_attempts set started_at = now() - interval '22 minutes' where id = pg_temp.id('kuis');
+select pg_temp.masuk_id(pg_temp.a(1));
+select pg_temp.cek((public.submit_quiz(pg_temp.id('kuis'), current_setting('tes.jawab')::integer[])).score = 0,
+  'jawaban setelah waktu habis tidak dinilai');
+select pg_temp.keluar();
+update public.quiz_attempts set started_at = now() - interval '25 hours', finished_at = now() - interval '25 hours'
+where id = pg_temp.id('kuis');
+select pg_temp.cek(pg_temp.kerjakan(pg_temp.a(1), 11) = 11, 'percobaan ketiga masih boleh');
+select pg_temp.cek((select quiz_passed from public.partner_applications where user_id = auth.uid()), '11 benar lulus');
+select pg_temp.harus_gagal($$select public.start_quiz()$$, 'sudah lulus', 'kuis tidak diulang setelah lulus');
+
+-- Kirim, lalu terkunci.
+select public.submit_application();
+select pg_temp.cek((select verification_status = 'pending_verification' from public.profiles where id = auth.uid()),
+  'pengajuan lengkap menunggu verifikasi');
+select pg_temp.cek(not public.can_edit_application(), 'foto tidak bisa diubah selama diperiksa');
+select pg_temp.harus_gagal($$select public.save_application(p_nik_last4 => '9999')$$, 'tidak bisa diubah', 'isian terkunci selama diperiksa');
+select pg_temp.harus_gagal(format($$select public.review_application(%L, 'verified')$$, auth.uid()),
+  'Hanya admin', 'mitra tidak bisa menyetujui dirinya sendiri');
+
+-- Orang lain tidak melihat berkasnya.
+select pg_temp.masuk('budi');
+select pg_temp.cek((select count(*) = 0 from public.partner_applications)
+    and (select count(*) = 0 from public.partner_documents) and (select count(*) = 0 from public.quiz_attempts),
+  'mitra lain tidak bisa membaca pengajuan');
+select pg_temp.harus_gagal($$select public.demo_reset_application()$$, 'akun demo pendaftaran',
+  'akun Demo Mitra tidak bisa direset lewat alat demo');
+
+-- Admin meminta revisi.
+select pg_temp.masuk('admin');
+select pg_temp.cek((select count(*) = 8 from public.partner_documents d
+    join public.partner_applications a on a.id = d.application_id where a.user_id = pg_temp.a(1)),
+  'admin membaca dokumen pengajuan');
+select pg_temp.harus_gagal(format($$select public.review_application(%L, 'needs_revision')$$, pg_temp.a(1)),
+  'Tulis catatan', 'revisi wajib disertai catatan');
+select pg_temp.harus_gagal(format($$select public.review_application(%L, 'suspended', 'x')$$, pg_temp.a(1)),
+  'tidak dikenal', 'keputusan lain ditolak');
+select public.review_application(pg_temp.a(1), 'needs_revision', 'Foto SIM buram',
+  array(select d.id from public.partner_documents d join public.partner_applications a on a.id = d.application_id
+        where a.user_id = pg_temp.a(1) and d.doc_type = 'sim'));
+select pg_temp.masuk_id(pg_temp.a(1));
+select pg_temp.cek((select count(*) filter (where is_verified = false) = 1 and count(*) filter (where is_verified) = 7
+    from public.partner_documents), 'hanya foto yang ditandai perlu diunggah ulang');
+select pg_temp.harus_gagal($$select public.submit_application()$$, 'Unggah ulang', 'revisi belum dikerjakan tidak bisa dikirim');
+select pg_temp.unggah(pg_temp.a(1), 'sim', 1);
+select public.submit_application();
+
+-- Admin menyetujui.
+select pg_temp.masuk('admin');
+select public.review_application(pg_temp.a(1), 'verified');
+select pg_temp.cek((select verification_status = 'verified' and is_probation and vehicle_types = '{motor}'
+    from public.profiles where id = pg_temp.a(1)), 'mitra disetujui dengan masa percobaan');
+select pg_temp.cek((select count(*) > 0 and bool_and(c.is_light and c.vehicle_type = 'motor' and c.service_type <> 'towing')
+    from public.partner_services s join public.service_catalog c on c.id = s.catalog_id where s.partner_id = pg_temp.a(1)),
+  'mitra baru langsung punya layanan ringan sesuai spesialisasinya');
+select pg_temp.harus_gagal(format($$select public.review_application(%L, 'rejected', 'x')$$, pg_temp.a(1)),
+  'tidak menunggu', 'pengajuan yang sudah diputuskan tidak bisa diputuskan lagi');
+select pg_temp.masuk_id(pg_temp.a(1));
+delete from public.partner_documents;
+select pg_temp.cek((select count(*) = 8 from public.partner_documents), 'mitra tidak bisa menghapus catatan dokumen');
+
+-- Derek: dari pendaftaran sampai menerima order selama masa percobaan.
+select pg_temp.masuk_id(pg_temp.a(2));
+select public.save_application(p_nik_last4 => '0002', p_consent_version => 'v1.0', p_experience_years => 6,
+  p_tow_type => 'flatbed', p_tow_capacity_kg => 3000);
+select pg_temp.unggah_semua(pg_temp.a(2), 'towing');
+select pg_temp.cek(pg_temp.kerjakan(pg_temp.a(2), 15) = 15, 'kuis derek bisa dikerjakan tanpa spesialisasi');
+select pg_temp.keluar();
+select pg_temp.cek((select bool_and(q.scope in ('umum', 'derek')) from public.quiz_attempts t
+    cross join lateral unnest(t.question_ids) i join public.quiz_questions q on q.id = i where t.user_id = pg_temp.a(2)),
+  'soal derek hanya soal umum dan derek');
+select pg_temp.masuk_id(pg_temp.a(2));
+select public.submit_application();
+select pg_temp.masuk('admin');
+select public.review_application(pg_temp.a(2), 'verified', null, null);
+select pg_temp.masuk('rina');
+insert into public.orders (customer_id, service_type, package_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, estimated_price)
+select auth.uid(), 'towing', pg_temp.paket('Derek motor'), -7.78, 110.37, -7.80, 110.38, 180000
+returning pg_temp.simpan('derek_baru', id);
+select pg_temp.masuk_id(pg_temp.a(2));
+select pg_temp.cek((public.accept_order(pg_temp.id('derek_baru'))).partner_id = pg_temp.a(2),
+  'mitra derek masa percobaan bisa menerima order derek');
+
+-- Bengkel: ditolak, lalu mengulang setelah 7 hari.
+select pg_temp.masuk_id(pg_temp.a(3));
+select public.save_application(p_nik_last4 => '0003', p_consent_version => 'v1.0', p_experience_years => 10,
+  p_specialization => '{motor,mobil}');
+select pg_temp.unggah_semua(pg_temp.a(3), 'bengkel');
+select pg_temp.kerjakan(pg_temp.a(3), 12);
+select pg_temp.harus_gagal($$select public.submit_application()$$, 'data bukti keahlian', 'data bengkel wajib lengkap');
+select public.save_application(p_business_name => 'Bengkel Tes', p_business_address => 'Jl. Tes 1',
+  p_business_lat => -7.78, p_business_lng => 110.37, p_mechanic_name => 'Tono');
+select public.submit_application();
+select pg_temp.masuk('admin');
+select public.review_application(pg_temp.a(3), 'rejected', 'Foto bukan bengkel sendiri');
+delete from public.partner_documents d using public.partner_applications a
+where a.id = d.application_id and a.user_id = pg_temp.a(3);
+select pg_temp.cek((select count(*) = 0 from public.partner_documents d
+    join public.partner_applications a on a.id = d.application_id where a.user_id = pg_temp.a(3)),
+  'admin bisa menghapus dokumen pengajuan yang ditolak');
+select pg_temp.masuk_id(pg_temp.a(3));
+select pg_temp.harus_gagal($$select public.restart_application()$$, '7 hari', 'pengajuan ditolak belum bisa diulang');
+select pg_temp.keluar();
+update public.partner_applications set reviewed_at = now() - interval '8 days' where user_id = pg_temp.a(3);
+select pg_temp.masuk_id(pg_temp.a(3));
+select public.restart_application();
+select pg_temp.unggah_semua(pg_temp.a(3), 'bengkel');
+select public.submit_application();
+select pg_temp.masuk('admin');
+select public.review_application(pg_temp.a(3), 'verified');
+select pg_temp.cek((select full_name = 'Bengkel Tes' from public.profiles where id = pg_temp.a(3)),
+  'bengkel tampil dengan nama bengkelnya setelah disetujui');
+
+-- Alat demo.
+select pg_temp.keluar();
+update public.profiles set is_demo = true where id = pg_temp.a(1);
+select pg_temp.masuk_id(pg_temp.a(1));
+select public.demo_reset_application();
+select pg_temp.cek((select verification_status = 'draft' and not is_probation from public.profiles where id = auth.uid())
+    and (select count(*) = 0 from public.partner_applications), 'akun demo bisa mengulang pendaftaran');
+
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
 

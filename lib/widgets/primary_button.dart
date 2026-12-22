@@ -33,7 +33,9 @@ class PrimaryButton extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2, color: warnaTeks),
           ),
           const SizedBox(width: 12),
-          Text(loadingLabel ?? label),
+          Flexible(
+            child: Text(loadingLabel ?? label, overflow: TextOverflow.ellipsis),
+          ),
         ],
       );
     } else if (icon != null) {

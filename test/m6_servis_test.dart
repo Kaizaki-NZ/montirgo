@@ -51,6 +51,7 @@ Future<void> bukaAplikasi(
         pesanan: uji.pesanan,
         mitra: FakeMitraService(),
         chat: uji.chat,
+        pendaftaran: FakePendaftaranService(),
         notifikasi: uji.notifikasi,
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

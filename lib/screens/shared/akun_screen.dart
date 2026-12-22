@@ -14,6 +14,7 @@ import '../../widgets/baris_menu.dart';
 import '../../widgets/konfirmasi_keluar.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/ulangi_pendaftaran.dart';
 import '../partner/layanan_tarif_screen.dart';
 import 'pengaturan_screen.dart';
 
@@ -118,6 +119,19 @@ class AkunScreen extends StatelessWidget {
             ),
           ],
         ),
+        // Akun Demo Mitra Baru yang sudah disetujui (masih masa percobaan).
+        if (kShowDemoTools && mitra && profil.isDemo && profil.isProbation)
+          KelompokMenu(
+            judul: 'Alat Demo',
+            isi: [
+              BarisMenu(
+                ikon: AppIcons.arrowCounterClockwise,
+                judul: 'Ulangi Pendaftaran',
+                keterangan: 'Kembali ke langkah Dokumen',
+                onTap: () => ulangiPendaftaranDemo(context),
+              ),
+            ],
+          ),
         const SizedBox(height: AppSpace.xs),
         OutlinedButton.icon(
           onPressed: () => konfirmasiKeluar(context),
@@ -157,13 +171,6 @@ class AkunScreen extends StatelessWidget {
   }
 }
 
-/// Huruf awal nama (maks. dua): "Rina Wulandari" → "RW".
-String _inisial(String nama) {
-  final kata = nama.trim().split(RegExp(r'\s+')).where((k) => k.isNotEmpty);
-  if (kata.isEmpty) return '?';
-  return kata.take(2).map((k) => k[0].toUpperCase()).join();
-}
-
 class _KartuProfil extends StatelessWidget {
   const _KartuProfil({required this.profil});
 
@@ -179,7 +186,7 @@ class _KartuProfil extends StatelessWidget {
             radius: 28,
             backgroundColor: AppPalette.light.navy,
             child: Text(
-              _inisial(profil.fullName),
+              inisial(profil.fullName),
               style: text.titleLarge?.copyWith(color: Colors.white),
             ),
           ),
@@ -233,7 +240,7 @@ class _HeaderMitra extends StatelessWidget {
                 radius: 32,
                 backgroundColor: Colors.white.withValues(alpha: 0.15),
                 child: Text(
-                  _inisial(profil.fullName),
+                  inisial(profil.fullName),
                   style: text.headlineSmall?.copyWith(color: Colors.white),
                 ),
               ),
