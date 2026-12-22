@@ -2,24 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
+import '../../models/service_package.dart';
 import '../../providers/lacak_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
-import '../../services/notification_service.dart';
 import '../../services/order_service.dart';
 import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/kartu_mitra.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/tahapan_status.dart';
 import 'bayar_ulasan_screen.dart';
 import 'darurat/mencari_montir_screen.dart';
+import 'servis/pilih_cara_servis_screen.dart';
 
 /// Lacak Montir (layar 5): posisi montir live di peta dan status
 /// Diterima → Menuju Lokasi → Dikerjakan → Selesai.
@@ -33,7 +35,7 @@ class LacakMontirScreen extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (context) => LacakProvider(
         context.read<OrderService>(),
-        context.read<NotificationService>(),
+        context.read<PesananAktifProvider>().pemberitahu,
         order,
       ),
       child: const _Isi(),
@@ -57,6 +59,7 @@ class _IsiState extends State<_Isi> {
   void _ikutiStatus(Order o) {
     if (_pindah) return;
     final Widget? tujuan = switch (o.status) {
+      // Servis Berkala tidak pernah kembali mencari; ini hanya Darurat/Derek.
       OrderStatus.completed => BayarUlasanScreen(order: o),
       OrderStatus.searching => MencariMontirScreen(order: o),
       _ => null,
@@ -170,9 +173,9 @@ class _IsiState extends State<_Isi> {
                           ),
                         ),
                         const SizedBox(height: AppSpace.md),
-                        _Tahapan(status: o.status),
+                        TahapanStatus(order: o),
                         const SizedBox(height: AppSpace.md),
-                        _KartuMitra(order: o),
+                        KartuMitraPesanan(order: o),
                         const SizedBox(height: AppSpace.sm),
                         Row(
                           children: [
@@ -233,7 +236,7 @@ class _IsiState extends State<_Isi> {
           ? 'Montir menuju lokasimu'
           : 'Montir tiba ±${formatMenit(lacak.estimasiMenit!)}',
     OrderStatus.inProgress => 'Montir sedang mengerjakan',
-    _ => lacak.order.status.label,
+    _ => lacak.order.labelStatus,
   };
 
   String _keterangan(Order o) => switch (o.status) {
@@ -247,136 +250,6 @@ class _IsiState extends State<_Isi> {
   };
 }
 
-/// Empat tahap status Darurat (ALUR.md bagian 5): teks + ikon + warna.
-class _Tahapan extends StatelessWidget {
-  const _Tahapan({required this.status});
-
-  final OrderStatus status;
-
-  static const _urutan = [
-    (OrderStatus.accepted, AppIcons.check),
-    (OrderStatus.onTheWay, AppIcons.navigationArrow),
-    (OrderStatus.inProgress, AppIcons.wrench),
-    (OrderStatus.completed, AppIcons.flagCheckered),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final sekarang = _urutan.indexWhere((t) => t.$1 == status);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < _urutan.length; i++)
-          Expanded(
-            child: Column(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i <= sekarang ? p.brand : p.surfaceSubtle,
-                    border: Border.all(
-                      color: i <= sekarang ? p.brand : p.border,
-                    ),
-                  ),
-                  child: Icon(
-                    _urutan[i].$2,
-                    size: 18,
-                    color: i <= sekarang ? Colors.white : p.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.xxs),
-                Text(
-                  _urutan[i].$1.label,
-                  textAlign: TextAlign.center,
-                  style: text.bodySmall?.copyWith(
-                    color: i == sekarang ? p.navy : p.textSecondary,
-                    fontWeight: i == sekarang ? FontWeight.w600 : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _KartuMitra extends StatelessWidget {
-  const _KartuMitra({required this.order});
-
-  final Order order;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final r = order.relasi;
-    final nama = r.namaMitra ?? 'Montir';
-    final hp = r.hpMitra;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.md),
-      decoration: BoxDecoration(
-        border: Border.all(color: p.border),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: p.navyTint,
-            foregroundColor: p.navy,
-            child: Text(
-              nama.isEmpty ? '?' : nama[0].toUpperCase(),
-              style: text.titleMedium?.copyWith(color: p.navy),
-            ),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(nama, style: text.titleMedium),
-                Row(
-                  children: [
-                    Text(
-                      r.tipeMitra?.label ?? 'Montir',
-                      style: text.bodyMedium?.copyWith(color: p.textSecondary),
-                    ),
-                    if (r.ratingMitra != null && r.ratingMitra! > 0) ...[
-                      const SizedBox(width: AppSpace.xs),
-                      Icon(AppIconsFill.star, size: 16, color: p.brand),
-                      const SizedBox(width: 2),
-                      Text(
-                        formatRating(r.ratingMitra!),
-                        style: text.bodyMedium?.copyWith(
-                          color: p.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (hp != null)
-            IconButton.outlined(
-              tooltip: 'Telepon montir',
-              style: IconButton.styleFrom(
-                fixedSize: const Size.square(AppSpace.touchTarget),
-              ),
-              onPressed: () => launchUrl(Uri(scheme: 'tel', path: hp)),
-              icon: const Icon(AppIcons.phone),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Dibatalkan extends StatelessWidget {
   const _Dibatalkan({required this.order});
 
@@ -386,6 +259,8 @@ class _Dibatalkan extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
+    final servis = order.serviceType == ServiceType.routine;
+    final olehMitra = order.cancelReason == CancelReason.partnerDeclined;
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -398,16 +273,34 @@ class _Dibatalkan extends StatelessWidget {
               Text('Pesanan dibatalkan', style: text.headlineSmall),
               const SizedBox(height: AppSpace.xs),
               Text(
-                'Kamu tidak dikenai biaya. Butuh bantuan lagi? Tekan Darurat '
-                'di Beranda.',
+                servis
+                    ? '${olehMitra ? 'Mitra membatalkan: ${order.cancelNote ?? '-'}. ' : ''}'
+                          'Kamu tidak dikenai biaya.'
+                    : 'Kamu tidak dikenai biaya. Butuh bantuan lagi? Tekan '
+                          'Darurat di Beranda.',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: p.textSecondary),
               ),
               const Spacer(),
-              PrimaryButton(
-                label: 'Kembali ke Beranda',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
+              if (servis && olehMitra) ...[
+                PrimaryButton(
+                  label: 'Pilih Mitra Lain',
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => UlangiServisScreen(lama: order),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.xs),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Kembali ke Beranda'),
+                ),
+              ] else
+                PrimaryButton(
+                  label: 'Kembali ke Beranda',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
             ],
           ),
         ),

@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/permintaan_darurat.dart';
+import 'package:montirgo/models/permintaan_servis.dart';
 import 'package:montirgo/models/service_package.dart';
 import 'package:montirgo/models/vehicle.dart';
 import 'package:montirgo/services/catalog_service.dart';
@@ -196,11 +198,47 @@ class FakeCatalogService implements CatalogService {
     ],
   };
 
+  final paketServis = <VehicleType, List<ServicePackage>>{
+    VehicleType.motor: const [
+      ServicePackage(
+        id: 'p-oli-m',
+        serviceType: ServiceType.routine,
+        vehicleType: VehicleType.motor,
+        name: 'Ganti oli (motor)',
+        description: 'Ganti oli mesin, cek rem & rantai',
+        basePrice: 60000,
+        pricePerKm: 0,
+      ),
+      ServicePackage(
+        id: 'p-servis-m',
+        serviceType: ServiceType.routine,
+        vehicleType: VehicleType.motor,
+        name: 'Servis berkala (motor)',
+        description: 'Servis rutin lengkap',
+        basePrice: 90000,
+        pricePerKm: 0,
+      ),
+    ],
+    VehicleType.mobil: const [
+      ServicePackage(
+        id: 'p-oli-c',
+        serviceType: ServiceType.routine,
+        vehicleType: VehicleType.mobil,
+        name: 'Ganti oli (mobil)',
+        description: 'Ganti oli mesin & filter oli',
+        basePrice: 150000,
+        pricePerKm: 0,
+      ),
+    ],
+  };
+
   @override
   Future<List<ServicePackage>> paket(
     ServiceType layanan,
     VehicleType kendaraan,
-  ) async => paketPerJenis[kendaraan] ?? const [];
+  ) async => layanan == ServiceType.routine
+      ? paketServis[kendaraan] ?? const []
+      : paketPerJenis[kendaraan] ?? const [];
 }
 
 class FakeVehicleService implements VehicleService {
@@ -359,6 +397,108 @@ class FakeOrderService implements OrderService {
         ),
       );
 
+  /// Mitra online di sekitar untuk layar Pilih Mitra (terdekat dulu).
+  List<MitraTerdekat> mitraSekitar = const [
+    MitraTerdekat(
+      id: 'u-budi',
+      nama: 'Budi Santoso',
+      tipe: PartnerType.montir,
+      jarakKm: 1.2,
+      rating: 4.67,
+      jumlahUlasan: 3,
+    ),
+    MitraTerdekat(
+      id: 'u-joko',
+      nama: 'Bengkel Joko',
+      tipe: PartnerType.bengkel,
+      jarakKm: 2.4,
+      rating: 4.9,
+      jumlahUlasan: 10,
+    ),
+  ];
+  final servisDibuat = <PermintaanServis>[];
+
+  @override
+  Future<List<MitraTerdekat>> mitraTerdekat(
+    LatLng lokasi,
+    VehicleType kendaraan,
+    String paketId,
+  ) async => mitraSekitar;
+
+  @override
+  Future<Order> buatServis(
+    PermintaanServis p, {
+    required String customerId,
+  }) async {
+    servisDibuat.add(p);
+    return tambahServis(
+      jadwal: p.jadwal,
+      mitraId: p.mitra.id,
+      namaMitra: p.mitra.nama,
+      paketId: p.paket.id,
+      namaPaket: p.paket.name,
+      harga: p.estimasi,
+    );
+  }
+
+  /// Pesanan Servis Berkala yang menunggu jawaban mitra (batas 2 jam).
+  Order tambahServis({
+    required DateTime jadwal,
+    String mitraId = 'u-budi',
+    String namaMitra = 'Budi Santoso',
+    String paketId = 'p-oli-m',
+    String namaPaket = 'Ganti oli (motor)',
+    int harga = 70000,
+  }) {
+    final o = Order(
+      id: 'o-${++_nomor}',
+      customerId: rina.id,
+      partnerId: mitraId,
+      vehicleId: 'v-beat',
+      serviceType: ServiceType.routine,
+      packageId: paketId,
+      status: OrderStatus.searching,
+      pickupLat: -7.7960,
+      pickupLng: 110.3700,
+      pickupAddress: 'Jl. Malioboro',
+      scheduledAt: jadwal,
+      distanceKm: 1.2,
+      estimatedPrice: harga,
+      searchExpiresAt: clock.now().add(const Duration(hours: 2)),
+      createdAt: clock.now(),
+      relasi: RelasiOrder(
+        namaPaket: namaPaket,
+        jenisKendaraan: VehicleType.motor,
+        namaKendaraan: 'Honda Beat',
+        platNomor: 'AB 1234 XY',
+        namaPelanggan: rina.fullName,
+        namaMitra: namaMitra,
+        hpMitra: '081200000002',
+      ),
+    );
+    pesanan[o.id] = o;
+    _perubahan.add(null);
+    return o;
+  }
+
+  /// Meniru mitra menolak permintaan Servis Berkala.
+  void tolakOlehMitra(String id, String alasan) =>
+      _ubah(id, OrderStatus.cancelled, CancelReason.partnerDeclined, alasan);
+
+  /// Akun yang memanggil batalkan(): null = pelanggan.
+  bool sebagaiMitra = false;
+
+  @override
+  Future<List<Order>> permintaanServis(String partnerId) async => pesanan.values
+      .where(
+        (o) =>
+            o.serviceType == ServiceType.routine &&
+            o.partnerId == partnerId &&
+            o.status == OrderStatus.searching &&
+            !o.kedaluwarsa(clock.now()),
+      )
+      .toList();
+
   /// Meniru mitra menerima pesanan (dikirim lewat aliran realtime).
   void terimaOlehMitra(String id) => _ubah(id, OrderStatus.accepted);
 
@@ -376,11 +516,19 @@ class FakeOrderService implements OrderService {
     final baru = Order(
       id: o.id,
       customerId: o.customerId,
-      partnerId: status.ditangani || status == OrderStatus.completed
+      // Servis Berkala tidak pernah melepas mitranya (tidak dicari ulang).
+      partnerId: o.serviceType == ServiceType.routine
+          ? o.partnerId
+          : status.ditangani || status == OrderStatus.completed
           ? 'u-budi'
           : null,
+      vehicleId: o.vehicleId,
+      scheduledAt: o.scheduledAt,
+      distanceKm: o.distanceKm,
       finalPrice: hargaFinal ?? o.finalPrice,
-      proofPhotoPath: status == OrderStatus.completed ? '${o.id}/proof.jpg' : null,
+      proofPhotoPath: status == OrderStatus.completed
+          ? '${o.id}/proof.jpg'
+          : null,
       completedAt: status == OrderStatus.completed ? clock.now() : null,
       serviceType: o.serviceType,
       packageId: o.packageId,
@@ -394,9 +542,13 @@ class FakeOrderService implements OrderService {
       cancelReason: alasan,
       cancelNote: catatan,
       createdAt: o.createdAt,
+      relasi: o.serviceType == ServiceType.routine
+          ? o.relasi
+          : const RelasiOrder(),
     );
     pesanan[id] = baru;
     _aliran.add(baru);
+    if (o.serviceType == ServiceType.routine) _perubahan.add(null);
   }
 
   @override
@@ -407,10 +559,8 @@ class FakeOrderService implements OrderService {
   Future<Order> ambil(String orderId) async => pesanan[orderId]!;
 
   @override
-  Future<Order?> aktifTerbaru() async {
-    final aktif = pesanan.values.where((o) => o.status.aktif).toList();
-    return aktif.isEmpty ? null : aktif.last;
-  }
+  Future<List<Order>> daftarAktif() async =>
+      pesanan.values.where((o) => o.status.aktif).toList().reversed.toList();
 
   @override
   Future<Order> batalkan(String orderId, {String? catatan}) async {
@@ -425,7 +575,12 @@ class FakeOrderService implements OrderService {
           code: '22023',
         );
       }
-      _ubah(orderId, OrderStatus.cancelled, CancelReason.customer, catatan);
+      _ubah(
+        orderId,
+        OrderStatus.cancelled,
+        sebagaiMitra ? CancelReason.partnerDeclined : CancelReason.customer,
+        catatan,
+      );
     }
     return pesanan[orderId]!;
   }
@@ -478,12 +633,11 @@ class FakeOrderService implements OrderService {
   Stream<void> perubahanOrder() => _perubahan.stream;
 
   @override
-  Future<Order?> aktifMitra(String partnerId) async {
-    final aktif = pesanan.values
-        .where((o) => o.partnerId == partnerId && o.status.ditangani)
-        .toList();
-    return aktif.isEmpty ? null : aktif.last;
-  }
+  Future<List<Order>> aktifMitra(String partnerId) async => pesanan.values
+      .where((o) => o.partnerId == partnerId && o.status.ditangani)
+      .toList()
+      .reversed
+      .toList();
 
   @override
   Future<List<Order>> daftarMitra(String partnerId) async =>
@@ -507,7 +661,11 @@ class FakeOrderService implements OrderService {
     return Order.fromMap({
       ..._keMap(baru),
       'service_catalog': {'name': o.namaPaket, 'vehicle_type': 'motor'},
-      'vehicles': {'brand': 'Honda', 'model': 'Beat', 'plate_number': 'AB 1234 XY'},
+      'vehicles': {
+        'brand': 'Honda',
+        'model': 'Beat',
+        'plate_number': 'AB 1234 XY',
+      },
       'pelanggan': {'full_name': rina.fullName, 'phone': '081200000001'},
     });
   }
@@ -523,6 +681,7 @@ class FakeOrderService implements OrderService {
     'pickup_lng': o.pickupLng,
     'pickup_address': o.pickupAddress,
     'issue_category': o.issueCategory,
+    'scheduled_at': o.scheduledAt?.toUtc().toIso8601String(),
     'estimated_price': o.estimatedPrice,
     'final_price': o.finalPrice,
     'search_expires_at': o.searchExpiresAt?.toUtc().toIso8601String(),

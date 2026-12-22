@@ -16,6 +16,7 @@ import '../../../providers/pesanan_aktif_provider.dart';
 import '../../../services/notification_service.dart';
 import '../../../services/order_service.dart';
 import '../lacak_montir_screen.dart';
+import '../servis/pilih_cara_servis_screen.dart';
 import '../../../widgets/dialog_batal.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/icon_tile.dart';
@@ -664,7 +665,14 @@ class _TidakDitemukanState extends State<_TidakDitemukan> {
           textAlign: TextAlign.center,
         ),
         TextButton(
-          onPressed: () => tampilkanSegeraHadir(context, 'Servis Berkala'),
+          onPressed: () => Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) => PilihCaraServisScreen(
+                lokasi: LatLng(widget.order.pickupLat, widget.order.pickupLng),
+                alamat: widget.order.pickupAddress,
+              ),
+            ),
+          ),
           child: const Text('Jadwalkan Servis Berkala untuk nanti'),
         ),
       ],

@@ -6,9 +6,11 @@ import '../../core/colors.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
+import '../../models/service_package.dart';
 import '../../providers/mitra_provider.dart';
 import '../../services/order_service.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/chip_layanan.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
@@ -113,13 +115,10 @@ class _OrderMitraScreenState extends State<OrderMitraScreen> {
                     children: [
                       Row(
                         children: [
-                          StatusChip(
-                            label: o.serviceType.label,
-                            tone: ChipTone.navy,
-                          ),
+                          ChipLayanan(o.serviceType),
                           const Spacer(),
                           StatusChip(
-                            label: o.status.label,
+                            label: o.labelStatus,
                             tone: selesai
                                 ? ChipTone.success
                                 : o.status == OrderStatus.cancelled
@@ -133,7 +132,10 @@ class _OrderMitraScreenState extends State<OrderMitraScreen> {
                       Text(
                         [
                           o.relasi.namaPelanggan,
-                          formatTanggal(o.createdAt),
+                          o.serviceType == ServiceType.routine &&
+                                  o.scheduledAt != null
+                              ? formatJadwal(o.scheduledAt!)
+                              : formatTanggal(o.createdAt),
                         ].whereType<String>().join(' • '),
                         style: text.bodyMedium?.copyWith(
                           color: p.textSecondary,

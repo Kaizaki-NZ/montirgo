@@ -19,6 +19,22 @@ const alasanBatalDitangani = [
   'Lainnya',
 ];
 
+/// Alasan batal pelanggan untuk Servis Berkala yang belum berangkat.
+const alasanBatalServis = [
+  'Jadwal saya berubah',
+  'Mau pilih mitra lain',
+  'Salah pilih paket atau lokasi',
+  'Lainnya',
+];
+
+/// Alasan mitra menolak permintaan Servis Berkala.
+const alasanTolakServis = [
+  'Jadwal saya sudah penuh',
+  'Lokasi terlalu jauh',
+  'Alat atau suku cadang tidak tersedia',
+  'Lainnya',
+];
+
 /// Alasan mitra membatalkan order yang sudah diterima.
 const alasanBatalMitra = [
   'Kendaraan saya bermasalah',
@@ -35,11 +51,18 @@ Future<String?> tampilkanDialogBatal(
   String isi =
       'Pencarian montir dihentikan. Kamu tidak dikenai biaya. Pilih alasannya:',
   List<String> daftarAlasan = alasanBatalMencari,
+  String labelTidak = 'Tidak, Lanjutkan',
+  String labelYa = 'Ya, Batalkan',
 }) {
   return showDialog<String>(
     context: context,
-    builder: (_) =>
-        _DialogBatal(judul: judul, isi: isi, daftarAlasan: daftarAlasan),
+    builder: (_) => _DialogBatal(
+      judul: judul,
+      isi: isi,
+      daftarAlasan: daftarAlasan,
+      labelTidak: labelTidak,
+      labelYa: labelYa,
+    ),
   );
 }
 
@@ -48,11 +71,15 @@ class _DialogBatal extends StatefulWidget {
     required this.judul,
     required this.isi,
     required this.daftarAlasan,
+    required this.labelTidak,
+    required this.labelYa,
   });
 
   final String judul;
   final String isi;
   final List<String> daftarAlasan;
+  final String labelTidak;
+  final String labelYa;
 
   @override
   State<_DialogBatal> createState() => _DialogBatalState();
@@ -128,7 +155,7 @@ class _DialogBatalState extends State<_DialogBatal> {
               const SizedBox(height: AppSpace.xs),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Tidak, Lanjutkan'),
+                child: Text(widget.labelTidak),
               ),
               const SizedBox(height: AppSpace.xxs),
               TextButton(
@@ -140,7 +167,7 @@ class _DialogBatalState extends State<_DialogBatal> {
                 onPressed: _alasan == null
                     ? null
                     : () => Navigator.of(context).pop(_alasan),
-                child: const Text('Ya, Batalkan'),
+                child: Text(widget.labelYa),
               ),
             ],
           ),

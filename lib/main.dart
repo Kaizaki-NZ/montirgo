@@ -120,7 +120,8 @@ class MontirGoApp extends StatelessWidget {
                 LokasiProvider(context.read<LocationService>()),
           ),
           ChangeNotifierProvider(
-            create: (_) => PesananAktifProvider(layanan.pesanan),
+            create: (_) =>
+                PesananAktifProvider(layanan.pesanan, layanan.notifikasi),
           ),
         ],
       ],

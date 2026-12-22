@@ -30,6 +30,15 @@ enum OrderStatus {
     _ => name,
   };
 
+  /// Label untuk jenis layanan tertentu. Servis Berkala memakai kata sendiri
+  /// di dua tahap awal karena ditujukan ke satu mitra & dijadwalkan.
+  String labelUntuk(ServiceType jenis) => switch (this) {
+    OrderStatus.searching when jenis == ServiceType.routine =>
+      'Menunggu Konfirmasi',
+    OrderStatus.accepted when jenis == ServiceType.routine => 'Terjadwal',
+    _ => label,
+  };
+
   /// Pesanan masih berjalan (tampil di kartu Pesanan Aktif).
   bool get aktif =>
       this != OrderStatus.completed && this != OrderStatus.cancelled;
@@ -74,6 +83,7 @@ class Order {
     this.partnerId,
     this.vehicleId,
     this.pickupAddress,
+    this.scheduledAt,
     this.issueCategory,
     this.issueDescription,
     this.issuePhotoPath,
@@ -104,6 +114,9 @@ class Order {
   final double pickupLat;
   final double pickupLng;
   final String? pickupAddress;
+
+  /// Jadwal servis (hanya Servis Berkala).
+  final DateTime? scheduledAt;
   final String? issueCategory;
   final String? issueDescription;
   final String? issuePhotoPath;
@@ -132,7 +145,28 @@ class Order {
   String? get namaKendaraan => relasi.namaKendaraan;
 
   /// Judul singkat: kendala yang dipilih, atau nama paket.
-  String get judul => issueCategory ?? namaPaket ?? serviceType.label;
+  String get judul {
+    final paket = namaPaket;
+    return issueCategory ??
+        (paket == null ? serviceType.label : tanpaJenisKendaraan(paket));
+  }
+
+  /// Label status sesuai jenis layanan (ALUR.md bagian 5).
+  String get labelStatus => status.labelUntuk(serviceType);
+
+  /// Servis Berkala yang masih menunggu konfirmasi atau menunggu harinya.
+  /// Belum ada yang bergerak, jadi tidak menghalangi pesanan Darurat.
+  bool get menungguJadwal =>
+      serviceType == ServiceType.routine &&
+      (status == OrderStatus.searching || status == OrderStatus.accepted);
+
+  /// Masih `searching` tetapi batas waktu jawabnya sudah lewat.
+  bool kedaluwarsa(DateTime sekarang) {
+    final batas = searchExpiresAt;
+    return status == OrderStatus.searching &&
+        batas != null &&
+        !batas.isAfter(sekarang);
+  }
 
   /// Estimasi pendapatan bersih mitra (90%) dari estimasi harga.
   int? get estimasiPendapatanMitra => estimatedPrice == null
@@ -164,6 +198,7 @@ class Order {
     pickupLat: pickupLat,
     pickupLng: pickupLng,
     pickupAddress: pickupAddress,
+    scheduledAt: scheduledAt,
     issueCategory: issueCategory,
     issueDescription: issueDescription,
     issuePhotoPath: issuePhotoPath,
@@ -200,6 +235,7 @@ class Order {
       pickupLat: (map['pickup_lat'] as num).toDouble(),
       pickupLng: (map['pickup_lng'] as num).toDouble(),
       pickupAddress: map['pickup_address'] as String?,
+      scheduledAt: _waktu(map['scheduled_at']),
       issueCategory: map['issue_category'] as String?,
       issueDescription: map['issue_description'] as String?,
       issuePhotoPath: map['issue_photo_path'] as String?,
@@ -303,7 +339,9 @@ class RelasiOrder {
           ? '${kendaraan['brand']} ${kendaraan['model']}'
           : null,
       platNomor: kendaraan is Map ? kendaraan['plate_number'] as String? : null,
-      namaPelanggan: pelanggan is Map ? pelanggan['full_name'] as String? : null,
+      namaPelanggan: pelanggan is Map
+          ? pelanggan['full_name'] as String?
+          : null,
       hpPelanggan: pelanggan is Map ? pelanggan['phone'] as String? : null,
       namaMitra: mitra is Map ? mitra['full_name'] as String? : null,
       hpMitra: mitra is Map ? mitra['phone'] as String? : null,

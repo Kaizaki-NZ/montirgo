@@ -66,9 +66,13 @@ class MitraProvider extends ChangeNotifier {
   List<Order> _terbuka = const [];
   final _pertamaTerlihat = <String, DateTime>{};
   final _ditolak = <String>{};
+  List<Order> _permintaan = const [];
+  final _permintaanDiberitahu = <String>{};
   Order? _aktif;
+  List<Order> _terjadwal = const [];
   String? _menerimaId;
 
+  bool _dibuang = false;
   StreamSubscription<void>? _subPerubahan;
   Timer? _muatBerkala;
   Timer? _presence;
@@ -80,7 +84,23 @@ class MitraProvider extends ChangeNotifier {
   bool get memuat => _memuat;
   String? get galat => _galat;
   LatLng? get posisi => _posisi;
+
+  /// Order yang sedang dikerjakan sekarang. Servis Berkala yang baru
+  /// terjadwal ada di [terjadwal], supaya tidak menutupi order masuk.
   Order? get aktif => _aktif;
+
+  /// Servis Berkala yang sudah diterima dan menunggu harinya, terdekat dulu.
+  List<Order> get terjadwal => _terjadwal;
+
+  /// Permintaan Servis Berkala dari pelanggan yang memilih mitra ini.
+  List<Order> get permintaanServis {
+    final sekarang = clock.now();
+    return [
+      for (final o in _permintaan)
+        if (!_ditolak.contains(o.id) && !o.kedaluwarsa(sekarang)) o,
+    ];
+  }
+
   String? get menerimaId => _menerimaId;
   Profile get profil => _profil;
 
@@ -154,7 +174,7 @@ class MitraProvider extends ChangeNotifier {
         _pesanan.aktifMitra(_profil.id),
       ]);
       _layanan = hasil[0] as Set<String>;
-      _aktif = hasil[1] as Order?;
+      _pasangAktif(hasil[1] as List<Order>);
       _galat = null;
     } catch (e) {
       _galat = pesanError(e);
@@ -162,8 +182,31 @@ class MitraProvider extends ChangeNotifier {
       _memuat = false;
       notifyListeners();
     }
+    if (_dibuang) return;
+    // Permintaan Servis Berkala dipantau juga saat offline: pelanggan sudah
+    // memilih mitra ini dan menunggu jawabannya.
+    _subPerubahan = _pesanan.perubahanOrder().listen(
+      (_) => _muatTerbukaNanti(),
+      onError: (_) {},
+    );
+    // Cadangan bila realtime putus: muat ulang berkala.
+    _muatBerkala = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _muatOrderMasuk(),
+    );
+    unawaited(_muatPermintaan());
     await _perbaruiPosisi();
-    if (_online) _hidupkanPemantauan();
+    if (_online && !_dibuang) _hidupkanPemantauan();
+  }
+
+  void _pasangAktif(List<Order> daftar) {
+    _aktif = daftar.where((o) => !o.menungguJadwal).firstOrNull;
+    _terjadwal = daftar.where((o) => o.menungguJadwal).toList()
+      ..sort(
+        (a, b) => (a.scheduledAt ?? a.createdAt).compareTo(
+          b.scheduledAt ?? b.createdAt,
+        ),
+      );
   }
 
   Future<void> _perbaruiPosisi() async {
@@ -203,15 +246,6 @@ class MitraProvider extends ChangeNotifier {
 
   void _hidupkanPemantauan() {
     _matikanPemantauan();
-    _subPerubahan = _pesanan.perubahanOrder().listen(
-      (_) => _muatTerbukaNanti(),
-      onError: (_) {},
-    );
-    // Cadangan bila realtime putus: muat ulang berkala.
-    _muatBerkala = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => _muatTerbuka(),
-    );
     _presence = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _perbaruiPosisi(),
@@ -223,23 +257,81 @@ class MitraProvider extends ChangeNotifier {
   }
 
   void _matikanPemantauan() {
-    _subPerubahan?.cancel();
-    _muatBerkala?.cancel();
     _presence?.cancel();
     _detik?.cancel();
-    _jeda?.cancel();
   }
 
   /// Beberapa perubahan beruntun cukup dimuat sekali.
   void _muatTerbukaNanti() {
     _jeda?.cancel();
-    _jeda = Timer(const Duration(milliseconds: 400), _muatTerbuka);
+    _jeda = Timer(const Duration(milliseconds: 400), _muatOrderMasuk);
+  }
+
+  Future<void> _muatOrderMasuk() =>
+      Future.wait([_muatTerbuka(), _muatPermintaan(), _muatAktif()]);
+
+  /// Order yang sudah diterima bisa berubah dari sisi pelanggan, mis. jadwal
+  /// servis dibatalkan saat mitra di Beranda.
+  Future<void> _muatAktif() async {
+    try {
+      final lama = _terjadwal;
+      final daftar = await _pesanan.aktifMitra(_profil.id);
+      if (_dibuang) return;
+      _pasangAktif(daftar);
+      notifyListeners();
+      final idAktif = {for (final o in daftar) o.id};
+      for (final o in lama.where((o) => !idAktif.contains(o.id))) {
+        await _beriTahuBilaDibatalkan(o);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _beriTahuBilaDibatalkan(Order lama) async {
+    final o = await _pesanan.ambil(lama.id);
+    if (o.cancelReason != CancelReason.customer) return;
+    final jadwal = lama.scheduledAt;
+    await _notifikasi.tampilkan(
+      id: o.id.hashCode,
+      judul: 'Servis dibatalkan pelanggan',
+      isi: [
+        lama.judul,
+        if (jadwal != null) formatJadwal(jadwal),
+        ?o.cancelNote,
+      ].join(' • '),
+    );
+  }
+
+  Future<void> _muatPermintaan() async {
+    try {
+      final daftar = await _pesanan.permintaanServis(_profil.id);
+      if (_dibuang) return;
+      _permintaan = daftar;
+      for (final o in permintaanServis) {
+        if (_permintaanDiberitahu.add(o.id)) _beriTahuPermintaan(o);
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void _beriTahuPermintaan(Order o) {
+    HapticFeedback.mediumImpact();
+    final jadwal = o.scheduledAt;
+    _notifikasi.tampilkan(
+      id: o.id.hashCode,
+      judul: 'Permintaan ${o.serviceType.label}',
+      isi: [
+        o.judul,
+        if (jadwal != null) formatJadwal(jadwal),
+        'jawab dalam 2 jam',
+      ].join(' • '),
+    );
   }
 
   Future<void> _muatTerbuka() async {
     if (!_online) return;
     try {
       _terbuka = await _pesanan.orderTerbuka();
+      if (_dibuang) return;
       _tandaiOrderBaru();
       notifyListeners();
     } catch (_) {}
@@ -264,12 +356,35 @@ class MitraProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Menolak permintaan Servis Berkala: pelanggan langsung diberi tahu supaya
+  /// memilih mitra lain. Mengembalikan pesan error, atau null bila berhasil.
+  Future<String?> tolakServis(Order order, String alasan) async {
+    _menerimaId = order.id;
+    notifyListeners();
+    try {
+      await _pesanan.batalkan(order.id, catatan: alasan);
+      _ditolak.add(order.id);
+      return null;
+    } catch (e) {
+      unawaited(_muatPermintaan());
+      return pesanError(e);
+    } finally {
+      _menerimaId = null;
+      notifyListeners();
+    }
+  }
+
   /// RPC accept_order. Mengembalikan pesan error, atau null bila berhasil.
   Future<String?> terima(Order order) async {
     _menerimaId = order.id;
     notifyListeners();
     try {
-      _aktif = await _pesanan.terima(order.id);
+      final diterima = await _pesanan.terima(order.id);
+      if (diterima.menungguJadwal) {
+        _pasangAktif([?_aktif, ..._terjadwal, diterima]);
+      } else {
+        _aktif = diterima;
+      }
       _ditolak.add(order.id);
       HapticFeedback.mediumImpact();
       return null;
@@ -285,15 +400,20 @@ class MitraProvider extends ChangeNotifier {
   /// Dipanggil setelah kembali dari Order Aktif (selesai / dibatalkan).
   Future<void> segarkanAktif() async {
     try {
-      _aktif = await _pesanan.aktifMitra(_profil.id);
+      _pasangAktif(await _pesanan.aktifMitra(_profil.id));
     } catch (_) {}
+    if (_dibuang) return;
     notifyListeners();
-    unawaited(_muatTerbuka());
+    unawaited(_muatOrderMasuk());
   }
 
   @override
   void dispose() {
+    _dibuang = true;
     _matikanPemantauan();
+    _subPerubahan?.cancel();
+    _muatBerkala?.cancel();
+    _jeda?.cancel();
     super.dispose();
   }
 }

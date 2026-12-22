@@ -158,7 +158,7 @@ void main() {
     expect(o.namaPaket, 'Ban bocor (motor)');
     expect(o.jenisKendaraan, VehicleType.motor);
     expect(o.namaKendaraan, 'Honda Beat');
-    expect(o.judul, 'Ban bocor (motor)');
+    expect(o.judul, 'Ban bocor'); // tanpa keterangan jenis kendaraan
 
     // Baris realtime tanpa relasi mengambil info dari versi sebelumnya.
     final realtime = Order.fromMap({

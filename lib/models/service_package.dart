@@ -13,6 +13,10 @@ enum ServiceType {
   static ServiceType dari(String nilai) => ServiceType.values.byName(nilai);
 }
 
+/// "Ganti oli (motor)" → "Ganti oli".
+String tanpaJenisKendaraan(String nama) =>
+    nama.replaceFirst(RegExp(r'\s*\((motor|mobil)\)$'), '');
+
 /// Satu paket di service_catalog: dasar estimasi biaya. Tarif ditetapkan
 /// platform, mitra tidak bisa mengubahnya.
 class ServicePackage {
@@ -38,8 +42,7 @@ class ServicePackage {
 
   /// Nama tanpa keterangan jenis kendaraan di akhir, untuk chip kendala:
   /// "Ban bocor (motor)" → "Ban bocor".
-  String get namaKendala =>
-      name.replaceFirst(RegExp(r'\s*\((motor|mobil)\)$'), '');
+  String get namaKendala => tanpaJenisKendaraan(name);
 
   factory ServicePackage.fromMap(Map<String, dynamic> map) {
     return ServicePackage(

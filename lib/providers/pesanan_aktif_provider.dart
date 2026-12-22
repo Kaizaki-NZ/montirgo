@@ -1,21 +1,40 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/order.dart';
+import '../services/notification_service.dart';
 import '../services/order_service.dart';
+import 'pemberitahu_status.dart';
 
-/// Pesanan pelanggan yang sedang berjalan, untuk kartu Pesanan Aktif di
-/// Beranda. Kartu muncul bila ada pesanan aktif, atau pesanan selesai yang
-/// belum dibayar.
+/// Pesanan pelanggan yang paling perlu dilihat, untuk kartu Pesanan Aktif di
+/// Beranda. Urutannya: yang sedang ditangani sekarang, lalu yang selesai
+/// tetapi belum dibayar, lalu Servis Berkala terjadwal yang paling dekat.
 class PesananAktifProvider extends ChangeNotifier {
-  PesananAktifProvider(this._layanan);
+  PesananAktifProvider(this._layanan, NotificationService notifikasi)
+    : pemberitahu = PemberitahuStatus(notifikasi);
 
   final OrderService _layanan;
 
+  /// Dipakai bersama layar Lacak supaya satu perubahan = satu notifikasi.
+  final PemberitahuStatus pemberitahu;
+
   Order? _order;
+  StreamSubscription<Order>? _sub;
+  String? _idDipantau;
+  bool _dibuang = false;
   bool _memuat = false;
 
   Order? get order => _order;
+
+  /// Pesanan yang harus diselesaikan dulu sebelum memesan Darurat. Servis
+  /// Berkala yang baru terjadwal tidak menghalangi.
+  Order? get penghalang {
+    final o = _order;
+    return o == null || o.menungguJadwal ? null : o;
+  }
+
   bool get memuat => _memuat;
 
   Future<void> muat() async {
@@ -23,31 +42,67 @@ class PesananAktifProvider extends ChangeNotifier {
     // build) dan kartu tidak menampilkan keadaan memuat.
     _memuat = true;
     try {
-      var order = await _layanan.aktifTerbaru();
-      // Pencarian yang waktunya sudah habis (mis. aplikasi ditutup saat
-      // mencari) dibatalkan otomatis tanpa biaya, supaya tidak menggantung.
-      final kedaluwarsa =
-          order != null &&
-          order.status == OrderStatus.searching &&
-          order.searchExpiresAt != null &&
-          order.searchExpiresAt!.isBefore(clock.now());
-      if (kedaluwarsa) {
-        try {
-          order = await _layanan.batalkan(order.id);
-        } catch (_) {}
+      final berjalan = <Order>[];
+      for (var o in await _layanan.daftarAktif()) {
+        // Pencarian yang waktunya sudah habis (mis. aplikasi ditutup saat
+        // mencari) dibatalkan otomatis tanpa biaya, supaya tidak menggantung.
+        if (o.kedaluwarsa(clock.now())) {
+          try {
+            o = await _layanan.batalkan(o.id);
+          } catch (_) {}
+        }
+        if (o.status.aktif) berjalan.add(o);
       }
-      if (order != null && order.status.aktif) {
-        _order = order;
-      } else {
-        // Selesai tapi belum dibayar: kartu mengajak bayar & beri ulasan.
-        _order = await _layanan.belumDibayar();
-      }
+      final sekarang = berjalan.where((o) => !o.menungguJadwal);
+      final terjadwal = berjalan.where((o) => o.menungguJadwal).toList()
+        ..sort(
+          (a, b) => (a.scheduledAt ?? a.createdAt).compareTo(
+            b.scheduledAt ?? b.createdAt,
+          ),
+        );
+      _order =
+          sekarang.firstOrNull ??
+          await _layanan.belumDibayar() ??
+          terjadwal.firstOrNull;
     } catch (_) {
       // Kartu ini pelengkap: bila gagal, Beranda tetap bisa dipakai.
     } finally {
       _memuat = false;
-      notifyListeners();
+      if (!_dibuang) {
+        _pantau();
+        notifyListeners();
+      }
     }
+  }
+
+  /// Mengikuti pesanan di kartu secara realtime, supaya jawaban mitra (bisa
+  /// sampai 2 jam untuk Servis Berkala) sampai walau layarnya sudah ditutup.
+  void _pantau() {
+    final o = _order;
+    final id = o != null && o.status.aktif ? o.id : null;
+    if (id == _idDipantau) return;
+    _sub?.cancel();
+    _sub = null;
+    _idDipantau = id;
+    if (o == null || id == null) return;
+    pemberitahu.catat(o);
+    _sub = _layanan.pantau(id).listen(_terima, onError: (_) {});
+  }
+
+  void _terima(Order masuk) {
+    final lama = _order;
+    if (lama == null || lama.id != masuk.id || lama.status == masuk.status) {
+      return;
+    }
+    pemberitahu.beriTahu(masuk.lengkapiDari(lama));
+    muat(); // nama & HP mitra ikut terbaca, atau pindah ke pesanan lain
+  }
+
+  @override
+  void dispose() {
+    _dibuang = true;
+    _sub?.cancel();
+    super.dispose();
   }
 
   /// Dipanggil setelah pesanan dibuat / berubah tanpa perlu memuat ulang.
@@ -55,6 +110,7 @@ class PesananAktifProvider extends ChangeNotifier {
     final perluDibayar =
         order.status == OrderStatus.completed && !order.sudahDibayar;
     _order = order.status.aktif || perluDibayar ? order : null;
+    _pantau();
     notifyListeners();
   }
 }

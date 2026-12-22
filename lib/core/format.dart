@@ -82,11 +82,32 @@ String formatTanggalJamSingkat(DateTime waktu) {
       '${w.minute.toString().padLeft(2, '0')}';
 }
 
+const _namaHari = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+/// "Sel" (hari singkat, Senin–Minggu).
+String formatHari(DateTime waktu) => _namaHari[waktu.toLocal().weekday - 1];
+
+/// "09.00".
+String formatJam(DateTime waktu) {
+  final w = waktu.toLocal();
+  return '${w.hour.toString().padLeft(2, '0')}.'
+      '${w.minute.toString().padLeft(2, '0')}';
+}
+
+/// Jadwal servis: "Sel, 22 Des • 10.00".
+String formatJadwal(DateTime waktu) {
+  final w = waktu.toLocal();
+  return '${formatHari(w)}, ${w.day} ${_namaBulan[w.month - 1]} • '
+      '${formatJam(w)}';
+}
+
 /// "21 – 27 Des 2026"; beda bulan "28 Des – 3 Jan 2027".
 String formatRentangTanggal(DateTime awal, DateTime akhir) {
   final a = awal.toLocal();
   final bulanSama = a.month == akhir.toLocal().month;
-  final teksAwal = bulanSama ? '${a.day}' : '${a.day} ${_namaBulan[a.month - 1]}';
+  final teksAwal = bulanSama
+      ? '${a.day}'
+      : '${a.day} ${_namaBulan[a.month - 1]}';
   return '$teksAwal – ${formatTanggal(akhir)}';
 }
 

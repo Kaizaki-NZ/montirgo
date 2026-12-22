@@ -2,6 +2,12 @@
 /// diisi mitra saat pekerjaan selesai.
 library;
 
+import 'constants.dart';
+
+/// Servis Berkala: harga paket + biaya kunjungan tetap.
+int estimasiServisBerkala(int hargaPaket) =>
+    hargaPaket + kBiayaKunjunganServisBerkala;
+
 /// Rincian estimasi Darurat untuk ditampilkan baris per baris.
 class EstimasiDarurat {
   const EstimasiDarurat({

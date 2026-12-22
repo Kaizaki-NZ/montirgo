@@ -19,6 +19,7 @@ import '../../../services/catalog_service.dart';
 import '../../../services/order_service.dart';
 import '../../../services/vehicle_service.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/chip_pilihan.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/field_label.dart';
 import '../../../widgets/primary_button.dart';
@@ -202,7 +203,7 @@ class _FormState extends State<_Form> {
             runSpacing: AppSpace.xs,
             children: [
               for (final pk in form.daftarPaket)
-                _ChipKeluhan(
+                ChipPilihan(
                   label: pk.namaKendala,
                   dipilih: pk.id == paket?.id,
                   onTap: () => form.pilihPaket(pk),
@@ -414,58 +415,6 @@ class _PilihKendaraan extends StatelessWidget {
           isi: Text('Kendaraan lain', style: text.titleSmall),
         ),
       ],
-    );
-  }
-}
-
-/// Chip keluhan (DESIGN.md: filter chip). Dipilih = tint oranye + garis
-/// oranye; belum dipilih = putih + garis abu-abu. Tinggi minimal 48dp.
-class _ChipKeluhan extends StatelessWidget {
-  const _ChipKeluhan({
-    required this.label,
-    required this.dipilih,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool dipilih;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final bentuk = StadiumBorder(
-      side: BorderSide(color: dipilih ? p.brand : p.border),
-    );
-    return Semantics(
-      selected: dipilih,
-      button: true,
-      child: Material(
-        color: dipilih ? p.brandTint : p.surface,
-        shape: bentuk,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: bentuk,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSpace.touchTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: text.titleSmall?.copyWith(
-                      color: dipilih ? p.primary : p.navy,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

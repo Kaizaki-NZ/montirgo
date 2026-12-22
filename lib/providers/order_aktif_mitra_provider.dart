@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../core/format.dart';
 import '../core/pesan_error.dart';
 import '../models/order.dart';
 import '../services/location_service.dart';
@@ -70,6 +71,8 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   };
 
   String get langkahBerikutnya => switch (_order.status) {
+    OrderStatus.accepted when _order.scheduledAt != null =>
+      'Berangkat sesuai jadwal ${formatJadwal(_order.scheduledAt!)}.',
     OrderStatus.accepted => 'Tekan Berangkat saat kamu mulai jalan.',
     OrderStatus.onTheWay =>
       'Setelah sampai, tekan "Sudah Sampai, Mulai Kerjakan".',
@@ -134,7 +137,8 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   }
 
   /// Mitra membatalkan (wajib alasan). Order Darurat kembali dicarikan
-  /// mitra lain oleh database.
+  /// mitra lain oleh database; Servis Berkala dibatalkan dan pelanggan
+  /// memilih mitra lain.
   Future<bool> batalkan(String alasan) async {
     final berhasil = await _jalankan(
       () => _pesanan.batalkan(_order.id, catatan: alasan),

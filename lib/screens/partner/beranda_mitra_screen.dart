@@ -11,6 +11,8 @@ import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/mitra_provider.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/chip_layanan.dart';
+import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/icon_tile.dart';
 import '../../widgets/primary_button.dart';
@@ -30,6 +32,8 @@ class BerandaMitraScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final aktif = mitra.aktif;
     final masuk = mitra.orderMasuk;
+    final permintaan = mitra.permintaanServis;
+    final terjadwal = mitra.terjadwal;
 
     return Scaffold(
       body: SafeArea(
@@ -68,6 +72,15 @@ class BerandaMitraScreen extends StatelessWidget {
                 ErrorBanner(pesan: mitra.galat!),
               ],
               const SizedBox(height: AppSpace.lg),
+              if (permintaan.isNotEmpty) ...[
+                Text('Permintaan Servis Berkala', style: text.titleMedium),
+                const SizedBox(height: AppSpace.sm),
+                for (final o in permintaan) ...[
+                  _KartuPermintaanServis(order: o),
+                  const SizedBox(height: AppSpace.sm),
+                ],
+                const SizedBox(height: AppSpace.sm),
+              ],
               if (mitra.memuat)
                 const Center(child: CircularProgressIndicator())
               else if (aktif != null)
@@ -81,6 +94,15 @@ class BerandaMitraScreen extends StatelessWidget {
                 const SizedBox(height: AppSpace.sm),
                 for (final m in masuk) ...[
                   _KartuOrderMasuk(masuk: m),
+                  const SizedBox(height: AppSpace.sm),
+                ],
+              ],
+              if (terjadwal.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.lg),
+                Text('Jadwal Servis', style: text.titleMedium),
+                const SizedBox(height: AppSpace.sm),
+                for (final o in terjadwal) ...[
+                  _KartuTerjadwal(order: o),
                   const SizedBox(height: AppSpace.sm),
                 ],
               ],
@@ -231,7 +253,7 @@ class _KartuOrderAktif extends StatelessWidget {
             children: [
               Text('Order Aktif', style: text.titleMedium),
               const Spacer(),
-              StatusChip(label: order.status.label, tone: ChipTone.navy),
+              StatusChip(label: order.labelStatus, tone: ChipTone.navy),
             ],
           ),
           const SizedBox(height: AppSpace.xs),
@@ -248,6 +270,209 @@ class _KartuOrderAktif extends StatelessWidget {
             label: 'Buka Order Aktif',
             icon: AppIcons.arrowRight,
             onPressed: () => _bukaOrderAktif(context, order),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Servis Berkala yang sudah diterima: kapan, apa, di mana. Ketuk = detail.
+class _KartuTerjadwal extends StatelessWidget {
+  const _KartuTerjadwal({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final o = order;
+    return AppCard(
+      onTap: () => _bukaOrderAktif(context, o),
+      child: Row(
+        children: [
+          Icon(AppIcons.calendarCheck, size: 24, color: p.primary),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  o.scheduledAt == null
+                      ? 'Jadwal belum diisi'
+                      : formatJadwal(o.scheduledAt!),
+                  style: text.titleSmall?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                Text(
+                  [
+                    o.judul,
+                    o.relasi.namaKendaraan,
+                    o.relasi.namaPelanggan,
+                  ].whereType<String>().join(' • '),
+                  style: text.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          Icon(AppIcons.caretRight, size: 20, color: p.textSecondary),
+        ],
+      ),
+    );
+  }
+}
+
+/// Permintaan Servis Berkala dari pelanggan yang memilih mitra ini. Tidak
+/// berhitung mundur 30 detik: batasnya 2 jam sejak dikirim.
+class _KartuPermintaanServis extends StatelessWidget {
+  const _KartuPermintaanServis({required this.order});
+
+  final Order order;
+
+  void _pesan(BuildContext context, String teks) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  Future<void> _terima(BuildContext context) async {
+    final galat = await context.read<MitraProvider>().terima(order);
+    if (!context.mounted) return;
+    final jadwal = order.scheduledAt;
+    _pesan(
+      context,
+      galat ??
+          'Servis terjadwal'
+              '${jadwal == null ? '' : ' ${formatJadwal(jadwal)}'}. '
+              'Pelanggan sudah diberi tahu.',
+    );
+  }
+
+  Future<void> _tolak(BuildContext context) async {
+    final mitra = context.read<MitraProvider>();
+    final alasan = await tampilkanDialogBatal(
+      context,
+      judul: 'Tolak permintaan ini?',
+      isi:
+          'Pelanggan diminta memilih mitra lain dan melihat alasanmu. Pilih '
+          'alasannya:',
+      daftarAlasan: alasanTolakServis,
+      labelTidak: 'Tidak Jadi',
+      labelYa: 'Ya, Tolak',
+    );
+    if (alasan == null) return;
+    final galat = await mitra.tolakServis(order, alasan);
+    if (context.mounted && galat != null) _pesan(context, galat);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final mitra = context.watch<MitraProvider>();
+    final o = order;
+    final pendapatan = o.estimasiPendapatanMitra;
+    final batas = o.searchExpiresAt;
+    final memproses = mitra.menerimaId == o.id;
+    final angka = const [FontFeature.tabularFigures()];
+
+    return AppCard(
+      isActive: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Wrap: batas jawab turun ke baris baru bila teks HP besar.
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ChipLayanan(o.serviceType),
+              if (batas != null)
+                Text(
+                  'Jawab sebelum ${formatJam(batas)}',
+                  style: text.titleSmall?.copyWith(fontFeatures: angka),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            [
+              o.judul,
+              o.namaKendaraan ?? o.jenisKendaraan?.label,
+            ].whereType<String>().join(' • '),
+            style: text.titleMedium?.copyWith(color: p.navy),
+          ),
+          if (o.scheduledAt != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            Row(
+              children: [
+                Icon(AppIcons.calendarCheck, size: 18, color: p.navy),
+                const SizedBox(width: AppSpace.xxs),
+                Expanded(
+                  child: Text(
+                    formatJadwal(o.scheduledAt!),
+                    style: text.titleSmall?.copyWith(fontFeatures: angka),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            'Estimasi pendapatanmu',
+            style: text.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          Text(
+            pendapatan == null ? '-' : formatRupiah(pendapatan),
+            style: text.headlineSmall?.copyWith(fontFeatures: angka),
+          ),
+          Text(
+            'Sudah dipotong biaya aplikasi 10%',
+            style: text.bodySmall?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Row(
+            children: [
+              Icon(AppIcons.mapPin, size: 18, color: p.textSecondary),
+              const SizedBox(width: AppSpace.xxs),
+              Expanded(
+                child: Text(
+                  [
+                    if (o.distanceKm != null)
+                      '${formatJarak(o.distanceKm!)} dari kamu',
+                    ?o.pickupAddress,
+                  ].join(' • '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: memproses ? null : () => _tolak(context),
+                  child: const Text('Tolak'),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                flex: 2,
+                child: PrimaryButton(
+                  label: 'Terima Jadwal',
+                  icon: AppIcons.check,
+                  isLoading: memproses,
+                  loadingLabel: 'Menyimpan…',
+                  onPressed: () => _terima(context),
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -11,6 +11,7 @@ import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
+import '../../models/service_package.dart';
 import '../../providers/order_aktif_mitra_provider.dart';
 import '../../services/location_service.dart';
 import '../../services/notification_service.dart';
@@ -81,20 +82,27 @@ class _IsiState extends State<_Isi> {
   }
 
   Future<void> _batalkan(OrderAktifMitraProvider om) async {
+    final servis = om.order.serviceType == ServiceType.routine;
     final alasan = await tampilkanDialogBatal(
       context,
       judul: 'Batalkan order ini?',
-      isi:
-          'Order dikembalikan ke pencarian supaya mitra lain bisa '
-          'mengambilnya. Pilih alasannya:',
+      isi: servis
+          ? 'Pelanggan diberi tahu dan diminta memilih mitra lain. Pilih '
+                'alasannya:'
+          : 'Order dikembalikan ke pencarian supaya mitra lain bisa '
+                'mengambilnya. Pilih alasannya:',
       daftarAlasan: alasanBatalMitra,
     );
     if (alasan == null || !mounted) return;
     final berhasil = await om.batalkan(alasan);
     if (berhasil && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Order dibatalkan dan dikembalikan ke pencarian.'),
+        SnackBar(
+          content: Text(
+            servis
+                ? 'Order dibatalkan. Pelanggan sudah diberi tahu.'
+                : 'Order dibatalkan dan dikembalikan ke pencarian.',
+          ),
         ),
       );
       Navigator.of(context).pop();
@@ -185,7 +193,7 @@ class _IsiState extends State<_Isi> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             StatusChip(
-                              label: o.status.label,
+                              label: o.labelStatus,
                               tone: ChipTone.navy,
                               icon: AppIcons.clockCountdown,
                             ),
@@ -412,6 +420,11 @@ class _KartuPelanggan extends StatelessWidget {
           ),
           const Divider(height: AppSpace.lg),
           Text(order.judul, style: text.titleSmall),
+          if (order.scheduledAt != null)
+            Text(
+              'Jadwal: ${formatJadwal(order.scheduledAt!)}',
+              style: text.bodyMedium,
+            ),
           if (order.issueDescription != null &&
               order.issueDescription!.isNotEmpty)
             Text(
@@ -453,7 +466,8 @@ class _KartuPelanggan extends StatelessWidget {
   }
 }
 
-/// Form "Selesai": foto bukti wajib, harga final, odometer opsional.
+/// Form "Selesai": foto bukti wajib, harga final, dan odometer (wajib untuk
+/// Servis Berkala, karena menjadi dasar pengingat servis berikutnya).
 class _FormSelesai extends StatefulWidget {
   const _FormSelesai();
 
@@ -481,14 +495,21 @@ class _FormSelesaiState extends State<_FormSelesai> {
   }
 
   int? get _nilaiHarga => int.tryParse(_harga.text);
+  int? get _nilaiOdometer => int.tryParse(_odometer.text);
+
+  bool get _servis =>
+      context.read<OrderAktifMitraProvider>().order.serviceType ==
+      ServiceType.routine;
+  bool get _wajibOdometer => _servis;
 
   Future<void> _simpan(OrderAktifMitraProvider om) async {
     final foto = _foto, harga = _nilaiHarga;
     if (foto == null || harga == null || harga <= 0) return;
+    if (_wajibOdometer && _nilaiOdometer == null) return;
     final berhasil = await om.selesai(
       foto: foto,
       hargaFinal: harga,
-      odometerKm: int.tryParse(_odometer.text),
+      odometerKm: _nilaiOdometer,
     );
     if (berhasil && mounted) Navigator.of(context).pop();
   }
@@ -502,7 +523,11 @@ class _FormSelesaiState extends State<_FormSelesai> {
     final bersih = harga == null
         ? null
         : harga - (harga * kPotonganAplikasi).round();
-    final siap = _foto != null && harga != null && harga > 0;
+    final siap =
+        _foto != null &&
+        harga != null &&
+        harga > 0 &&
+        (!_wajibOdometer || _nilaiOdometer != null);
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -561,9 +586,11 @@ class _FormSelesaiState extends State<_FormSelesai> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Harga final (Rp)',
-                helperText: 'Termasuk jasa, suku cadang, dan biaya jarak.',
+                helperText: _servis
+                    ? 'Termasuk jasa, suku cadang, dan biaya kunjungan.'
+                    : 'Termasuk jasa, suku cadang, dan biaya jarak.',
               ),
             ),
             const SizedBox(height: AppSpace.sm),
@@ -571,8 +598,11 @@ class _FormSelesaiState extends State<_FormSelesai> {
               controller: _odometer,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: 'Odometer (km), opsional',
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: _wajibOdometer
+                    ? 'Odometer (km)'
+                    : 'Odometer (km), opsional',
                 helperText: 'Dipakai untuk pengingat servis pelanggan.',
               ),
             ),

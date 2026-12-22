@@ -5,8 +5,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/uuid.dart';
+import '../models/mitra_terdekat.dart';
 import '../models/order.dart';
 import '../models/permintaan_darurat.dart';
+import '../models/permintaan_servis.dart';
 import '../models/service_package.dart';
 import '../models/vehicle.dart';
 
@@ -66,6 +68,28 @@ class OrderService {
           : double.parse(p.estimasi.jarakKm!.toStringAsFixed(1)),
       'estimated_price': p.estimasi.total,
     }, p.foto);
+  }
+
+  /// Membuat pesanan Servis Berkala untuk satu mitra pilihan. Database memberi
+  /// mitra itu 2 jam untuk menjawab.
+  Future<Order> buatServis(
+    PermintaanServis p, {
+    required String customerId,
+  }) async {
+    final hasil = await _sisip({
+      'customer_id': customerId,
+      'partner_id': p.mitra.id,
+      'vehicle_id': p.kendaraan.id,
+      'service_type': ServiceType.routine.name,
+      'package_id': p.paket.id,
+      'scheduled_at': p.jadwal.toUtc().toIso8601String(),
+      'pickup_lat': p.lokasi.latitude,
+      'pickup_lng': p.lokasi.longitude,
+      'pickup_address': p.alamat,
+      'distance_km': p.mitra.jarakKm,
+      'estimated_price': p.estimasi,
+    }, null);
+    return hasil.order;
   }
 
   /// "Cari Lagi" setelah tidak ditemukan: pesanan baru dengan isian yang sama.
@@ -134,16 +158,16 @@ class OrderService {
     return Order.fromMap(baris);
   }
 
-  /// Pesanan pelanggan yang masih berjalan (terbaru), untuk kartu Pesanan Aktif.
-  Future<Order?> aktifTerbaru() async {
+  /// Semua pesanan pelanggan yang masih berjalan, terbaru dulu. Bisa lebih
+  /// dari satu: Servis Berkala terjadwal + Darurat.
+  Future<List<Order>> daftarAktif() async {
     final baris = await _client
         .from('orders')
         .select(_kolom)
         .inFilter('status', _statusAktif)
         .order('created_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
-    return baris == null ? null : Order.fromMap(baris);
+        .limit(20);
+    return baris.map(Order.fromMap).toList();
   }
 
   /// Pesanan selesai terbaru, untuk bagian Riwayat Terakhir di Beranda.
@@ -200,6 +224,19 @@ class OrderService {
     return baris.map(Order.fromMap).toList();
   }
 
+  /// Permintaan Servis Berkala yang ditujukan ke mitra ini dan belum dijawab.
+  /// Terbaca walau mitra sedang offline, karena ia yang dipilih pelanggan.
+  Future<List<Order>> permintaanServis(String partnerId) async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('status', 'searching')
+        .eq('partner_id', partnerId)
+        .gt('search_expires_at', DateTime.now().toUtc().toIso8601String())
+        .order('scheduled_at', ascending: true);
+    return baris.map(Order.fromMap).toList();
+  }
+
   /// Memberi tahu setiap kali tabel orders berubah (realtime). Mitra lalu
   /// memuat ulang daftar order masuk; RLS tetap menyaring isinya.
   Stream<void> perubahanOrder() {
@@ -225,17 +262,16 @@ class OrderService {
     return aliran.stream;
   }
 
-  /// Order yang sedang ditangani mitra ini (paling baru).
-  Future<Order?> aktifMitra(String partnerId) async {
+  /// Order yang sudah diterima mitra ini dan belum selesai, terbaru dulu.
+  /// Servis Berkala terjadwal ikut di sini.
+  Future<List<Order>> aktifMitra(String partnerId) async {
     final baris = await _client
         .from('orders')
         .select(_kolom)
         .eq('partner_id', partnerId)
         .inFilter('status', ['accepted', 'on_the_way', 'in_progress'])
-        .order('accepted_at', ascending: false)
-        .limit(1)
-        .maybeSingle();
-    return baris == null ? null : Order.fromMap(baris);
+        .order('accepted_at', ascending: false);
+    return baris.map(Order.fromMap).toList();
   }
 
   /// Riwayat order mitra (tab Order & Pendapatan), terbaru dulu.
@@ -368,6 +404,17 @@ class OrderService {
     VehicleType kendaraan,
     String paketId,
   ) async {
+    final mitra = await mitraTerdekat(lokasi, kendaraan, paketId);
+    return mitra.isEmpty ? null : mitra.first.jarakKm;
+  }
+
+  /// Mitra online yang mengerjakan paket ini di sekitar [lokasi], terdekat
+  /// dulu (layar 14 Pilih Mitra).
+  Future<List<MitraTerdekat>> mitraTerdekat(
+    LatLng lokasi,
+    VehicleType kendaraan,
+    String paketId,
+  ) async {
     final baris = await _client.rpc(
       'nearby_partners',
       params: {
@@ -377,9 +424,10 @@ class OrderService {
         'p_catalog_id': paketId,
       },
     ) as List;
-    if (baris.isEmpty) return null;
-    final jarak = (baris.first as Map)['distance_km'];
-    return jarak is num ? jarak.toDouble() : double.tryParse('$jarak');
+    return [
+      for (final b in baris)
+        MitraTerdekat.fromMap(Map<String, dynamic>.from(b as Map)),
+    ];
   }
 
   /// Alat demo: memindahkan mitra contoh ke 0,5–3 km dari posisi pengguna.

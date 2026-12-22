@@ -16,10 +16,9 @@ import '../../widgets/chip_layanan.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
-import 'bayar_ulasan_screen.dart';
 import 'darurat/darurat_form_screen.dart';
-import 'darurat/mencari_montir_screen.dart';
-import 'lacak_montir_screen.dart';
+import 'layar_pesanan.dart';
+import 'servis/pilih_cara_servis_screen.dart';
 
 /// Layar 16 Pesanan (Stitch 16): tab Berlangsung (pesanan berjalan dan yang
 /// belum dibayar) dan Riwayat (selesai/dibatalkan). Setiap kartu memuat tag
@@ -56,26 +55,31 @@ class _PesananScreenState extends State<PesananScreen> {
       o.status.aktif || (o.status == OrderStatus.completed && !o.sudahDibayar);
 
   Future<void> _buka(Order o) async {
-    final Widget tujuan = switch (o.status) {
-      OrderStatus.searching => MencariMontirScreen(order: o),
-      OrderStatus.completed => BayarUlasanScreen(order: o),
-      _ => LacakMontirScreen(order: o),
-    };
     final aktif = context.read<PesananAktifProvider>();
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => tujuan));
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => layarPesanan(o)));
     if (!mounted) return;
     aktif.muat();
     await _segarkan();
   }
 
   Future<void> _pesanLagi(Order o) async {
-    if (o.serviceType != ServiceType.emergency) {
-      tampilkanSegeraHadir(context, 'Pesan ${o.serviceType.label}');
-      return;
+    final aktif = context.read<PesananAktifProvider>();
+    switch (o.serviceType) {
+      case ServiceType.towing:
+        return tampilkanSegeraHadir(context, 'Pesan ${o.serviceType.label}');
+      case ServiceType.routine:
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => UlangiServisScreen(lama: o)));
+        if (!mounted) return;
+        aktif.muat();
+        return _segarkan();
+      case ServiceType.emergency:
+        break;
     }
     final pesan = ScaffoldMessenger.of(context);
-    final aktif = context.read<PesananAktifProvider>();
-    if (aktif.order != null) {
+    if (aktif.penghalang != null) {
       pesan.showSnackBar(
         const SnackBar(
           content: Text(
@@ -273,7 +277,10 @@ class _KartuBerlangsung extends StatelessWidget {
     final o = order;
     final perluBayar = o.status == OrderStatus.completed;
     final mencari = o.status == OrderStatus.searching;
-    final keterangan = perluBayar
+    final jadwal = o.scheduledAt;
+    final keterangan = o.menungguJadwal && jadwal != null
+        ? '${formatJadwal(jadwal)}\n${o.relasi.namaMitra ?? 'Mitra'}'
+        : perluBayar
         ? 'Total ${formatRupiah(o.finalPrice ?? o.estimatedPrice ?? 0)}'
         : mencari
         ? 'Mencari montir terdekat…'
@@ -294,7 +301,7 @@ class _KartuBerlangsung extends StatelessWidget {
               ChipLayanan(o.serviceType),
               const Spacer(),
               StatusChip(
-                label: perluBayar ? 'Belum dibayar' : o.status.label,
+                label: perluBayar ? 'Belum dibayar' : o.labelStatus,
                 icon: o.jenisKendaraan == VehicleType.mobil
                     ? AppIcons.car
                     : AppIcons.motorcycle,
@@ -327,7 +334,7 @@ class _KartuBerlangsung extends StatelessWidget {
                 child: Text(
                   perluBayar
                       ? 'Bayar'
-                      : mencari
+                      : mencari || o.menungguJadwal
                       ? 'Lihat'
                       : 'Lacak',
                 ),
@@ -383,7 +390,7 @@ class _KartuRiwayat extends StatelessWidget {
                 ),
               ),
               StatusChip(
-                label: o.status.label,
+                label: o.labelStatus,
                 tone: selesai ? ChipTone.success : ChipTone.danger,
               ),
             ],

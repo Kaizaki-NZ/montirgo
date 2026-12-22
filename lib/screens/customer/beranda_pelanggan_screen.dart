@@ -22,11 +22,10 @@ import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import '../shared/izin_lokasi_screen.dart';
 import 'darurat/darurat_form_screen.dart';
-import 'bayar_ulasan_screen.dart';
-import 'darurat/mencari_montir_screen.dart';
 import 'garasi/tambah_kendaraan_screen.dart';
-import 'lacak_montir_screen.dart';
+import 'layar_pesanan.dart';
 import 'pilih_lokasi_screen.dart';
+import 'servis/pilih_cara_servis_screen.dart';
 
 /// Layar 3 Beranda pelanggan (Stitch 3): peta lokasi dengan kartu sapaan
 /// mengambang, lalu sheet yang bisa ditarik berisi Pesanan Aktif, tiga pintu
@@ -129,17 +128,43 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
   }
 
   Future<void> _bukaPesanan(Order order) async {
-    final Widget tujuan = switch (order.status) {
-      OrderStatus.searching => MencariMontirScreen(order: order),
-      OrderStatus.completed => BayarUlasanScreen(order: order),
-      _ => LacakMontirScreen(order: order),
-    };
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => tujuan));
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => layarPesanan(order)));
+    _segarkan();
+  }
+
+  /// Lokasi untuk memesan; bila belum ada, pengguna diajak memilih di peta.
+  LatLng? _lokasiUntukPesan() {
+    final posisi = context.read<LokasiProvider>().posisi;
+    if (posisi == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tentukan lokasimu dulu supaya montir tahu harus ke mana.',
+          ),
+        ),
+      );
+      _pilihDiPeta();
+    }
+    return posisi;
+  }
+
+  Future<void> _servisBerkala() async {
+    final posisi = _lokasiUntukPesan();
+    if (posisi == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PilihCaraServisScreen(
+          lokasi: posisi,
+          alamat: context.read<LokasiProvider>().alamat,
+        ),
+      ),
+    );
     _segarkan();
   }
 
   Future<void> _darurat() async {
-    final aktif = context.read<PesananAktifProvider>().order;
+    final aktif = context.read<PesananAktifProvider>().penghalang;
     if (aktif != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -150,21 +175,14 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
       );
       return _bukaPesanan(aktif);
     }
-    final lokasi = context.read<LokasiProvider>();
-    if (lokasi.posisi == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Tentukan lokasimu dulu supaya montir tahu harus ke mana.',
-          ),
-        ),
-      );
-      return _pilihDiPeta();
-    }
+    final posisi = _lokasiUntukPesan();
+    if (posisi == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            DaruratFormScreen(lokasi: lokasi.posisi!, alamat: lokasi.alamat),
+        builder: (_) => DaruratFormScreen(
+          lokasi: posisi,
+          alamat: context.read<LokasiProvider>().alamat,
+        ),
       ),
     );
     _segarkan();
@@ -232,10 +250,10 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
                     const SizedBox(height: AppSpace.xs),
                   ],
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AtribusiOsm(),
-                      const Spacer(),
+                      const Flexible(child: AtribusiOsm()),
                       FloatingActionButton.small(
                         heroTag: 'lokasiku-beranda',
                         tooltip: 'Ke lokasiku',
@@ -264,6 +282,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
               riwayat: _riwayat,
               onBukaGarasi: widget.onBukaGarasi,
               onDarurat: _darurat,
+              onServis: _servisBerkala,
               onBukaPesanan: _bukaPesanan,
             ),
           ),
@@ -444,6 +463,7 @@ class _IsiSheet extends StatelessWidget {
     required this.riwayat,
     required this.onBukaGarasi,
     required this.onDarurat,
+    required this.onServis,
     required this.onBukaPesanan,
   });
 
@@ -451,6 +471,7 @@ class _IsiSheet extends StatelessWidget {
   final Future<Order?> riwayat;
   final VoidCallback? onBukaGarasi;
   final VoidCallback onDarurat;
+  final VoidCallback onServis;
   final void Function(Order) onBukaPesanan;
 
   @override
@@ -511,8 +532,7 @@ class _IsiSheet extends StatelessWidget {
                     warnaIkon: p.primary,
                     judul: 'Servis Berkala',
                     isi: 'Montir atau dealer resmi',
-                    onTap: () =>
-                        tampilkanSegeraHadir(context, 'Servis Berkala'),
+                    onTap: onServis,
                   ),
                 ),
                 const SizedBox(width: AppSpace.xs),
@@ -533,10 +553,7 @@ class _IsiSheet extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text('Kendaraan Saya', style: text.titleLarge)),
-              TextButton(
-                onPressed: onBukaGarasi,
-                child: const Text('Garasi'),
-              ),
+              TextButton(onPressed: onBukaGarasi, child: const Text('Garasi')),
             ],
           ),
           Builder(
@@ -626,14 +643,17 @@ class _KartuPesananAktif extends StatelessWidget {
     final p = AppPalette.of(context);
     final mencari = order.status == OrderStatus.searching;
     final perluBayar = order.status == OrderStatus.completed;
-    final judul = mencari
+    final jadwal = order.scheduledAt;
+    final judul = mencari && !order.menungguJadwal
         ? 'Mencari montir…'
         : perluBayar
         ? 'Selesai, belum dibayar'
-        : order.status.label;
+        : order.labelStatus;
     final rincian = [
       order.judul,
-      if (perluBayar && order.finalPrice != null)
+      if (order.menungguJadwal && jadwal != null)
+        formatJadwal(jadwal)
+      else if (perluBayar && order.finalPrice != null)
         formatRupiah(order.finalPrice!)
       else if (order.estimatedPrice != null)
         'Estimasi ${formatRupiah(order.estimatedPrice!)}',
@@ -674,7 +694,7 @@ class _KartuPesananAktif extends StatelessWidget {
                             color: p.brand,
                           ),
                           const SizedBox(width: AppSpace.xxs),
-                          Text(judul, style: text.titleSmall),
+                          Flexible(child: Text(judul, style: text.titleSmall)),
                         ],
                       ),
                     ],
@@ -693,7 +713,7 @@ class _KartuPesananAktif extends StatelessWidget {
                 textStyle: text.labelMedium,
               ),
               child: Text(
-                mencari
+                mencari || order.menungguJadwal
                     ? 'Lihat'
                     : perluBayar
                     ? 'Bayar'

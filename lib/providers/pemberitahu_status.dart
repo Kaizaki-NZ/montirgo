@@ -1,0 +1,54 @@
+import 'package:flutter/services.dart';
+
+import '../core/format.dart';
+import '../models/order.dart';
+import '../models/service_package.dart';
+import '../services/notification_service.dart';
+
+/// Getar + notifikasi lokal saat status pesanan pelanggan berubah. Dipakai
+/// bersama oleh Beranda (PesananAktifProvider) dan layar Lacak: keduanya bisa
+/// menerima perubahan yang sama, tetapi pelanggan cukup diberi tahu sekali.
+class PemberitahuStatus {
+  PemberitahuStatus(this._notifikasi);
+
+  final NotificationService _notifikasi;
+  final _terakhir = <String, OrderStatus>{};
+
+  /// Mencatat status yang sudah diketahui pelanggan (mis. ia sendiri yang
+  /// membatalkan), tanpa notifikasi.
+  void catat(Order o) => _terakhir[o.id] = o.status;
+
+  void beriTahu(Order o) {
+    if (_terakhir[o.id] == o.status) return;
+    catat(o);
+    HapticFeedback.mediumImpact();
+    _notifikasi.tampilkan(
+      id: o.id.hashCode,
+      judul: o.labelStatus,
+      isi: _isi(o),
+    );
+  }
+
+  static String _isi(Order o) {
+    final servis = o.serviceType == ServiceType.routine;
+    final jadwal = o.scheduledAt;
+    return switch (o.status) {
+      OrderStatus.accepted when servis =>
+        'Mitra menerima pesananmu'
+            '${jadwal == null ? '' : ' untuk ${formatJadwal(jadwal)}'}.',
+      OrderStatus.accepted =>
+        'Montir menerima pesananmu dan bersiap berangkat.',
+      OrderStatus.onTheWay => 'Montir sedang menuju lokasimu.',
+      OrderStatus.inProgress => 'Montir sudah sampai dan mulai mengerjakan.',
+      OrderStatus.completed => 'Pekerjaan selesai. Cek hasil dan bayar.',
+      OrderStatus.searching =>
+        'Montir membatalkan. Kami carikan montir lain untukmu.',
+      OrderStatus.cancelled
+          when o.cancelReason == CancelReason.partnerDeclined =>
+        'Mitra tidak bisa mengerjakan. Pilih mitra lain untuk jadwalmu.',
+      OrderStatus.cancelled when o.cancelReason == CancelReason.noPartner =>
+        'Belum ada jawaban sampai batas waktu. Kamu tidak dikenai biaya.',
+      OrderStatus.cancelled => 'Pesanan dibatalkan.',
+    };
+  }
+}
