@@ -215,8 +215,69 @@ class FakeVehicleService implements VehicleService {
     ),
   ];
 
+  /// Odometer servis terakhir per kendaraan.
+  Map<String, int> odometer = const {};
+
+  /// Id yang benar-benar dihapus (setelah masa "Urungkan" lewat).
+  final dihapus = <String>[];
+  bool gagalHapus = false;
+  DataKendaraan? dataTerakhir;
+  int _nomor = 0;
+
   @override
-  Future<List<Vehicle>> milikSaya() async => kendaraan;
+  Future<List<Vehicle>> milikSaya() async => [
+    ...kendaraan.where((v) => v.isPrimary),
+    ...kendaraan.where((v) => !v.isPrimary),
+  ];
+
+  @override
+  Future<Vehicle> tambah(DataKendaraan data) async {
+    final baru = _dari('v-baru-${++_nomor}', data);
+    kendaraan = [..._lepasUtama(data.isPrimary), baru];
+    return baru;
+  }
+
+  @override
+  Future<Vehicle> ubah(String id, DataKendaraan data) async {
+    final baru = _dari(id, data);
+    kendaraan = [
+      for (final v in _lepasUtama(data.isPrimary)) v.id == id ? baru : v,
+    ];
+    return baru;
+  }
+
+  @override
+  Future<void> hapus(String id) async {
+    if (gagalHapus) throw const PostgrestException(message: 'gagal');
+    dihapus.add(id);
+    kendaraan = kendaraan.where((v) => v.id != id).toList();
+  }
+
+  @override
+  Future<Map<String, int>> servisTerakhir() async => odometer;
+
+  Vehicle _dari(String id, DataKendaraan data) {
+    dataTerakhir = data;
+    return Vehicle.fromMap({...data.keMap(), 'id': id});
+  }
+
+  /// Meniru aturan database: kendaraan utama hanya satu.
+  List<Vehicle> _lepasUtama(bool adaUtamaBaru) => [
+    for (final v in kendaraan)
+      adaUtamaBaru && v.isPrimary
+          ? Vehicle(
+              id: v.id,
+              type: v.type,
+              brand: v.brand,
+              model: v.model,
+              plateNumber: v.plateNumber,
+              year: v.year,
+              freeServiceTotal: v.freeServiceTotal,
+              freeServiceUsed: v.freeServiceUsed,
+              freeServiceMaxKm: v.freeServiceMaxKm,
+            )
+          : v,
+  ];
 }
 
 /// Pengganti OrderService: menyimpan pesanan di memori dan meniru aturan
