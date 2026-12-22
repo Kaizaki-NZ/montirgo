@@ -8,10 +8,10 @@ import '../../services/location_service.dart';
 import '../../services/mitra_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/order_service.dart';
-import '../../widgets/segera_hadir.dart';
 import '../shared/akun_screen.dart';
 import 'beranda_mitra_screen.dart';
 import 'order_mitra_screen.dart';
+import 'pendapatan_screen.dart';
 
 /// Kerangka mitra terverifikasi: Beranda · Order · Pendapatan · Akun.
 class PartnerShell extends StatefulWidget {
@@ -22,19 +22,31 @@ class PartnerShell extends StatefulWidget {
 }
 
 class _PartnerShellState extends State<PartnerShell> {
+  static const _tabOrder = 1;
+  static const _tabPendapatan = 2;
+
   int _tab = 0;
+
+  /// Naik setiap kali tab Order/Pendapatan dibuka, supaya order yang baru
+  /// selesai langsung ikut terhitung (IndexedStack menyimpan isi lama).
+  final _kunjungan = {_tabOrder: 0, _tabPendapatan: 0};
+
+  void _pilihTab(int i) {
+    setState(() {
+      if (i != _tab && _kunjungan.containsKey(i)) {
+        _kunjungan[i] = _kunjungan[i]! + 1;
+      }
+      _tab = i;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final halaman = [
       const BerandaMitraScreen(),
-      const OrderMitraScreen(),
-      const Scaffold(
-        body: SegeraHadir(
-          icon: AppIcons.wallet,
-          judul: 'Pendapatan',
-          isi: 'Pendapatan bersih (90%) per hari dan minggu hadir di M5.',
-        ),
+      OrderMitraScreen(key: ValueKey('order-${_kunjungan[_tabOrder]}')),
+      PendapatanScreen(
+        key: ValueKey('pendapatan-${_kunjungan[_tabPendapatan]}'),
       ),
       const AkunScreen(),
     ];
@@ -53,7 +65,7 @@ class _PartnerShellState extends State<PartnerShell> {
         body: IndexedStack(index: _tab, children: halaman),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
+          onDestinationSelected: _pilihTab,
           destinations: const [
             NavigationDestination(
               icon: Icon(AppIcons.house),

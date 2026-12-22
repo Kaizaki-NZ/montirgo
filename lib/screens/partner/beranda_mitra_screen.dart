@@ -49,12 +49,15 @@ class BerandaMitraScreen extends StatelessWidget {
                   const SizedBox(width: AppSpace.xs),
                   Icon(AppIconsFill.star, size: 16, color: p.brand),
                   const SizedBox(width: 2),
-                  Text(
-                    profil.ratingCount == 0
-                        ? 'Belum ada ulasan'
-                        : '${formatRating(profil.ratingAvg)} '
-                              '(${profil.ratingCount} ulasan)',
-                    style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                  Flexible(
+                    child: Text(
+                      profil.ratingCount == 0
+                          ? 'Belum ada ulasan'
+                          : '${formatRating(profil.ratingAvg)} '
+                                '(${profil.ratingCount} ulasan)',
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                    ),
                   ),
                 ],
               ),

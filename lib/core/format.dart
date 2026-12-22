@@ -73,3 +73,23 @@ String formatTanggalJam(DateTime waktu) {
       '${w.minute.toString().padLeft(2, '0')}';
   return '${formatTanggal(w)}, $jam';
 }
+
+/// 17 Des • 10.42 (baris riwayat, tanpa tahun).
+String formatTanggalJamSingkat(DateTime waktu) {
+  final w = waktu.toLocal();
+  return '${w.day} ${_namaBulan[w.month - 1]} • '
+      '${w.hour.toString().padLeft(2, '0')}.'
+      '${w.minute.toString().padLeft(2, '0')}';
+}
+
+/// "21 – 27 Des 2026"; beda bulan "28 Des – 3 Jan 2027".
+String formatRentangTanggal(DateTime awal, DateTime akhir) {
+  final a = awal.toLocal();
+  final bulanSama = a.month == akhir.toLocal().month;
+  final teksAwal = bulanSama ? '${a.day}' : '${a.day} ${_namaBulan[a.month - 1]}';
+  return '$teksAwal – ${formatTanggal(akhir)}';
+}
+
+/// 36000 → "36"; 27900 → "27,9" (label grafik "Dalam ribuan").
+String formatDalamRibuan(int nilai) =>
+    NumberFormat('#,##0.#', 'id_ID').format(nilai / 1000);
