@@ -29,15 +29,21 @@ class DerekProvider extends ChangeNotifier {
        _jemput = jemput,
        _alamatJemput = alamatJemput,
        _lama = lama,
-       _tujuan = lama?.titikTujuan,
-       _alamatTujuan = lama?.dropoffAddress;
+       _tujuan = lama?.titikTujuan ?? lama?.saranDerek?.tujuan,
+       _alamatTujuan = lama?.titikTujuan != null
+           ? lama?.dropoffAddress
+           : lama?.saranDerek?.alamatTujuan;
 
   final CatalogService _katalog;
   final VehicleService _kendaraan;
 
   /// Pesanan yang isiannya dipakai lagi: Darurat yang tidak menemukan montir
-  /// (kendaraannya), atau Derek dari Riwayat (kendaraan & tujuannya).
+  /// (kendaraannya), Derek dari Riwayat (kendaraan & tujuannya), atau order
+  /// montir yang disarankan derek (kendaraan & tujuan saran montir).
   final Order? _lama;
+
+  /// Lanjutan dari order montir yang dereknya disetujui pelanggan.
+  bool get lanjutanMontir => _lama?.derekDisetujui ?? false;
 
   LatLng _jemput;
   String? _alamatJemput;
@@ -83,15 +89,11 @@ class DerekProvider extends ChangeNotifier {
     final t = _tujuan;
     final p = paket;
     if (t == null || p == null || tujuanTerlaluDekat) return null;
-    return EstimasiDerek(
+    return EstimasiDerek.antara(
+      _jemput,
+      t,
       tarifDasar: p.basePrice,
       tarifPerKm: p.pricePerKm,
-      jarakKm: estimasiJarakJalanKm(
-        _jemput.latitude,
-        _jemput.longitude,
-        t.latitude,
-        t.longitude,
-      ),
     );
   }
 
@@ -170,6 +172,7 @@ class DerekProvider extends ChangeNotifier {
       kendaraan: _kendaraanDipilih,
       paket: paket!,
       estimasi: e,
+      asalOrderId: lanjutanMontir ? _lama?.id : null,
     );
   }
 }

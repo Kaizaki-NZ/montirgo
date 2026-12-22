@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/constants.dart';
+import '../../core/estimasi.dart';
 import '../../core/format.dart';
 import '../../core/teks_bayar.dart';
 import '../../core/theme.dart';
@@ -25,6 +26,7 @@ import '../../widgets/icon_tile.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_chip.dart';
+import 'sheet_butuh_derek.dart';
 
 /// Order Aktif mitra (layar 9): peta pelanggan, info order, satu tombol
 /// status besar yang labelnya selalu menyebut langkah berikutnya.
@@ -267,6 +269,25 @@ class _IsiState extends State<_Isi> {
                           const SizedBox(height: AppSpace.sm),
                           ErrorBanner(pesan: om.galat!),
                         ],
+                        if (o.menungguJawabanDerek) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          _MenungguDerek(om: om),
+                        ],
+                        if (om.bisaSarankanDerek) ...[
+                          const SizedBox(height: AppSpace.xs),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size.fromHeight(
+                                AppSpace.touchTarget,
+                              ),
+                            ),
+                            onPressed: om.memproses
+                                ? null
+                                : () => tampilkanSheetButuhDerek(context, om),
+                            icon: const Icon(AppIcons.truck),
+                            label: const Text('Butuh derek?'),
+                          ),
+                        ],
                         if (o.status.bisaDibatalkan) ...[
                           const SizedBox(height: AppSpace.sm),
                           TextButton(
@@ -364,6 +385,49 @@ class _BarisInfo extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Saran derek yang sudah dikirim dan belum dijawab pelanggan.
+class _MenungguDerek extends StatelessWidget {
+  const _MenungguDerek({required this.om});
+
+  final OrderAktifMitraProvider om;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final saran = om.order.saranDerek!;
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: p.brandTint,
+        border: Border.all(color: p.brandBorder),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Menunggu persetujuan pelanggan', style: text.titleSmall),
+          const SizedBox(height: AppSpace.xxs),
+          Text(
+            'Kamu menyarankan derek ke '
+            '${saran.alamatTujuan ?? 'titik tujuan di peta'} karena '
+            '${saran.alasan.toLowerCase()}.',
+            style: text.bodyMedium?.copyWith(color: p.textSecondary),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(AppSpace.touchTarget),
+            ),
+            onPressed: om.memproses ? null : om.tarikSaranDerek,
+            child: const Text('Tarik Saran Derek'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -518,8 +582,10 @@ class _FormSelesaiState extends State<_FormSelesai> {
   @override
   void initState() {
     super.initState();
-    final est = context.read<OrderAktifMitraProvider>().order.estimatedPrice;
-    _harga = TextEditingController(text: est?.toString() ?? '');
+    final o = context.read<OrderAktifMitraProvider>().order;
+    // Kendaraan yang diderek ditagih biaya cek tetap, jadi tidak diisi mitra.
+    final harga = o.derekDisetujui ? o.biayaCek : o.estimatedPrice;
+    _harga = TextEditingController(text: harga?.toString() ?? '');
   }
 
   @override
@@ -535,7 +601,9 @@ class _FormSelesaiState extends State<_FormSelesai> {
   bool get _servis =>
       context.read<OrderAktifMitraProvider>().order.serviceType ==
       ServiceType.routine;
-  bool get _wajibOdometer => _servis;
+  bool get _diderek =>
+      context.read<OrderAktifMitraProvider>().order.derekDisetujui;
+  bool get _wajibOdometer => _servis && !_diderek;
 
   Future<void> _simpan(OrderAktifMitraProvider om) async {
     final foto = _foto, harga = _nilaiHarga;
@@ -555,9 +623,8 @@ class _FormSelesaiState extends State<_FormSelesai> {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final harga = _nilaiHarga;
-    final bersih = harga == null
-        ? null
-        : harga - (harga * kPotonganAplikasi).round();
+    final bersih = harga == null ? null : pendapatanBersih(harga);
+    final diderek = _diderek;
     final siap =
         _foto != null &&
         harga != null &&
@@ -576,10 +643,16 @@ class _FormSelesaiState extends State<_FormSelesai> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Selesaikan Order', style: text.headlineSmall),
+            Text(
+              diderek ? 'Tutup Order' : 'Selesaikan Order',
+              style: text.headlineSmall,
+            ),
             const SizedBox(height: AppSpace.xxs),
             Text(
-              om.order.derek
+              diderek
+                  ? 'Foto kondisi kendaraan wajib, sebagai dasar kenapa '
+                        'kendaraan ini diderek.'
+                  : om.order.derek
                   ? 'Foto kendaraan di tujuan wajib, supaya pelanggan bisa '
                         'melihat buktinya.'
                   : 'Foto hasil kerja wajib, supaya pelanggan bisa melihat '
@@ -607,7 +680,12 @@ class _FormSelesaiState extends State<_FormSelesai> {
                         children: [
                           Icon(AppIcons.camera, size: 32, color: p.navy),
                           const SizedBox(height: AppSpace.xs),
-                          Text('Foto Bukti Pekerjaan', style: text.titleSmall),
+                          Text(
+                            diderek
+                                ? 'Foto Kondisi Kendaraan'
+                                : 'Foto Bukti Pekerjaan',
+                            style: text.titleSmall,
+                          ),
                           Text(
                             'Wajib',
                             style: text.bodySmall?.copyWith(
@@ -620,22 +698,29 @@ class _FormSelesaiState extends State<_FormSelesai> {
               ),
             ),
             const SizedBox(height: AppSpace.md),
-            TextField(
-              controller: _harga,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'Harga final (Rp)',
-                helperText: _servis
-                    ? 'Termasuk jasa, suku cadang, dan biaya kunjungan.'
-                    : om.order.derek
-                    ? 'Tarif dasar dan jarak antar.'
-                    : 'Termasuk jasa, suku cadang, dan biaya jarak.',
+            if (diderek)
+              _BarisInfo(
+                ikon: AppIcons.receipt,
+                label: 'Biaya cek (tetap)',
+                nilai: formatRupiah(om.order.biayaCek),
+              )
+            else
+              TextField(
+                controller: _harga,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Harga final (Rp)',
+                  helperText: _servis
+                      ? 'Termasuk jasa, suku cadang, dan biaya kunjungan.'
+                      : om.order.derek
+                      ? 'Tarif dasar dan jarak antar.'
+                      : 'Termasuk jasa, suku cadang, dan biaya jarak.',
+                ),
               ),
-            ),
             // Derek tidak menyervis kendaraan, jadi odometer tidak ditanyakan.
-            if (!om.order.derek) ...[
+            if (!om.order.derek && !diderek) ...[
               const SizedBox(height: AppSpace.sm),
               TextField(
                 controller: _odometer,
@@ -669,7 +754,7 @@ class _FormSelesaiState extends State<_FormSelesai> {
             ],
             const SizedBox(height: AppSpace.md),
             PrimaryButton(
-              label: 'Selesaikan Order',
+              label: diderek ? 'Tutup Order' : 'Selesaikan Order',
               icon: AppIcons.checkCircle,
               isLoading: om.memproses,
               loadingLabel: 'Mengunggah…',

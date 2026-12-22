@@ -97,6 +97,7 @@ class OrderService {
       'distance_km': p.estimasi.jarakKm,
       'estimated_price': p.estimasi.total,
       'payment_method': metode.name,
+      'escalated_from_order_id': p.asalOrderId,
     }, null);
     return hasil.order;
   }
@@ -144,6 +145,7 @@ class OrderService {
       'distance_km': lama.distanceKm,
       'estimated_price': lama.estimatedPrice,
       'payment_method': (lama.paymentMethod ?? PaymentMethod.cash).name,
+      'escalated_from_order_id': lama.asalDerekId,
     }, foto);
   }
 
@@ -360,6 +362,49 @@ class OrderService {
       },
     );
     return Order.fromMap(Map<String, dynamic>.from(baris as Map));
+  }
+
+  /// RPC request_towing: montir menyarankan derek, menunggu jawaban pelanggan.
+  Future<Order> sarankanDerek(
+    String orderId, {
+    required String alasan,
+    required LatLng tujuan,
+    String? alamatTujuan,
+  }) async {
+    final baris = await _client.rpc(
+      'request_towing',
+      params: {
+        'p_order_id': orderId,
+        'p_reason': alasan,
+        'p_lat': tujuan.latitude,
+        'p_lng': tujuan.longitude,
+        'p_address': alamatTujuan,
+      },
+    );
+    return Order.fromMap(Map<String, dynamic>.from(baris as Map));
+  }
+
+  /// RPC respond_towing: pelanggan setuju/menolak, atau montir menarik
+  /// sarannya kembali (setuju = false).
+  Future<Order> jawabDerek(String orderId, {required bool setuju}) async {
+    final baris = await _client.rpc(
+      'respond_towing',
+      params: {'p_order_id': orderId, 'p_agree': setuju},
+    );
+    return Order.fromMap(Map<String, dynamic>.from(baris as Map));
+  }
+
+  /// Pesanan Derek lanjutan dari order montir [orderId] yang tidak batal.
+  Future<Order?> derekLanjutan(String orderId) async {
+    final baris = await _client
+        .from('orders')
+        .select(_kolom)
+        .eq('escalated_from_order_id', orderId)
+        .neq('status', 'cancelled')
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    return baris == null ? null : Order.fromMap(baris);
   }
 
   /// Mengunggah foto bukti pekerjaan. Nama file unik supaya tidak perlu

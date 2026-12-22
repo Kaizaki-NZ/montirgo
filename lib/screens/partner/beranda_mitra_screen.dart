@@ -250,12 +250,19 @@ class _KartuOrderAktif extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('Order Aktif', style: text.titleMedium),
-              const Spacer(),
-              StatusChip(label: order.labelStatus, tone: ChipTone.navy),
-            ],
+          // Wrap: chip turun ke baris baru bila layar sempit.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xxs,
+              children: [
+                Text('Order Aktif', style: text.titleMedium),
+                StatusChip(label: order.labelStatus, tone: ChipTone.navy),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpace.xs),
           Text(order.judul, style: text.titleSmall),

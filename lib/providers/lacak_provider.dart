@@ -30,12 +30,12 @@ class LacakProvider extends ChangeNotifier {
 
   Order _order;
   LatLng? _posisiMitra;
-  bool _membatalkan = false;
+  bool _memproses = false;
   String? _galat;
 
   Order get order => _order;
   LatLng? get posisiMitra => _posisiMitra;
-  bool get membatalkan => _membatalkan;
+  bool get memproses => _memproses;
   String? get galat => _galat;
 
   /// Estimasi menit tiba: jarak jalan ÷ 25 km/jam (kecepatan kota), min 1.
@@ -62,8 +62,8 @@ class LacakProvider extends ChangeNotifier {
   void _terima(Order masuk) {
     final lama = _order;
     _order = masuk.lengkapiDari(lama);
+    _pemberitahu.beriTahu(_order);
     if (lama.status != _order.status) {
-      _pemberitahu.beriTahu(_order);
       // Mitra berganti (dibatalkan mitra lalu diterima mitra lain).
       if (_order.partnerId != lama.partnerId) _muatUlang();
     }
@@ -74,35 +74,39 @@ class LacakProvider extends ChangeNotifier {
   /// `no_partner` tanpa biaya. Gagal (mis. jam HP lebih cepat dari server)
   /// dibiarkan; pemanggil mencoba lagi nanti.
   Future<void> batalkanBilaKedaluwarsa() async {
-    if (_membatalkan || !_order.kedaluwarsa(clock.now())) return;
-    _membatalkan = true;
+    if (_memproses || !_order.kedaluwarsa(clock.now())) return;
+    _memproses = true;
     try {
       _order = (await _pesanan.batalkan(_order.id)).lengkapiDari(_order);
       _pemberitahu.catat(_order);
     } catch (_) {
     } finally {
-      _membatalkan = false;
+      _memproses = false;
       notifyListeners();
     }
   }
 
   /// Pelanggan membatalkan (hanya sebelum dikerjakan, alasan wajib).
-  Future<bool> batalkan(String alasan) async {
-    _membatalkan = true;
+  Future<bool> batalkan(String alasan) =>
+      _jalankan(() => _pesanan.batalkan(_order.id, catatan: alasan));
+
+  /// Menjawab saran derek dari montir (layar 28).
+  Future<bool> jawabDerek({required bool setuju}) =>
+      _jalankan(() => _pesanan.jawabDerek(_order.id, setuju: setuju));
+
+  Future<bool> _jalankan(Future<Order> Function() aksi) async {
+    _memproses = true;
     _galat = null;
     notifyListeners();
     try {
-      _order = (await _pesanan.batalkan(
-        _order.id,
-        catatan: alasan,
-      )).lengkapiDari(_order);
+      _order = (await aksi()).lengkapiDari(_order);
       _pemberitahu.catat(_order);
       return true;
     } catch (e) {
       _galat = pesanError(e);
       return false;
     } finally {
-      _membatalkan = false;
+      _memproses = false;
       notifyListeners();
     }
   }

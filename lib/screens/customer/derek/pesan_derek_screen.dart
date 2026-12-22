@@ -229,6 +229,14 @@ class _FormState extends State<_Form> {
                   ],
                 ),
               ),
+              if (form.lanjutanMontir) ...[
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  'Lokasi dan tujuan diisi dari saran montir. Kamu masih bisa '
+                  'mengubahnya.',
+                  style: text.bodySmall,
+                ),
+              ],
               if (form.tujuanTerlaluDekat) ...[
                 const SizedBox(height: AppSpace.sm),
                 const ErrorBanner(

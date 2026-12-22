@@ -13,19 +13,23 @@ class PemberitahuStatus {
   PemberitahuStatus(this._notifikasi);
 
   final NotificationService _notifikasi;
-  final _terakhir = <String, OrderStatus>{};
+  final _terakhir = <String, (OrderStatus, bool)>{};
 
   /// Mencatat status yang sudah diketahui pelanggan (mis. ia sendiri yang
   /// membatalkan), tanpa notifikasi.
-  void catat(Order o) => _terakhir[o.id] = o.status;
+  void catat(Order o) => _terakhir[o.id] = (o.status, o.menungguJawabanDerek);
 
   void beriTahu(Order o) {
-    if (_terakhir[o.id] == o.status) return;
+    final lama = _terakhir[o.id];
     catat(o);
+    final saranBaru = o.menungguJawabanDerek && lama?.$2 != true;
+    if (lama?.$1 == o.status && !saranBaru) return;
     HapticFeedback.mediumImpact();
     _notifikasi.tampilkan(
       id: o.id.hashCode,
-      judul: o.labelStatus,
+      judul: o.menungguJawabanDerek
+          ? 'Montir menyarankan derek'
+          : o.labelStatus,
       isi: _isi(o),
     );
   }
@@ -43,10 +47,16 @@ class PemberitahuStatus {
       OrderStatus.onTheWay => '$mitra sedang menuju lokasimu.',
       OrderStatus.inProgress when o.derek =>
         'Kendaraanmu sudah dimuat dan sedang diantar.',
+      OrderStatus.inProgress when o.menungguJawabanDerek =>
+        'Kendaraanmu perlu dibawa ke bengkel. Lihat biayanya, lalu setujui '
+            'atau tolak.',
       OrderStatus.inProgress => 'Montir sudah sampai dan mulai mengerjakan.',
       OrderStatus.completed when o.kekurangan > 0 =>
         'Pekerjaan selesai. Ada kekurangan ${formatRupiah(o.kekurangan)} '
             'yang perlu dibayar.',
+      OrderStatus.completed when o.derekDisetujui =>
+        'Pengecekan montir selesai dengan biaya '
+            '${formatRupiah(o.finalPrice ?? o.biayaCek)}.',
       OrderStatus.completed when o.perluBayar =>
         'Pekerjaan selesai. Cek hasil dan bayar.',
       OrderStatus.completed => 'Pekerjaan selesai. Cek hasil dan beri ulasan.',

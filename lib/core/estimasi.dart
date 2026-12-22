@@ -2,7 +2,18 @@
 /// diisi mitra saat pekerjaan selesai.
 library;
 
+import 'package:latlong2/latlong.dart';
+
 import 'constants.dart';
+import 'geo.dart';
+
+/// Pendapatan bersih mitra (90%) dari satu harga.
+int pendapatanBersih(int harga) => harga - (harga * kPotonganAplikasi).round();
+
+/// Biaya montir datang & mengecek kendaraan yang akhirnya diderek:
+/// Rp25.000 + Rp3.000 per km (dibulatkan ke atas).
+int biayaCekMontir(double? jarakKm) =>
+    kBiayaDiagnosaDasar + kTarifDaruratPerKm * (jarakKm ?? 0).ceil();
 
 /// Servis Berkala: harga paket + biaya kunjungan tetap.
 int estimasiServisBerkala(int hargaPaket) =>
@@ -39,6 +50,23 @@ class EstimasiDerek {
     required this.tarifPerKm,
     required double jarakKm,
   }) : jarakKm = (jarakKm * 10).round() / 10;
+
+  /// Dari dua titik di peta (garis lurus × faktor jalan).
+  EstimasiDerek.antara(
+    LatLng dari,
+    LatLng ke, {
+    required int tarifDasar,
+    required int tarifPerKm,
+  }) : this(
+         tarifDasar: tarifDasar,
+         tarifPerKm: tarifPerKm,
+         jarakKm: estimasiJarakJalanKm(
+           dari.latitude,
+           dari.longitude,
+           ke.latitude,
+           ke.longitude,
+         ),
+       );
 
   final int tarifDasar;
   final int tarifPerKm;

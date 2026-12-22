@@ -164,6 +164,8 @@ Catatan layar baru (17 Des 2026):
     Berkala untuk nanti". Tombol "Perluas Radius" dihapus (radius milik mitra, bukan pelanggan).
   - 28 Konfirmasi Derek: rincian biaya cek montir Rp31.000 (Rp25.000 + jarak) + estimasi derek Rp196.500 = Rp227.500;
     tombol kedua "Tolak, Lanjut Diperbaiki di Tempat"; catatan biaya cek tetap dibayar.
+  - 19 Butuh Derek: alasan (Mesin rusak berat / Butuh alat bengkel / Kecelakaan) + tujuan di peta; tombol "Sarankan ke
+    Pelanggan" (derek belum dipanggil sebelum pelanggan setuju); tampilkan estimasi derek dan biaya cek untuk montir.
   - 8 Beranda Mitra: switch oranye, judul kartu navy (bukan merah), "Estimasi pendapatanmu Rp45.000 – Rp108.000"
     paling menonjol + "Sudah dipotong biaya aplikasi 10%", keterangan "Order otomatis ditolak bila waktu habis".
   - 27 Beranda Mitra Offline: state kosong menjelaskan akibat offline + tombol "Mulai Terima Order".

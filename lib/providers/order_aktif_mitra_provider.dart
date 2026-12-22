@@ -67,6 +67,13 @@ class OrderAktifMitraProvider extends ChangeNotifier {
       _order.status == OrderStatus.onTheWay ||
       (_order.derek && _order.status == OrderStatus.inProgress);
 
+  /// Kendaraan sedang dikerjakan dan belum ada saran derek yang berjalan.
+  bool get bisaSarankanDerek =>
+      _order.status == OrderStatus.inProgress &&
+      !_order.derek &&
+      !_order.menungguJawabanDerek &&
+      !_order.derekDisetujui;
+
   /// Pelanggan membatalkan saat mitra masih di jalan.
   bool get dibatalkanPelanggan =>
       _order.status == OrderStatus.cancelled &&
@@ -78,6 +85,8 @@ class OrderAktifMitraProvider extends ChangeNotifier {
     OrderStatus.onTheWay when _order.derek => 'Sudah Dimuat, Antar ke Tujuan',
     OrderStatus.onTheWay => 'Sudah Sampai, Mulai Kerjakan',
     OrderStatus.inProgress when _order.derek => 'Sudah Sampai Tujuan',
+    OrderStatus.inProgress when _order.menungguJawabanDerek => null,
+    OrderStatus.inProgress when _order.derekDisetujui => 'Foto & Tutup Order',
     OrderStatus.inProgress => 'Selesai',
     _ => null,
   };
@@ -92,6 +101,13 @@ class OrderAktifMitraProvider extends ChangeNotifier {
       'Setelah sampai, tekan "Sudah Sampai, Mulai Kerjakan".',
     OrderStatus.inProgress when _order.derek =>
       'Antar kendaraan ke tujuan, lalu foto dan isi harga final.',
+    OrderStatus.inProgress when _order.menungguJawabanDerek =>
+      'Tunggu jawaban pelanggan. Kamu diberi tahu begitu ia menjawab.',
+    OrderStatus.inProgress when _order.derekDisetujui =>
+      'Pelanggan setuju. Foto kondisi kendaraan, lalu tutup order.',
+    OrderStatus.inProgress when _order.derekDitolak =>
+      'Pelanggan memilih tanpa derek. Kerjakan yang bisa di tempat, lalu '
+          'foto dan isi harga final.',
     OrderStatus.inProgress =>
       'Setelah beres, foto hasil kerja dan isi harga final.',
     OrderStatus.completed => 'Order selesai. Pendapatan masuk ke riwayatmu.',
@@ -100,6 +116,7 @@ class OrderAktifMitraProvider extends ChangeNotifier {
 
   void _terima(Order masuk) {
     final lama = _order.status;
+    final menunggu = _order.menungguJawabanDerek;
     _order = masuk.lengkapiDari(_order);
     if (lama != _order.status && dibatalkanPelanggan) {
       _hentikanKirim();
@@ -108,6 +125,16 @@ class OrderAktifMitraProvider extends ChangeNotifier {
         id: _order.id.hashCode,
         judul: 'Order dibatalkan pelanggan',
         isi: _order.cancelNote ?? 'Pelanggan membatalkan order ini.',
+      );
+    }
+    if (menunggu && (_order.derekDisetujui || _order.derekDitolak)) {
+      HapticFeedback.mediumImpact();
+      _notifikasi.tampilkan(
+        id: _order.id.hashCode,
+        judul: _order.derekDisetujui
+            ? 'Pelanggan setuju diderek'
+            : 'Pelanggan menolak derek',
+        isi: langkahBerikutnya,
       );
     }
     notifyListeners();
@@ -148,6 +175,25 @@ class OrderAktifMitraProvider extends ChangeNotifier {
       );
     });
   }
+
+  /// Kendaraan tidak bisa diperbaiki di tempat: pelanggan diminta menyetujui
+  /// derek ke [tujuan].
+  Future<bool> sarankanDerek({
+    required String alasan,
+    required LatLng tujuan,
+    String? alamatTujuan,
+  }) => _jalankan(
+    () => _pesanan.sarankanDerek(
+      _order.id,
+      alasan: alasan,
+      tujuan: tujuan,
+      alamatTujuan: alamatTujuan,
+    ),
+  );
+
+  /// Menarik saran derek selama pelanggan belum menjawab.
+  Future<bool> tarikSaranDerek() =>
+      _jalankan(() => _pesanan.jawabDerek(_order.id, setuju: false));
 
   /// Mitra membatalkan (wajib alasan). Order Darurat kembali dicarikan
   /// mitra lain oleh database; Servis Berkala dibatalkan dan pelanggan

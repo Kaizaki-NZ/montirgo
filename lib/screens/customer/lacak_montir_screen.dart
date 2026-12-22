@@ -15,12 +15,15 @@ import '../../services/order_service.dart';
 import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/kartu_lanjut_derek.dart';
 import '../../widgets/kartu_mitra.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/tahapan_status.dart';
 import 'bayar_ulasan_screen.dart';
 import 'darurat/mencari_montir_screen.dart';
+import 'derek/konfirmasi_derek_screen.dart';
+import 'derek/pesan_derek_screen.dart';
 import 'servis/pilih_cara_servis_screen.dart';
 
 /// Lacak Montir (layar 5): posisi montir live di peta dan status
@@ -73,6 +76,25 @@ class _IsiState extends State<_Isi> {
     });
   }
 
+  /// Setuju diderek: langsung ke form Pesan Derek dengan tujuan saran montir.
+  /// Montir menutup ordernya sendiri setelah memfoto kendaraan.
+  Future<void> _setujuDerek(LacakProvider lacak) async {
+    final berhasil = await lacak.jawabDerek(setuju: true);
+    if (!berhasil || !mounted || _pindah) return;
+    _pindah = true;
+    final o = lacak.order;
+    context.read<PesananAktifProvider>().perbarui(o);
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => PesanDerekScreen(
+          lokasi: o.titikJemput,
+          alamat: o.pickupAddress,
+          lama: o,
+        ),
+      ),
+    );
+  }
+
   Future<void> _batalkan(LacakProvider lacak) async {
     final alasan = await tampilkanDialogBatal(
       context,
@@ -96,6 +118,13 @@ class _IsiState extends State<_Isi> {
     _ikutiStatus(o);
 
     if (o.status == OrderStatus.cancelled) return _Dibatalkan(order: o);
+    if (o.menungguJawabanDerek) {
+      return KonfirmasiDerekScreen(
+        lacak: lacak,
+        onSetuju: () => _setujuDerek(lacak),
+        onTolak: () => lacak.jawabDerek(setuju: false),
+      );
+    }
 
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
@@ -199,7 +228,7 @@ class _IsiState extends State<_Isi> {
                               ),
                             ),
                             Text(
-                              'Estimasi ${formatRupiah(o.estimatedPrice ?? 0)}'
+                              '${o.derekDisetujui ? 'Biaya cek ${formatRupiah(o.biayaCek)}' : 'Estimasi ${formatRupiah(o.estimatedPrice ?? 0)}'}'
                               '${o.paymentMethod == null ? '' : ' • ${o.paymentMethod!.label}'}',
                               style: text.titleSmall?.copyWith(
                                 fontFeatures: const [
@@ -219,6 +248,10 @@ class _IsiState extends State<_Isi> {
                             ),
                           ),
                         ],
+                        if (o.derekDisetujui) ...[
+                          const SizedBox(height: AppSpace.md),
+                          KartuLanjutDerek(order: o, gantiLayar: true),
+                        ],
                         if (lacak.galat != null) ...[
                           const SizedBox(height: AppSpace.sm),
                           ErrorBanner(pesan: lacak.galat!),
@@ -233,7 +266,7 @@ class _IsiState extends State<_Isi> {
                                 AppSpace.touchTarget,
                               ),
                             ),
-                            onPressed: lacak.membatalkan
+                            onPressed: lacak.memproses
                                 ? null
                                 : () => _batalkan(lacak),
                             child: const Text('Batalkan Pesanan'),
@@ -259,6 +292,8 @@ class _IsiState extends State<_Isi> {
           : '${lacak.order.sebutanMitra} tiba ±${formatMenit(lacak.estimasiMenit!)}',
     OrderStatus.inProgress when lacak.order.derek =>
       'Kendaraanmu sedang diantar',
+    OrderStatus.inProgress when lacak.order.derekDisetujui =>
+      'Kamu setuju diderek',
     OrderStatus.inProgress => 'Montir sedang mengerjakan',
     _ => lacak.order.labelStatus,
   };
@@ -268,6 +303,12 @@ class _IsiState extends State<_Isi> {
       'Posisi ${o.sebutanMitra.toLowerCase()} muncul di peta setelah ia berangkat.',
     OrderStatus.onTheWay =>
       'Estimasi dari jarak garis lurus × 1,3; waktu sebenarnya bisa berbeda.',
+    OrderStatus.inProgress when o.derekDisetujui =>
+      'Montir memfoto kondisi kendaraan, lalu menutup pengecekannya. '
+          '${o.kalimatBiayaCek}',
+    OrderStatus.inProgress when o.derekDitolak =>
+      'Kamu memilih tanpa derek. Montir melanjutkan di tempat. '
+          '${o.kalimatBayarBerjalan}',
     OrderStatus.inProgress =>
       'Pesanan tidak bisa dibatalkan lagi. ${o.kalimatBayarBerjalan}',
     _ => '',

@@ -655,6 +655,104 @@ select pg_temp.cek(
    from public.pay_order(pg_temp.id('digital2'), 'cash')),
   'order lama yang belum dibayar tetap bisa dilunasi');
 
+
+-- -----------------------------------------------------------------------------
+-- Eskalasi ke derek: mitra menyarankan, pelanggan menjawab
+-- -----------------------------------------------------------------------------
+create function pg_temp.sarankan(p_order text) returns public.orders language sql as $$
+  select public.request_towing(pg_temp.id(p_order), 'Mesin rusak berat', -7.76, 110.38, 'Bengkel Joko');
+$$;
+
+-- Order digital Rp31.000 (jarak 1,6 km -> biaya cek 25.000 + 3.000 x 2 = Rp31.000).
+select pg_temp.buat_digital('naik1');
+select pg_temp.masuk('budi');
+select public.accept_order(pg_temp.id('naik1'));
+select pg_temp.harus_gagal($$select pg_temp.sarankan('naik1')$$,
+  'sedang dikerjakan', 'derek belum bisa disarankan sebelum kendaraan dikerjakan');
+select public.update_order_status(pg_temp.id('naik1'), 'on_the_way');
+select public.update_order_status(pg_temp.id('naik1'), 'in_progress');
+select pg_temp.harus_gagal(
+  format($$select public.request_towing(%L, '  ', -7.76, 110.38)$$, pg_temp.id('naik1')),
+  'Pilih alasan', 'saran derek wajib punya alasan');
+select pg_temp.harus_gagal(
+  format($$select public.request_towing(%L, 'Kecelakaan', null, null)$$, pg_temp.id('naik1')),
+  'Pilih tujuan', 'saran derek wajib punya tujuan');
+select pg_temp.masuk('slamet');
+select pg_temp.harus_gagal($$select pg_temp.sarankan('naik1')$$,
+  'tidak ditemukan', 'mitra lain tidak bisa menyarankan derek');
+
+select pg_temp.masuk('budi');
+select pg_temp.cek(
+  (select needs_towing and towing_answered_at is null and towing_address = 'Bengkel Joko'
+   from pg_temp.sarankan('naik1')),
+  'mitra menyarankan derek: menunggu jawaban pelanggan');
+select pg_temp.harus_gagal($$select pg_temp.sarankan('naik1')$$,
+  'sudah disarankan', 'saran derek tidak bisa dikirim dua kali');
+select pg_temp.harus_gagal(
+  format($$select public.respond_towing(%L, true)$$, pg_temp.id('naik1')),
+  'Hanya pelanggan', 'mitra tidak bisa menyetujui sarannya sendiri');
+select pg_temp.harus_gagal(
+  format($$select public.update_order_status(%L, 'completed', 31000, 'x/bukti.jpg')$$, pg_temp.id('naik1')),
+  'Tunggu jawaban', 'order tidak bisa ditutup sebelum pelanggan menjawab');
+select pg_temp.cek(
+  (select not needs_towing and towing_answered_at is null
+   from public.respond_towing(pg_temp.id('naik1'), false)),
+  'mitra bisa menarik sarannya kembali');
+
+select pg_temp.sarankan('naik1');
+select pg_temp.masuk('sari');
+select pg_temp.harus_gagal(
+  format($$select public.respond_towing(%L, true)$$, pg_temp.id('naik1')),
+  'tidak ditemukan', 'pelanggan lain tidak bisa menjawab');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select not needs_towing and towing_answered_at is not null
+   from public.respond_towing(pg_temp.id('naik1'), false)),
+  'pelanggan menolak: order dilanjutkan seperti biasa');
+select pg_temp.harus_gagal(
+  format($$select public.respond_towing(%L, true)$$, pg_temp.id('naik1')),
+  'tidak berlaku', 'saran yang sudah dijawab tidak bisa dijawab lagi');
+
+create function pg_temp.derek_dari(p_simpan text, p_asal text) returns void language plpgsql as $$
+begin
+  insert into public.orders (customer_id, service_type, package_id, pickup_lat, pickup_lng,
+                             dropoff_lat, dropoff_lng, distance_km, estimated_price,
+                             escalated_from_order_id, needs_towing, towing_answered_at)
+  values (auth.uid(), 'towing', pg_temp.paket('Derek motor'), -7.7830, 110.3700,
+          -7.76, 110.38, 3.1, 196500, pg_temp.id(p_asal), true, now());
+  perform pg_temp.simpan(p_simpan,
+    (select id from public.orders where escalated_from_order_id = pg_temp.id(p_asal)));
+end;
+$$;
+select pg_temp.harus_gagal($$select pg_temp.derek_dari('derek_naik', 'naik1')$$,
+  'Order asal', 'derek eskalasi ditolak bila belum disetujui');
+
+select pg_temp.masuk('budi');
+select pg_temp.sarankan('naik1');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select needs_towing and towing_answered_at is not null
+   from public.respond_towing(pg_temp.id('naik1'), true)),
+  'pelanggan menyetujui derek');
+select pg_temp.derek_dari('derek_naik', 'naik1');
+select pg_temp.cek(
+  (select status = 'searching' and not needs_towing and towing_answered_at is null
+   from public.orders where id = pg_temp.id('derek_naik')),
+  'derek eskalasi dibuat selagi montir belum menutup ordernya');
+
+select pg_temp.masuk('sari');
+select pg_temp.harus_gagal($$select pg_temp.derek_dari('derek_sari', 'naik1')$$,
+  'Order asal', 'pelanggan lain tidak bisa memakai order ini sebagai asal derek');
+
+select pg_temp.masuk('budi');
+select pg_temp.harus_gagal(
+  format($$select public.update_order_status(%L, 'completed', 90000)$$, pg_temp.id('naik1')),
+  'Foto bukti', 'foto kondisi kendaraan tetap wajib');
+select pg_temp.cek(
+  (select final_price = 31000 and partner_earning = 27900 and payment_status = 'paid'
+   from public.update_order_status(pg_temp.id('naik1'), 'completed', 90000, 'x/bukti.jpg')),
+  'order yang dieskalasi ditagih biaya cek, bukan harga isian mitra');
+
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
 

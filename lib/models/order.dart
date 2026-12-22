@@ -1,6 +1,6 @@
 import 'package:latlong2/latlong.dart';
 
-import '../core/constants.dart';
+import '../core/estimasi.dart';
 import 'profile.dart';
 import 'service_package.dart';
 import 'vehicle.dart';
@@ -91,6 +91,43 @@ enum StatusBayar {
       values.where((s) => s.name == nilai).firstOrNull ?? unpaid;
 }
 
+/// Jawaban pelanggan atas saran derek dari montir.
+enum JawabanDerek { menunggu, disetujui, ditolak }
+
+/// Montir menilai kendaraan tidak bisa diperbaiki di tempat dan menyarankan
+/// derek ke [tujuan]. Null di [Order.saranDerek] bila belum pernah disarankan
+/// atau sarannya ditarik kembali.
+class SaranDerek {
+  const SaranDerek({
+    required this.alasan,
+    required this.jawaban,
+    this.tujuan,
+    this.alamatTujuan,
+  });
+
+  final String alasan;
+  final JawabanDerek jawaban;
+  final LatLng? tujuan;
+  final String? alamatTujuan;
+
+  static SaranDerek? dari(Map<String, dynamic> map) {
+    final perlu = map['needs_towing'] == true;
+    final dijawab = map['towing_answered_at'] != null;
+    if (!perlu && !dijawab) return null;
+    final lat = angkaDb(map['towing_lat']), lng = angkaDb(map['towing_lng']);
+    return SaranDerek(
+      alasan: map['towing_reason'] as String? ?? '-',
+      jawaban: !dijawab
+          ? JawabanDerek.menunggu
+          : perlu
+          ? JawabanDerek.disetujui
+          : JawabanDerek.ditolak,
+      tujuan: lat == null || lng == null ? null : LatLng(lat, lng),
+      alamatTujuan: map['towing_address'] as String?,
+    );
+  }
+}
+
 /// Satu pesanan (tabel orders). Hanya kolom yang dipakai aplikasi.
 class Order {
   const Order({
@@ -125,6 +162,8 @@ class Order {
     this.searchExpiresAt,
     this.cancelReason,
     this.cancelNote,
+    this.saranDerek,
+    this.asalDerekId,
     this.acceptedAt,
     this.completedAt,
     this.relasi = const RelasiOrder(),
@@ -166,6 +205,12 @@ class Order {
   final DateTime? searchExpiresAt;
   final CancelReason? cancelReason;
   final String? cancelNote;
+
+  /// Saran derek dari montir untuk order Darurat / Servis Berkala ini.
+  final SaranDerek? saranDerek;
+
+  /// Order montir yang berlanjut menjadi pesanan Derek ini.
+  final String? asalDerekId;
   final DateTime createdAt;
   final DateTime? acceptedAt;
   final DateTime? completedAt;
@@ -186,6 +231,20 @@ class Order {
   }
 
   bool get derek => serviceType == ServiceType.towing;
+
+  /// Montir menyarankan derek dan pelanggan belum menjawab.
+  bool get menungguJawabanDerek =>
+      status == OrderStatus.inProgress &&
+      saranDerek?.jawaban == JawabanDerek.menunggu;
+
+  /// Pelanggan setuju diderek: order ini ditutup dengan [biayaCek].
+  bool get derekDisetujui => saranDerek?.jawaban == JawabanDerek.disetujui;
+
+  bool get derekDitolak => saranDerek?.jawaban == JawabanDerek.ditolak;
+
+  /// Biaya montir datang & mengecek, ditagih bila kendaraan jadi diderek.
+  /// Sama dengan hitungan database (update_order_status).
+  int get biayaCek => biayaCekMontir(distanceKm);
 
   bool get sudahDibayar => statusBayar == StatusBayar.paid;
 
@@ -263,15 +322,17 @@ class Order {
         !batas.isAfter(sekarang);
   }
 
-  /// Estimasi pendapatan bersih mitra (90%) dari estimasi harga.
-  int? get estimasiPendapatanMitra => estimatedPrice == null
-      ? null
-      : estimatedPrice! - (estimatedPrice! * kPotonganAplikasi).round();
+  /// Estimasi pendapatan bersih mitra (90%) dari estimasi harga, atau dari
+  /// biaya cek bila kendaraan jadi diderek.
+  int? get estimasiPendapatanMitra {
+    final harga = derekDisetujui ? biayaCek : estimatedPrice;
+    return harga == null ? null : pendapatanBersih(harga);
+  }
 
   /// Harga final berbeda > 20% dari estimasi: pelanggan diberi catatan.
   bool get hargaJauhDariEstimasi {
     final est = estimatedPrice, fin = finalPrice;
-    if (est == null || fin == null || est == 0) return false;
+    if (est == null || fin == null || est == 0 || derekDisetujui) return false;
     return (fin - est).abs() / est > 0.2;
   }
 
@@ -313,6 +374,8 @@ class Order {
     searchExpiresAt: searchExpiresAt,
     cancelReason: cancelReason,
     cancelNote: cancelNote,
+    saranDerek: saranDerek,
+    asalDerekId: asalDerekId,
     createdAt: createdAt,
     acceptedAt: acceptedAt,
     completedAt: completedAt,
@@ -364,6 +427,8 @@ class Order {
         _ => null,
       },
       cancelNote: map['cancel_note'] as String?,
+      saranDerek: SaranDerek.dari(map),
+      asalDerekId: map['escalated_from_order_id'] as String?,
       createdAt: _waktu(map['created_at']) ?? DateTime.now(),
       acceptedAt: _waktu(map['accepted_at']),
       completedAt: _waktu(map['completed_at']),

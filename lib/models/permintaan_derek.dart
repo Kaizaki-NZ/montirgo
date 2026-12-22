@@ -14,6 +14,7 @@ class PermintaanDerek {
     this.alamatJemput,
     this.alamatTujuan,
     this.kendaraan,
+    this.asalOrderId,
   });
 
   final LatLng jemput;
@@ -25,4 +26,7 @@ class PermintaanDerek {
   final Vehicle? kendaraan;
   final ServicePackage paket;
   final EstimasiDerek estimasi;
+
+  /// Order montir yang berlanjut ke derek ini (eskalasi).
+  final String? asalOrderId;
 }

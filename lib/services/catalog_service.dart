@@ -1,5 +1,7 @@
+import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/estimasi.dart';
 import '../models/service_package.dart';
 import '../models/vehicle.dart';
 
@@ -22,5 +24,22 @@ class CatalogService {
         .eq('is_active', true)
         .order('base_price', ascending: true); // bawaan supabase-dart: menurun
     return baris.map(ServicePackage.fromMap).toList();
+  }
+}
+
+extension EstimasiKatalog on CatalogService {
+  /// Estimasi biaya derek antara dua titik dengan tarif di katalog.
+  Future<EstimasiDerek> estimasiDerek(
+    VehicleType kendaraan,
+    LatLng dari,
+    LatLng ke,
+  ) async {
+    final tarif = (await paket(ServiceType.towing, kendaraan)).first;
+    return EstimasiDerek.antara(
+      dari,
+      ke,
+      tarifDasar: tarif.basePrice,
+      tarifPerKm: tarif.pricePerKm,
+    );
   }
 }

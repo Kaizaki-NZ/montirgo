@@ -363,10 +363,12 @@ class FakeOrderService implements OrderService {
     String? namaPaket,
     VehicleType? jenis,
     PaymentMethod metode = PaymentMethod.cash,
+    double? jarakKm,
   }) {
     final o = Order(
       id: 'o-${++_nomor}',
       customerId: customerId,
+      distanceKm: jarakKm,
       serviceType: ServiceType.emergency,
       packageId: packageId,
       status: OrderStatus.searching,
@@ -545,8 +547,74 @@ class FakeOrderService implements OrderService {
       jarakKm: p.estimasi.jarakKm,
       harga: p.estimasi.total,
       metode: metode,
+      asalOrderId: p.asalOrderId,
     );
   }
+
+  // ---- Eskalasi ke derek --------------------------------------------------
+
+  Order _pasangSaran(String id, SaranDerek? saran) {
+    final o = pesanan[id]!;
+    final baru = Order.fromMap({
+      ..._keMap(o),
+      'needs_towing': saran != null && saran.jawaban != JawabanDerek.ditolak,
+      'towing_reason': saran?.alasan,
+      'towing_lat': saran?.tujuan?.latitude,
+      'towing_lng': saran?.tujuan?.longitude,
+      'towing_address': saran?.alamatTujuan,
+      'towing_answered_at':
+          saran == null || saran.jawaban == JawabanDerek.menunggu
+          ? null
+          : clock.now().toUtc().toIso8601String(),
+    });
+    pesanan[id] = baru.lengkapiDari(o);
+    _aliran.add(baru);
+    return pesanan[id]!;
+  }
+
+  @override
+  Future<Order> sarankanDerek(
+    String orderId, {
+    required String alasan,
+    required LatLng tujuan,
+    String? alamatTujuan,
+  }) async => _pasangSaran(
+    orderId,
+    SaranDerek(
+      alasan: alasan,
+      jawaban: JawabanDerek.menunggu,
+      tujuan: tujuan,
+      alamatTujuan: alamatTujuan,
+    ),
+  );
+
+  @override
+  Future<Order> jawabDerek(String orderId, {required bool setuju}) async {
+    final s = pesanan[orderId]!.saranDerek;
+    if (s?.jawaban != JawabanDerek.menunggu) {
+      throw const PostgrestException(
+        message: 'Saran derek ini sudah tidak berlaku.',
+        code: '22023',
+      );
+    }
+    if (sebagaiMitra) return _pasangSaran(orderId, null);
+    return _pasangSaran(
+      orderId,
+      SaranDerek(
+        alasan: s!.alasan,
+        jawaban: setuju ? JawabanDerek.disetujui : JawabanDerek.ditolak,
+        tujuan: s.tujuan,
+        alamatTujuan: s.alamatTujuan,
+      ),
+    );
+  }
+
+  @override
+  Future<Order?> derekLanjutan(String orderId) async => pesanan.values
+      .where(
+        (o) => o.asalDerekId == orderId && o.status != OrderStatus.cancelled,
+      )
+      .lastOrNull;
 
   /// Pesanan Derek terbuka (batas 3 menit), hanya untuk mitra derek.
   Order tambahDerek({
@@ -555,6 +623,7 @@ class FakeOrderService implements OrderService {
     double jarakKm = 3.1,
     int harga = 196500,
     PaymentMethod metode = PaymentMethod.cash,
+    String? asalOrderId,
   }) {
     final o = Order(
       id: 'o-${++_nomor}',
@@ -569,6 +638,7 @@ class FakeOrderService implements OrderService {
       dropoffLat: tujuan.latitude,
       dropoffLng: tujuan.longitude,
       dropoffAddress: alamatTujuan,
+      asalDerekId: asalOrderId,
       distanceKm: jarakKm,
       estimatedPrice: harga,
       searchExpiresAt: clock.now().add(const Duration(minutes: 3)),
@@ -651,6 +721,8 @@ class FakeOrderService implements OrderService {
       searchExpiresAt: o.searchExpiresAt,
       cancelReason: alasan,
       cancelNote: catatan,
+      saranDerek: o.saranDerek,
+      asalDerekId: o.asalDerekId,
       createdAt: o.createdAt,
       paymentMethod: o.paymentMethod,
       danaDitahan: o.danaDitahan,
@@ -736,8 +808,10 @@ class FakeOrderService implements OrderService {
     String paketId = 'p-ban-m',
     int harga = 31000,
     PaymentMethod metode = PaymentMethod.cash,
+    double? jarakKm,
   }) {
     final o = _baru(
+      jarakKm: jarakKm,
       customerId: rina.id,
       packageId: paketId,
       lokasi: const LatLng(-7.7960, 110.3700),
@@ -797,6 +871,7 @@ class FakeOrderService implements OrderService {
     'id': o.id,
     'customer_id': o.customerId,
     'partner_id': o.partnerId,
+    'vehicle_id': o.vehicleId,
     'service_type': o.serviceType.name,
     'package_id': o.packageId,
     'status': o.status.nilaiDb,
@@ -826,7 +901,20 @@ class FakeOrderService implements OrderService {
     String? pathBukti,
     int? odometerKm,
   }) async {
-    _ubah(orderId, status, null, null, hargaFinal);
+    final o = pesanan[orderId]!;
+    if (status == OrderStatus.completed && o.menungguJawabanDerek) {
+      throw const PostgrestException(
+        message: 'Tunggu jawaban pelanggan soal derek dulu.',
+        code: '22023',
+      );
+    }
+    _ubah(
+      orderId,
+      status,
+      null,
+      null,
+      o.derekDisetujui ? o.biayaCek : hargaFinal,
+    );
     return pesanan[orderId]!;
   }
 

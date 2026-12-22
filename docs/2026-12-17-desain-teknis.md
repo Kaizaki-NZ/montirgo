@@ -165,6 +165,13 @@ supaya layar admin punya isi.
 - **Eskalasi montir → derek**: mitra di Order Aktif menekan "Butuh Derek" (layar 19) → `orders.needs_towing = true`
   → pelanggan melihat layar 28 Konfirmasi Derek → bila setuju, order montir diselesaikan dan
   pelanggan membuat order towing baru dengan `escalated_from_order_id`. Pelanggan tetap pembuat order, jadi RLS-nya sama.
+  - Keadaannya dibaca dari `needs_towing` + `towing_answered_at`: perlu & belum dijawab = menunggu, perlu & dijawab =
+    disetujui, tidak perlu & dijawab = ditolak. RPC: `request_towing` (mitra, wajib alasan & titik tujuan) dan
+    `respond_towing` (pelanggan setuju/menolak; mitra hanya bisa menarik sarannya). Selama menunggu, order tidak bisa
+    ditutup.
+  - Setelah setuju, pelanggan langsung ke Pesan Derek (tujuan terisi dari saran montir) tanpa menunggu montir menutup
+    ordernya. Bila ia keluar dulu, tombol Pesan Derek tetap ada di layar Lacak dan Pembayaran & Ulasan order montir.
+  - Dana digital order montir: biaya cek diambil dari dana yang ditahan, sisanya kembali. Derek dibayar terpisah.
   - Order montir ditutup oleh **mitra** lewat `update_order_status(..., 'completed')` seperti biasa. Bila
     `needs_towing = true`: `final_price` diisi otomatis **biaya diagnosa** (tetap, Rp25.000 + biaya jarak; angka desain
     sendiri, ditampilkan di layar 28 sebelum pelanggan setuju), dan **foto bukti tetap wajib** (foto kondisi kendaraan
@@ -271,6 +278,8 @@ Perbedaan dari riset: status verifikasi **tidak** disimpan di `partner_applicati
 | `handle_new_user()` | trigger `after insert on auth.users` | buat baris `profiles`; role `admin` **tidak bisa** dipilih dari metadata (dipaksa `customer` bila bukan customer/partner) |
 | `guard_profile_update()` | trigger `before update on profiles` | tolak `is_online = true` bila belum verified; klien tidak boleh mengubah `role`, `verification_status`, `is_probation`, `rating_*` (kecuali admin) |
 | `accept_order(order_id)` | RPC `security definer` | `update orders set partner_id = auth.uid(), status = 'accepted', accepted_at = now() where id = $1 and status = 'searching' and (partner_id is null or partner_id = auth.uid()) and search_expires_at > now() returning *` — cek verified, tipe mitra cocok, batas 3 order/hari saat probation |
+| `request_towing(order_id, reason, lat, lng, address)` | RPC | mitra menyarankan derek saat `in_progress` (bukan order derek) |
+| `respond_towing(order_id, agree)` | RPC | pelanggan setuju/menolak saran derek; mitra hanya bisa menariknya (`agree = false`) |
 | `update_order_status(order_id, new_status, ...)` | RPC | hanya transisi sah: `accepted→on_the_way→in_progress→completed`; `completed` wajib `proof_photo_path` & `final_price` (bila `needs_towing = true`, `final_price` dipaksa biaya diagnosa, lihat 2.4) |
 | `cancel_order(order_id, reason)` | RPC | pelanggan sebelum `in_progress` → `cancelled`. Mitra sebelum `in_progress`, wajib alasan: order `emergency`/`towing` kembali `searching`, `partner_id = null`, `search_expires_at = now() + 3 menit`; order `routine` langsung `cancelled` (`partner_declined`). Juga dipakai mitra pilihan untuk **menolak** order `routine` yang masih `searching` |
 | `pay_order(order_id, method)` | RPC | simulasi pelunasan order `completed` milik pemanggil yang belum lunas: kekurangan dana digital, atau order lama tanpa metode |

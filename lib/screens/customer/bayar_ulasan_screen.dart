@@ -12,6 +12,7 @@ import '../../services/order_service.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/kartu_lanjut_derek.dart';
 import '../../widgets/pilih_metode_bayar.dart';
 import '../../widgets/primary_button.dart';
 
@@ -113,12 +114,23 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
       body: ListView(
         padding: const EdgeInsets.all(AppSpace.pageMargin),
         children: [
-          Text('Pekerjaan selesai', style: text.headlineSmall),
+          Text(
+            o.derekDisetujui ? 'Pengecekan selesai' : 'Pekerjaan selesai',
+            style: text.headlineSmall,
+          ),
           Text(
             '${o.judul}${o.relasi.namaMitra == null ? '' : ' • oleh ${o.relasi.namaMitra}'}',
             style: text.bodyMedium?.copyWith(color: p.textSecondary),
           ),
-          const FieldLabel('Foto Bukti Pekerjaan'),
+          if (o.derekDisetujui) ...[
+            const SizedBox(height: AppSpace.sm),
+            KartuLanjutDerek(order: o),
+          ],
+          FieldLabel(
+            o.derekDisetujui
+                ? 'Foto Kondisi Kendaraan'
+                : 'Foto Bukti Pekerjaan',
+          ),
           FutureBuilder<String?>(
             future: _urlBukti,
             builder: (context, snap) {
@@ -159,7 +171,7 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
           ),
           const SizedBox(height: AppSpace.xxs),
           _Baris(
-            label: 'Total',
+            label: o.derekDisetujui ? 'Biaya cek montir' : 'Total',
             nilai: formatRupiah(o.finalPrice ?? 0),
             tebal: true,
           ),
@@ -332,31 +344,43 @@ class _Terimakasih extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.lg),
-          child: Column(
-            children: [
-              const Spacer(),
-              const IconTile(icon: AppIconsFill.sealCheck),
-              const SizedBox(height: AppSpace.lg),
-              Text('Terima kasih!', style: text.headlineSmall),
-              const SizedBox(height: AppSpace.xs),
-              Text(
-                'Pembayaran ${order.paymentMethod?.label ?? ''} '
-                '${formatRupiah(order.finalPrice ?? 0)} tercatat dan '
-                'ulasanmu membantu pelanggan lain.'
-                '${order.danaKembali > 0 ? ' Sisa dana ${formatRupiah(order.danaKembali)} dikembalikan.' : ''}',
-                textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(color: p.textSecondary),
+        // Tetap di tengah, tetapi bisa digulir bila teks HP diperbesar.
+        child: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.lg),
+                child: Column(
+                  children: [
+                    const Spacer(),
+                    const IconTile(icon: AppIconsFill.sealCheck),
+                    const SizedBox(height: AppSpace.lg),
+                    Text('Terima kasih!', style: text.headlineSmall),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      'Pembayaran ${order.paymentMethod?.label ?? ''} '
+                      '${formatRupiah(order.finalPrice ?? 0)} tercatat dan '
+                      'ulasanmu membantu pelanggan lain.'
+                      '${order.danaKembali > 0 ? ' Sisa dana ${formatRupiah(order.danaKembali)} dikembalikan.' : ''}',
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                    ),
+                    const Spacer(),
+                    if (order.derekDisetujui) ...[
+                      KartuLanjutDerek(order: order),
+                      const SizedBox(height: AppSpace.md),
+                    ],
+                    PrimaryButton(
+                      label: 'Kembali ke Beranda',
+                      onPressed: () =>
+                          Navigator.of(context).popUntil((r) => r.isFirst),
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
-              PrimaryButton(
-                label: 'Kembali ke Beranda',
-                onPressed: () =>
-                    Navigator.of(context).popUntil((r) => r.isFirst),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

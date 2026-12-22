@@ -197,7 +197,7 @@ class _IsiState extends State<_Isi> {
           const SizedBox(height: AppSpace.md),
           OutlinedButton(
             style: OutlinedButton.styleFrom(foregroundColor: p.danger),
-            onPressed: lacak.membatalkan ? null : () => _batalkan(lacak),
+            onPressed: lacak.memproses ? null : () => _batalkan(lacak),
             child: const Text('Batalkan Pesanan'),
           ),
         ],
