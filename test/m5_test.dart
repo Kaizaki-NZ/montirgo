@@ -210,6 +210,36 @@ void main() {
     Finder kolom(String petunjuk) =>
         find.widgetWithText(TextFormField, petunjuk);
 
+    Future<void> pilihMerek(WidgetTester tester, String merek) async {
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(merek).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('merek Lainnya ditulis sendiri; ganti jenis memilih ulang', (
+      tester,
+    ) async {
+      final uji = UjiM5();
+      await bukaAplikasi(tester, uji, rina);
+      await bukaTab(tester, 'Garasi');
+      await tester.tap(find.text('Tambah Kendaraan'));
+      await tester.pumpAndSettle();
+      await pilihMerek(tester, 'Yamaha');
+      await tester.tap(find.text('Mobil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Yamaha'), findsNothing);
+      expect(find.text('Pilih merek'), findsOneWidget);
+
+      await pilihMerek(tester, 'Lainnya');
+      await tester.enterText(kolom('Tulis nama merek'), 'Mazda');
+      await tester.enterText(kolom('Contoh: Avanza'), 'CX-5');
+      await tester.enterText(kolom('Contoh: AB 1234 XY'), 'ab 1 zz');
+      await tester.tap(find.text('Simpan Kendaraan'));
+      await tester.pumpAndSettle();
+      expect(uji.kendaraan.dataTerakhir!.brand, 'Mazda');
+    });
+
     testWidgets('isian kosong ditolak', (tester) async {
       final uji = UjiM5();
       await bukaAplikasi(tester, uji, rina);
@@ -218,9 +248,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan Kendaraan'));
       await tester.pumpAndSettle();
-      expect(find.text('Isi merek kendaraan.'), findsOneWidget);
+      expect(find.text('Pilih merek kendaraan.'), findsOneWidget);
       expect(find.text('Isi model kendaraan.'), findsOneWidget);
-      expect(find.text('Isi plat nomor.'), findsOneWidget);
+      expect(find.text('Isi nomor polisi.'), findsOneWidget);
       expect(uji.kendaraan.dataTerakhir, isNull);
     });
 
@@ -236,19 +266,22 @@ void main() {
 
       await tester.tap(find.text('Mobil'));
       await tester.pump();
-      await tester.enterText(kolom('Contoh: Toyota'), 'Toyota');
+      await pilihMerek(tester, 'Toyota');
       await tester.enterText(kolom('Contoh: Avanza'), 'Avanza');
-      await tester.enterText(kolom('2022'), '1900');
-      await tester.enterText(kolom('AB 1234 XY'), ' ab 5678  cd ');
+      await tester.enterText(kolom('Contoh: 2021'), '1900');
+      await tester.enterText(kolom('Contoh: AB 1234 XY'), ' ab 5678  cd ');
       await tester.tap(find.byType(Switch).first);
       await tester.tap(find.byType(Switch).last);
       await tester.pumpAndSettle();
-      await tester.enterText(kolom('4'), '4');
+      await tester.tap(find.byTooltip('Tambah total servis gratis'));
+      await tester.tap(find.byTooltip('Tambah sudah dipakai'));
+      await tester.pump();
+      expect(find.textContaining('Sisa: 4 servis'), findsOneWidget);
       await tester.tap(find.text('Simpan Kendaraan'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Isi tahun antara 1980'), findsOneWidget);
 
-      await tester.enterText(kolom('2022'), '2024');
+      await tester.enterText(kolom('Contoh: 2021'), '2024');
       await tester.tap(find.text('Simpan Kendaraan'));
       await tester.pumpAndSettle();
 
@@ -256,7 +289,8 @@ void main() {
       expect(data.type, VehicleType.mobil);
       expect(data.plateNumber, 'AB 5678 CD');
       expect(data.year, 2024);
-      expect(data.freeServiceTotal, 4);
+      expect(data.freeServiceTotal, 5);
+      expect(data.freeServiceUsed, 1);
       expect(data.freeServiceMaxKm, isNull);
       // Kembali ke Garasi: hanya satu kendaraan utama.
       expect(find.text('Garasi Saya'), findsOneWidget);
@@ -278,11 +312,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ubah Kendaraan'), findsOneWidget);
       expect(find.text('AB 5678 CD'), findsWidgets);
-      await tester.tap(find.byType(Switch).last);
+      await tester.tap(find.text('Punya jatah servis gratis dari dealer?'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan Perubahan'));
       await tester.pumpAndSettle();
+      expect(uji.kendaraan.dataTerakhir!.brand, 'Toyota');
       expect(uji.kendaraan.dataTerakhir!.freeServiceTotal, isNull);
+      expect(uji.kendaraan.dataTerakhir!.freeServiceUsed, 0);
       expect(find.textContaining('Servis gratis'), findsNothing);
     });
   });
@@ -505,6 +541,34 @@ void main() {
       await bukaTab(tester, 'Pendapatan');
       expect(tester.takeException(), isNull);
       expect(find.text('Rp1.840.000'), findsOneWidget);
+    });
+  });
+
+  group('Akun', () {
+    testWidgets('pelanggan: profil, menu, dan Pengaturan tema', (tester) async {
+      await bukaAplikasi(tester, UjiM5(), rina);
+      await bukaTab(tester, 'Akun');
+      expect(find.text('RW'), findsOneWidget);
+      expect(find.text('Metode Pembayaran'), findsOneWidget);
+      expect(find.text('versi 1.0.0'), findsOneWidget);
+      await tester.tap(find.text('Tema dan izin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tema Aplikasi'), findsOneWidget);
+      await tester.tap(find.text('Gelap'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
+    });
+
+    testWidgets('mitra: radius, jenis kendaraan, dan rating', (tester) async {
+      await bukaAplikasi(tester, UjiM5(), budi);
+      await bukaTab(tester, 'Akun');
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('10 km'), findsOneWidget);
+      expect(find.text('Motor, Mobil'), findsOneWidget);
+      expect(find.text('Alamat Tersimpan'), findsNothing);
     });
   });
 }

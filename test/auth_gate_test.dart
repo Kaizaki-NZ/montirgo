@@ -194,6 +194,13 @@ void main() {
     await jalankan(tester, userIdAwal: rina.id);
     await tester.tap(find.text('Akun').last);
     await tester.pumpAndSettle();
+    // Tombol Keluar ada di bawah menu Akun: gulir dulu di layar pendek.
+    await tester.scrollUntilVisible(
+      find.widgetWithText(OutlinedButton, 'Keluar'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Keluar dari akun?'), findsOneWidget);
