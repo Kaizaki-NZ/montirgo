@@ -23,7 +23,8 @@ import '../../../widgets/error_banner.dart';
 import '../../../widgets/field_label.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../widgets/rincian_estimasi.dart';
-import '../../../widgets/segera_hadir.dart';
+import '../../../widgets/pilih_jenis_kendaraan.dart';
+import '../garasi/tambah_kendaraan_screen.dart';
 import '../pilih_lokasi_screen.dart';
 import 'mencari_montir_screen.dart';
 
@@ -190,7 +191,10 @@ class _FormState extends State<_Form> {
         children: [
           _KartuLokasi(alamat: form.alamat, onUbah: _ubahLokasi),
           const FieldLabel('Jenis Kendaraan'),
-          _PilihJenis(form: form),
+          PilihJenisKendaraan(
+            dipilih: form.jenisKendaraan,
+            onPilih: form.pilihJenis,
+          ),
           _PilihKendaraan(form: form),
           const FieldLabel('Pilih Keluhan'),
           Wrap(
@@ -318,78 +322,6 @@ class _KartuLokasi extends StatelessWidget {
   }
 }
 
-/// Saklar Motor/Mobil: wadah abu-abu, pilihan aktif berupa tombol putih.
-class _PilihJenis extends StatelessWidget {
-  const _PilihJenis({required this.form});
-
-  final DaruratProvider form;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpace.xxs),
-      decoration: BoxDecoration(
-        color: p.surfaceSubtle,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: p.border),
-      ),
-      child: Row(
-        children: [
-          for (final jenis in VehicleType.values) ...[
-            if (jenis != VehicleType.values.first)
-              const SizedBox(width: AppSpace.xxs),
-            Expanded(
-              child: Builder(
-                builder: (context) {
-                  final aktif = form.jenisKendaraan == jenis;
-                  return Semantics(
-                    selected: aktif,
-                    button: true,
-                    child: Material(
-                      color: aktif ? p.surface : Colors.transparent,
-                      elevation: aktif ? 1 : 0,
-                      shadowColor: const Color(0x220F172A),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      child: InkWell(
-                        onTap: () => form.pilihJenis(jenis),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        child: SizedBox(
-                          height: AppSpace.touchTarget,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                jenis == VehicleType.motor
-                                    ? AppIcons.motorcycle
-                                    : AppIcons.car,
-                                size: 20,
-                                color: aktif ? p.brand : p.textSecondary,
-                              ),
-                              const SizedBox(width: AppSpace.xs),
-                              Text(
-                                jenis.label,
-                                style: text.titleSmall?.copyWith(
-                                  color: aktif ? p.navy : p.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// Kendaraan di Garasi yang sejenis, bila ada: pilih salah satu atau
 /// "Kendaraan lain". Garasi kosong → hanya ajakan menambah kendaraan.
 class _PilihKendaraan extends StatelessWidget {
@@ -415,8 +347,15 @@ class _PilihKendaraan extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () =>
-                  tampilkanSegeraHadir(context, 'Tambah Kendaraan'),
+              onPressed: () async {
+                final baru = await Navigator.of(context).push<Vehicle>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        TambahKendaraanScreen(jenisAwal: form.jenisKendaraan),
+                  ),
+                );
+                if (baru != null) await form.muat();
+              },
               child: const Text('Tambah Kendaraan'),
             ),
           ],
