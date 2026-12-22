@@ -13,10 +13,10 @@ import '../../models/order.dart';
 import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/garasi_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
 import '../../services/order_service.dart';
-import '../../services/vehicle_service.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
@@ -24,6 +24,7 @@ import '../shared/izin_lokasi_screen.dart';
 import 'darurat/darurat_form_screen.dart';
 import 'bayar_ulasan_screen.dart';
 import 'darurat/mencari_montir_screen.dart';
+import 'garasi/tambah_kendaraan_screen.dart';
 import 'lacak_montir_screen.dart';
 import 'pilih_lokasi_screen.dart';
 
@@ -31,7 +32,10 @@ import 'pilih_lokasi_screen.dart';
 /// mengambang, lalu sheet yang bisa ditarik berisi Pesanan Aktif, tiga pintu
 /// layanan, Kendaraan Saya, dan Riwayat Terakhir (ALUR.md 1).
 class BerandaPelangganScreen extends StatefulWidget {
-  const BerandaPelangganScreen({super.key});
+  const BerandaPelangganScreen({super.key, this.onBukaGarasi});
+
+  /// Pindah ke tab Garasi (diisi CustomerShell).
+  final VoidCallback? onBukaGarasi;
 
   @override
   State<BerandaPelangganScreen> createState() => _BerandaPelangganScreenState();
@@ -41,7 +45,6 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
   final _peta = MapController();
   LatLng? _posisiDiPeta;
   LatLng? _mitraDemoDipindahKe;
-  late Future<List<Vehicle>> _garasi;
   late Future<Order?> _riwayat;
 
   @override
@@ -53,12 +56,9 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
     _ambilRingkasan();
   }
 
-  /// Kendaraan utama & riwayat terakhir. Gagal dimuat cukup dianggap kosong:
-  /// bagian ini pelengkap, bukan inti Beranda.
+  /// Riwayat terakhir. Gagal dimuat cukup dianggap kosong: bagian ini
+  /// pelengkap, bukan inti Beranda. Kendaraan datang dari GarasiProvider.
   void _ambilRingkasan() {
-    _garasi = context.read<VehicleService>().milikSaya().catchError(
-      (_) => <Vehicle>[],
-    );
     _riwayat = context.read<OrderService>().riwayatTerakhir().catchError(
       (_) => null,
     );
@@ -68,6 +68,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
   void _segarkan() {
     if (!mounted) return;
     context.read<PesananAktifProvider>().muat();
+    context.read<GarasiProvider>().muat();
     setState(_ambilRingkasan);
   }
 
@@ -260,8 +261,8 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
             snapSizes: const [0.3, 0.6, 0.92],
             builder: (context, gulir) => _IsiSheet(
               gulir: gulir,
-              garasi: _garasi,
               riwayat: _riwayat,
+              onBukaGarasi: widget.onBukaGarasi,
               onDarurat: _darurat,
               onBukaPesanan: _bukaPesanan,
             ),
@@ -440,15 +441,15 @@ class _BannerPeta extends StatelessWidget {
 class _IsiSheet extends StatelessWidget {
   const _IsiSheet({
     required this.gulir,
-    required this.garasi,
     required this.riwayat,
+    required this.onBukaGarasi,
     required this.onDarurat,
     required this.onBukaPesanan,
   });
 
   final ScrollController gulir;
-  final Future<List<Vehicle>> garasi;
   final Future<Order?> riwayat;
+  final VoidCallback? onBukaGarasi;
   final VoidCallback onDarurat;
   final void Function(Order) onBukaPesanan;
 
@@ -533,21 +534,18 @@ class _IsiSheet extends StatelessWidget {
             children: [
               Expanded(child: Text('Kendaraan Saya', style: text.titleLarge)),
               TextButton(
-                onPressed: () => tampilkanSegeraHadir(context, 'Garasi'),
+                onPressed: onBukaGarasi,
                 child: const Text('Garasi'),
               ),
             ],
           ),
-          FutureBuilder<List<Vehicle>>(
-            future: garasi,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
+          Builder(
+            builder: (context) {
+              final garasi = context.watch<GarasiProvider>();
+              if (!garasi.sudahDimuat && garasi.memuat) {
                 return const SizedBox(height: 72);
               }
-              final daftar = snap.data ?? const <Vehicle>[];
-              return _KartuKendaraan(
-                utama: daftar.isEmpty ? null : daftar.first,
-              );
+              return _KartuKendaraan(utama: garasi.utama);
             },
           ),
           const SizedBox(height: AppSpace.md),
@@ -845,8 +843,15 @@ class _KartuKendaraan extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () =>
-                  tampilkanSegeraHadir(context, 'Tambah kendaraan'),
+              onPressed: () async {
+                final garasi = context.read<GarasiProvider>();
+                final baru = await Navigator.of(context).push<Vehicle>(
+                  MaterialPageRoute(
+                    builder: (_) => const TambahKendaraanScreen(),
+                  ),
+                );
+                if (baru != null) await garasi.muat();
+              },
               child: const Text('Tambah'),
             ),
           ],
