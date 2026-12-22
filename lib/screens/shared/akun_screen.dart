@@ -1,86 +1,284 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
+import '../../core/constants.dart';
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/profile.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/baris_menu.dart';
 import '../../widgets/konfirmasi_keluar.dart';
-import 'pratinjau_tema_screen.dart';
+import '../../widgets/segera_hadir.dart';
+import '../../widgets/status_chip.dart';
+import 'pengaturan_screen.dart';
 
-/// Tab Akun (layar 11 pelanggan / 12 mitra), versi M2: identitas akun,
-/// pilihan tema, dan Keluar. Isi lengkap menyusul di M5.
+/// Tab Akun: layar 11 (pelanggan) dan 12 (mitra, header navy).
 class AkunScreen extends StatelessWidget {
   const AkunScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
     final profil = context.watch<AuthProvider>().profile;
     if (profil == null) return const SizedBox.shrink();
+    final mitra = profil.role == UserRole.partner;
 
-    final peran = switch (profil.role) {
-      UserRole.customer => 'Pelanggan',
-      UserRole.partner => 'Mitra ${profil.partnerType?.label ?? ''}'.trim(),
-      UserRole.admin => 'Admin',
-    };
-    final inisial = profil.firstName.isEmpty ? '?' : profil.firstName[0].toUpperCase();
+    void segera(String fitur) => tampilkanSegeraHadir(context, fitur);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Akun')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpace.pageMargin),
-        children: [
-          AppCard(
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: p.brandTint,
-                  child: Text(inisial, style: text.headlineSmall?.copyWith(color: p.primary)),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(profil.fullName, style: text.titleMedium),
-                      Text(peran, style: text.bodySmall),
-                      if (profil.phone != null) Text(profil.phone!, style: text.bodySmall),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final daftar = ListView(
+      padding: const EdgeInsets.all(AppSpace.pageMargin),
+      children: [
+        if (!mitra) ...[
+          _KartuProfil(profil: profil),
           const SizedBox(height: AppSpace.md),
-          AppCard(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const PratinjauTemaScreen()),
+          KelompokMenu(
+            judul: 'Layanan & Pembayaran',
+            isi: [
+              BarisMenu(
+                ikon: AppIcons.mapPin,
+                judul: 'Alamat Tersimpan',
+                onTap: () => segera('Alamat Tersimpan'),
+              ),
+              const BarisMenu(
+                ikon: AppIcons.wallet,
+                judul: 'Metode Pembayaran',
+                keterangan: 'Dipilih saat pekerjaan selesai',
+                nilai: 'Tunai / Digital',
+              ),
+            ],
+          ),
+        ] else
+          KelompokMenu(
+            judul: 'Usaha',
+            isi: [
+              BarisMenu(
+                ikon: AppIcons.mapTrifold,
+                judul: 'Radius Layanan',
+                nilai: '${profil.serviceRadiusKm} km',
+              ),
+              BarisMenu(
+                ikon: AppIcons.motorcycle,
+                judul: 'Jenis Kendaraan Dilayani',
+                nilai: profil.vehicleTypes.map((v) => v.label).join(', '),
+              ),
+              BarisMenu(
+                ikon: AppIcons.star,
+                judul: 'Ulasan Pelanggan',
+                nilai: profil.ratingCount == 0
+                    ? 'Belum ada ulasan'
+                    : '${formatRating(profil.ratingAvg)} dari '
+                          '${profil.ratingCount} ulasan',
+              ),
+              BarisMenu(
+                ikon: AppIcons.wrench,
+                judul: 'Layanan & Tarif',
+                onTap: () => segera('Layanan & Tarif'),
+              ),
+            ],
+          ),
+        KelompokMenu(
+          judul: 'Pengaturan',
+          isi: [
+            BarisMenu(
+              ikon: AppIcons.gearSix,
+              judul: 'Pengaturan',
+              keterangan: 'Tema dan izin',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PengaturanScreen(),
+                ),
+              ),
             ),
-            child: Row(
-              children: [
-                Icon(AppIcons.palette, color: p.navy),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(child: Text('Tema Aplikasi', style: text.titleSmall)),
-                Icon(AppIcons.caretRight, color: p.textSecondary),
-              ],
+          ],
+        ),
+        KelompokMenu(
+          judul: 'Lainnya',
+          isi: [
+            BarisMenu(
+              ikon: AppIcons.info,
+              judul: 'Tentang MontirGo',
+              nilai: 'versi $kVersiAplikasi',
+              onTap: () => showAboutDialog(
+                context: context,
+                applicationName: 'MontirGo',
+                applicationVersion: 'Versi $kVersiAplikasi',
+                children: const [
+                  Text(
+                    'Montir darurat, servis berkala, dan derek dalam satu '
+                    'aplikasi. Peta © OpenStreetMap contributors.',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.xs),
+        OutlinedButton.icon(
+          onPressed: () => konfirmasiKeluar(context),
+          icon: const Icon(AppIcons.signOut),
+          label: const Text('Keluar'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: p.danger,
+            side: BorderSide(color: p.danger),
+          ),
+        ),
+      ],
+    );
+
+    if (!mitra) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Akun')),
+        body: daftar,
+      );
+    }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light, // header navy: ikon status bar terang
+      child: Scaffold(
+        body: Column(
+          children: [
+            _HeaderMitra(profil: profil),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: daftar,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Huruf awal nama (maks. dua): "Rina Wulandari" → "RW".
+String _inisial(String nama) {
+  final kata = nama.trim().split(RegExp(r'\s+')).where((k) => k.isNotEmpty);
+  if (kata.isEmpty) return '?';
+  return kata.take(2).map((k) => k[0].toUpperCase()).join();
+}
+
+class _KartuProfil extends StatelessWidget {
+  const _KartuProfil({required this.profil});
+
+  final Profile profil;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return AppCard(
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: AppPalette.light.navy,
+            child: Text(
+              _inisial(profil.fullName),
+              style: text.titleLarge?.copyWith(color: Colors.white),
             ),
           ),
-          const SizedBox(height: AppSpace.lg),
-          OutlinedButton.icon(
-            onPressed: () => konfirmasiKeluar(context),
-            icon: const Icon(AppIcons.signOut),
-            label: const Text('Keluar'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: p.danger,
-              side: BorderSide(color: p.danger),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(profil.fullName, style: text.titleMedium),
+                if (profil.phone != null)
+                  Text(profil.phone!, style: text.bodySmall),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HeaderMitra extends StatelessWidget {
+  const _HeaderMitra({required this.profil});
+
+  final Profile profil;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final putihRedup = Colors.white.withValues(alpha: 0.8);
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppPalette.light.navy,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppRadius.xl),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.pageMargin,
+            AppSpace.md,
+            AppSpace.pageMargin,
+            AppSpace.lg,
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 32,
+                backgroundColor: Colors.white.withValues(alpha: 0.15),
+                child: Text(
+                  _inisial(profil.fullName),
+                  style: text.headlineSmall?.copyWith(color: Colors.white),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpace.xs,
+                      runSpacing: AppSpace.xxs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          profil.fullName,
+                          style: text.titleMedium?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                        if (profil.partnerType != null)
+                          StatusChip(label: profil.partnerType!.label),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.xxs),
+                    Row(
+                      children: [
+                        Icon(AppIconsFill.star, size: 14, color: p.brand),
+                        const SizedBox(width: AppSpace.xxs),
+                        Flexible(
+                          child: Text(
+                            [
+                              profil.ratingCount == 0
+                                  ? 'Belum ada ulasan'
+                                  : formatRating(profil.ratingAvg),
+                              ?profil.phone,
+                            ].join(' • '),
+                            style: text.bodySmall?.copyWith(color: putihRedup),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

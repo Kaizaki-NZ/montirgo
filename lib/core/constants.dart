@@ -1,6 +1,9 @@
 /// Konstanta aplikasi. Angka tarif adalah desain sendiri (desain teknis bagian 4).
 library;
 
+/// Sama dengan `version` di pubspec.yaml (tanpa nomor build).
+const String kVersiAplikasi = '1.0.0';
+
 /// Tampilkan tombol "Demo Pelanggan / Demo Mitra" di layar Masuk.
 const bool kShowDemoLogin = true;
 
