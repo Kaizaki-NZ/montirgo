@@ -53,6 +53,20 @@ void main() {
       expect(salinan.danaKembali, 0);
     });
 
+    test('pesanan lama tanpa metode tidak disuruh menyiapkan tunai', () {
+      final o = Order.fromMap(const {
+        'id': 'x',
+        'customer_id': 'c',
+        'service_type': 'emergency',
+        'package_id': 'p',
+        'status': 'in_progress',
+        'pickup_lat': -7.79,
+        'pickup_lng': 110.37,
+        'payment_status': 'unpaid',
+      });
+      expect(o.kalimatBayarBerjalan, 'Cara bayar dipilih setelah selesai.');
+    });
+
     test('selesai sesuai estimasi: lunas tanpa sisa', () async {
       final o = await selesai(FakeOrderService(), 31000);
       expect(o.sudahDibayar, isTrue);

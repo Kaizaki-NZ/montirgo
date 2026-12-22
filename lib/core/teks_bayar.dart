@@ -18,7 +18,9 @@ extension TeksBayar on Order {
       : 'Kamu tidak dikenai biaya.';
 
   /// Status bayar selama pesanan berjalan, untuk pelanggan.
-  String get kalimatBayarBerjalan => _digitalDitahan
+  String get kalimatBayarBerjalan => paymentMethod == null
+      ? 'Cara bayar dipilih setelah selesai.'
+      : _digitalDitahan
       ? 'Dana digital ${formatRupiah(danaDitahan!)} ditahan dulu, baru '
             'diteruskan ke $_mitra setelah selesai.'
       : 'Siapkan uang tunai untuk dibayar ke $_mitra setelah selesai.';
