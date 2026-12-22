@@ -22,13 +22,13 @@ Tujuannya satu: **pengguna selalu tahu di mana ia berada, apa langkah berikutnya
 Onboarding (3 slide) → Masuk / Daftar (pilih peran) → Izin Lokasi (saat pertama buka peta)
 → Beranda
    ├─ [Kartu Pesanan Aktif] → Lacak Montir (5) / Lacak Derek / Tiket Dealer (44)
-   ├─ Darurat (4) → Mencari (23) ─┬→ Lacak (5) → Selesai: Bayar & Ulas (6) → Invoice (18)
-   │                              └→ Tidak Ditemukan (24): coba lagi / panggil derek
+   ├─ Darurat (4) → Pilih Tunai/Digital → Mencari (23) ─┬→ Lacak (5) → Selesai: Ulas (6) → Invoice (18)
+   │                                                    └→ Tidak Ditemukan (24): coba lagi / panggil derek
    │        └─ (montir menandai butuh derek) → Konfirmasi Derek (28) → Pesan Derek (7)
    ├─ Servis Berkala → 45 Pilih Cara Servis
-   │     ├─ "Montir & Bengkel MontirGo" → Booking Servis Berkala (40) → Pilih Mitra (14) → Pesanan
+   │     ├─ "Montir & Bengkel MontirGo" → Booking Servis Berkala (40) → Pilih Mitra (14) → Pilih Tunai/Digital → Pesanan
    │     └─ "Dealer Resmi"             → Pilih Dealer (42) → Booking Dealer (43) → Tiket (44)
-   └─ Derek (7) → Mencari → Lacak → Bayar & Ulas
+   └─ Derek (7) → Pilih Tunai/Digital → Mencari → Lacak → Ulas
 Tab: Pesanan (16) · Garasi (22 → Tambah Kendaraan 39, Pengingat 17) · Akun (11 → Pengaturan 21)
 ```
 

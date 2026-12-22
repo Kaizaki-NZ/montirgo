@@ -62,7 +62,7 @@ Karena ini proyek kuliah tanpa pengguna sungguhan, keberhasilan diukur saat demo
 
 | Tidak dibuat | Alasan |
 |---|---|
-| Pembayaran sungguhan (Midtrans, e-wallet) | Butuh akun bisnis; simulasi Tunai/Digital cukup untuk menunjukkan alur |
+| Pembayaran sungguhan (Midtrans, e-wallet) | Butuh akun bisnis; simulasi Tunai/Digital (termasuk dana ditahan) cukup untuk menunjukkan alur |
 | Notifikasi saat aplikasi tertutup (FCM) dan tracking latar belakang | Menambah kerumitan dan izin; demo berlangsung dengan aplikasi terbuka |
 | Diagnosa kerusakan dengan AI | Di luar cakupan mata kuliah; cukup unggah foto |
 | Integrasi dengan sistem dealer sungguhan | Tidak ada API publik; Dealer Resmi disimulasikan dengan nama pelesetan |
@@ -82,7 +82,8 @@ Karena ini proyek kuliah tanpa pengguna sungguhan, keberhasilan diukur saat demo
 7. Sebagai pemilik kendaraan baru, saya ingin memakai jatah servis gratis di Dealer Resmi dari MontirGo.
 8. Sebagai pelanggan, saya ingin melihat target km servis berikutnya, supaya tidak lupa ganti oli.
 9. Sebagai pelanggan, saya ingin melihat semua pesanan (mitra & dealer) dalam satu daftar dengan status yang sama bentuknya.
-10. Sebagai pelanggan, saya ingin membayar dan memberi ulasan setelah servis selesai.
+10. Sebagai pelanggan, saya ingin memilih Tunai atau Digital saat memesan, dan dana digital saya baru diteruskan setelah
+    pekerjaan selesai. Setelah itu saya memberi ulasan.
 
 ### Mitra
 11. Sebagai calon mitra, saya ingin mendaftar bertahap (dokumen → bukti keahlian → kuis), supaya tahu sampai mana pengajuan saya.
@@ -119,7 +120,7 @@ Prioritas mengikuti **lapis** di desain teknis: P0 = Lapis 1 (wajib untuk presen
 | P0-6 | Terima order atomik | Dua mitra menerima bersamaan → hanya satu berhasil (diuji di `tests.sql`) |
 | P0-7 | Order Aktif: satu tombol status (Berangkat → Sudah Sampai, Mulai Kerjakan → Selesai) | Hanya transisi sah yang diterima RPC; Selesai wajib foto bukti + harga final |
 | P0-8 | Lacak realtime + tombol Simulasi Perjalanan (demo) | Posisi mitra bergerak di HP pelanggan; status baru memicu notifikasi lokal + getar |
-| P0-9 | Pembayaran simulasi (Tunai/Digital) + rating & ulasan | Bayar hanya untuk order `completed` milik sendiri; rating memperbarui rata-rata mitra |
+| P0-9 | Pembayaran simulasi (Tunai/Digital) + rating & ulasan | Metode wajib dipilih sebelum memesan (Darurat, Servis Berkala, Derek). Digital ditahan sebesar estimasi, diteruskan ke mitra saat ia menekan Selesaikan, dan dikembalikan penuh bila batal. Tunai dianggap diterima saat Selesaikan. Bila harga final lebih besar dari dana ditahan, pelanggan membayar kekurangannya; rating memperbarui rata-rata mitra |
 | P0-10 | Pesanan, Garasi (`Dismissible` + Urungkan), Pendapatan mitra, Akun, Pengaturan tema | Potongan 10% dihitung server; tema Terang/Gelap/Ikuti Sistem tersimpan |
 | P0-11 | State memuat, kosong, dan gagal di setiap layar data | Sesuai MASTER.md bagian 5 |
 

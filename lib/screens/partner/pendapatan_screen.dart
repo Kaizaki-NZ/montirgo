@@ -434,6 +434,15 @@ class _KartuOrder extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (o.paymentMethod != null)
+                  Text(
+                    o.kekurangan > 0
+                        ? 'Digital • menunggu pelunasan pelanggan'
+                        : o.paymentMethod == PaymentMethod.digital
+                        ? 'Digital • masuk ke pendapatan'
+                        : 'Tunai • diterima langsung',
+                    style: text.bodySmall,
+                  ),
               ],
             ),
           ),
@@ -441,7 +450,7 @@ class _KartuOrder extends StatelessWidget {
           Text(
             '+${formatRupiah(o.partnerEarning ?? 0)}',
             style: text.titleMedium?.copyWith(
-              color: p.success,
+              color: o.kekurangan > 0 ? p.textSecondary : p.success,
               fontFeatures: _angkaTabular,
             ),
           ),

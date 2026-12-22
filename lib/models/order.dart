@@ -72,6 +72,25 @@ enum PaymentMethod {
   final String label;
 }
 
+/// Keadaan uangnya, sama dengan enum payment_status di database.
+enum StatusBayar {
+  /// Belum dibayar (Tunai sebelum order selesai).
+  unpaid,
+
+  /// Dana digital ditahan aplikasi. Bila order sudah selesai, artinya masih
+  /// ada kekurangan yang harus dibayar pelanggan.
+  held,
+
+  /// Uang sudah diterima mitra.
+  paid,
+
+  /// Dana digital dikembalikan karena order batal.
+  refunded;
+
+  static StatusBayar dari(Object? nilai) =>
+      values.where((s) => s.name == nilai).firstOrNull ?? unpaid;
+}
+
 /// Satu pesanan (tabel orders). Hanya kolom yang dipakai aplikasi.
 class Order {
   const Order({
@@ -101,7 +120,8 @@ class Order {
     this.platformFee,
     this.partnerEarning,
     this.paymentMethod,
-    this.sudahDibayar = false,
+    this.statusBayar = StatusBayar.unpaid,
+    this.danaDitahan,
     this.searchExpiresAt,
     this.cancelReason,
     this.cancelNote,
@@ -139,7 +159,10 @@ class Order {
   final int? platformFee;
   final int? partnerEarning;
   final PaymentMethod? paymentMethod;
-  final bool sudahDibayar;
+  final StatusBayar statusBayar;
+
+  /// Dana digital yang ditahan saat memesan (sebesar estimasi waktu itu).
+  final int? danaDitahan;
   final DateTime? searchExpiresAt;
   final CancelReason? cancelReason;
   final String? cancelNote;
@@ -163,6 +186,34 @@ class Order {
   }
 
   bool get derek => serviceType == ServiceType.towing;
+
+  bool get sudahDibayar => statusBayar == StatusBayar.paid;
+
+  /// Selesai tetapi belum lunas: ada kekurangan dana digital, atau pesanan
+  /// lama yang cara bayarnya belum dipilih.
+  bool get perluBayar => status == OrderStatus.completed && !sudahDibayar;
+
+  /// Sudah selesai dan pelanggan belum memberi ulasan.
+  bool get perluUlasan =>
+      status == OrderStatus.completed && !relasi.punyaUlasan;
+
+  /// Kekurangan yang harus dibayar bila harga final melebihi dana ditahan.
+  int get kekurangan {
+    final ditahan = danaDitahan, akhir = finalPrice;
+    final kurang =
+        perluBayar && statusBayar == StatusBayar.held && ditahan != null;
+    return kurang && akhir != null && akhir > ditahan ? akhir - ditahan : 0;
+  }
+
+  /// Dana digital yang kembali ke pelanggan: semuanya bila batal, sisanya
+  /// bila harga final lebih kecil dari yang ditahan.
+  int get danaKembali {
+    final ditahan = danaDitahan ?? 0;
+    if (statusBayar == StatusBayar.refunded) return ditahan;
+    final akhir = finalPrice;
+    final adaSisa = sudahDibayar && akhir != null && ditahan > akhir;
+    return adaSisa ? ditahan - akhir : 0;
+  }
 
   LatLng get titikJemput => LatLng(pickupLat, pickupLng);
 
@@ -257,7 +308,8 @@ class Order {
     platformFee: platformFee,
     partnerEarning: partnerEarning,
     paymentMethod: paymentMethod,
-    sudahDibayar: sudahDibayar,
+    statusBayar: statusBayar,
+    danaDitahan: danaDitahan,
     searchExpiresAt: searchExpiresAt,
     cancelReason: cancelReason,
     cancelNote: cancelNote,
@@ -302,7 +354,8 @@ class Order {
         'digital' => PaymentMethod.digital,
         _ => null,
       },
-      sudahDibayar: map['payment_status'] == 'paid',
+      statusBayar: StatusBayar.dari(map['payment_status']),
+      danaDitahan: map['held_amount'] as int?,
       searchExpiresAt: _waktu(map['search_expires_at']),
       cancelReason: switch (map['cancel_reason']) {
         'customer' => CancelReason.customer,

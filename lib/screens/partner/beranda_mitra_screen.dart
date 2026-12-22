@@ -11,6 +11,7 @@ import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/mitra_provider.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/baris_bayar_mitra.dart';
 import '../../widgets/chip_layanan.dart';
 import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
@@ -434,6 +435,8 @@ class _KartuPermintaanServis extends StatelessWidget {
             style: text.bodySmall?.copyWith(color: p.textSecondary),
           ),
           const SizedBox(height: AppSpace.sm),
+          BarisBayarMitra(order: o),
+          const SizedBox(height: AppSpace.sm),
           Row(
             children: [
               Icon(AppIcons.mapPin, size: 18, color: p.textSecondary),
@@ -559,6 +562,8 @@ class _KartuOrderMasuk extends StatelessWidget {
             'Sudah dipotong biaya aplikasi 10%',
             style: text.bodySmall?.copyWith(color: p.textSecondary),
           ),
+          const SizedBox(height: AppSpace.sm),
+          BarisBayarMitra(order: o),
           const SizedBox(height: AppSpace.sm),
           Row(
             children: [

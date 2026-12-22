@@ -22,6 +22,7 @@ import '../../../widgets/error_banner.dart';
 import '../../../widgets/field_label.dart';
 import '../../../widgets/peta_osm.dart';
 import '../../../widgets/pilih_jenis_kendaraan.dart';
+import '../../../widgets/pilih_metode_bayar.dart';
 import '../../../widgets/primary_button.dart';
 import '../darurat/mencari_montir_screen.dart';
 import '../garasi/pilih_kendaraan_garasi.dart';
@@ -108,11 +109,21 @@ class _FormState extends State<_Form> {
     final permintaan = context.read<DerekProvider>().permintaan();
     final userId = context.read<AuthProvider>().profile?.id;
     if (permintaan == null || userId == null) return;
+    final metode = await tampilkanSheetBayar(
+      context,
+      ringkasan: permintaan.paket.name,
+      estimasi: permintaan.estimasi.total,
+      mitra: 'mitra derek',
+      labelKirim: 'Pesan Derek',
+      ikon: AppIcons.truck,
+    );
+    if (metode == null || !mounted) return;
     setState(() => _mengirim = true);
     try {
       final order = await context.read<OrderService>().buatDerek(
         permintaan,
         customerId: userId,
+        metode: metode,
       );
       if (!mounted) return;
       context.read<PesananAktifProvider>().perbarui(order);
@@ -346,7 +357,7 @@ class _KartuEstimasi extends StatelessWidget {
           baris('Estimasi total', formatRupiah(estimasi.total), total: true),
           Text(
             'Jarak dihitung dari garis lurus × 1,3, bukan rute sebenarnya. '
-            'Kamu bayar setelah kendaraan sampai.',
+            'Cara bayar dipilih setelah ini.',
             style: text.bodySmall,
           ),
         ],

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../core/app_icons.dart';
 import '../../../core/colors.dart';
 import '../../../core/format.dart';
+import '../../../core/teks_bayar.dart';
 import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../../../providers/lacak_provider.dart';
@@ -99,7 +100,7 @@ class _IsiState extends State<_Isi> {
     final alasan = await tampilkanDialogBatal(
       context,
       isi:
-          'Mitra yang kamu pilih akan diberi tahu. Kamu tidak dikenai biaya. '
+          'Mitra yang kamu pilih akan diberi tahu. ${lacak.order.kalimatBatal} '
           'Pilih alasannya:',
       daftarAlasan: alasanBatalServis,
     );
@@ -139,8 +140,8 @@ class _IsiState extends State<_Isi> {
             menunggu
                 ? '$mitra menjawab paling lambat'
                       '${batas == null ? ' dalam 2 jam' : ' pukul ${formatJam(batas)}'}. '
-                      'Bila tidak ada jawaban, pesanan batal otomatis tanpa '
-                      'biaya.'
+                      'Bila tidak ada jawaban, pesanan batal otomatis. '
+                      '${o.kalimatBatal}'
                 : '$mitra datang ke lokasimu sesuai jadwal. Posisinya bisa '
                       'dilacak setelah berangkat.',
             style: text.bodyMedium?.copyWith(color: p.textSecondary),
@@ -177,8 +178,15 @@ class _IsiState extends State<_Isi> {
                   AppIcons.receipt,
                   'Estimasi ${formatRupiah(o.estimatedPrice ?? 0)}',
                   'Biaya akhir menyesuaikan suku cadang yang kamu setujui.',
-                  terakhir: true,
+                  terakhir: o.paymentMethod == null,
                 ),
+                if (o.paymentMethod != null)
+                  _Info(
+                    AppIcons.wallet,
+                    o.paymentMethod!.label,
+                    o.kalimatBayarBerjalan,
+                    terakhir: true,
+                  ),
               ],
             ),
           ),
@@ -252,15 +260,15 @@ class _Batal extends StatelessWidget {
     final (String judul, String isi) = switch (order.cancelReason) {
       CancelReason.partnerDeclined => (
         '$mitra tidak bisa mengerjakan',
-        'Alasan: ${order.cancelNote ?? '-'}. Kamu tidak dikenai biaya. '
+        'Alasan: ${order.cancelNote ?? '-'}. ${order.kalimatBatal} '
             'Pilih mitra lain, isianmu masih tersimpan.',
       ),
       CancelReason.noPartner => (
         '$mitra belum menjawab',
-        'Waktu 2 jam sudah habis, jadi pesanan batal otomatis tanpa biaya. '
-            'Pilih mitra lain, isianmu masih tersimpan.',
+        'Waktu 2 jam sudah habis, jadi pesanan batal otomatis. '
+            '${order.kalimatBatal} Pilih mitra lain, isianmu masih tersimpan.',
       ),
-      _ => ('Pesanan dibatalkan', 'Kamu tidak dikenai biaya.'),
+      _ => ('Pesanan dibatalkan', order.kalimatBatal),
     };
     final bisaPilihLagi =
         order.cancelReason == CancelReason.partnerDeclined ||

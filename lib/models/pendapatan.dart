@@ -64,7 +64,8 @@ class RingkasanPendapatan {
     var mingguLalu = 0;
     for (final o in selesai) {
       final waktu = waktuSelesai(o);
-      final pendapatan = o.partnerEarning ?? 0;
+      // Dana yang masih menunggu kekurangan dari pelanggan belum masuk.
+      final pendapatan = o.kekurangan > 0 ? 0 : o.partnerEarning ?? 0;
       if (!waktu.isBefore(senin)) {
         final hari = waktu.weekday - DateTime.monday;
         harian[hari] += pendapatan;

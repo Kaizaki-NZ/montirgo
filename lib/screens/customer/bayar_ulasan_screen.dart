@@ -12,10 +12,13 @@ import '../../services/order_service.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/pilih_metode_bayar.dart';
 import '../../widgets/primary_button.dart';
 
-/// Pembayaran & Ulasan (layar 6): foto bukti, harga final, metode bayar
-/// (simulasi Tunai / Digital), dan rating. Tombol: "Bayar & Kirim Ulasan".
+/// Pembayaran & Ulasan (layar 6): foto bukti, harga final, keadaan uangnya,
+/// dan rating. Metode bayar sudah dipilih saat memesan, jadi biasanya tinggal
+/// memberi ulasan. Yang masih harus dibayar di sini hanya kekurangan dana
+/// digital, dan pesanan lama yang metodenya belum dipilih.
 class BayarUlasanScreen extends StatefulWidget {
   const BayarUlasanScreen({super.key, required this.order});
 
@@ -61,10 +64,13 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
   }
 
   bool get _perluBayar => !_order.sudahDibayar;
+
+  /// Pesanan lama: metode bayarnya baru dipilih di sini.
+  bool get _pilihMetode => _perluBayar && _order.paymentMethod == null;
   bool get _perluUlasan => !_order.relasi.punyaUlasan;
 
   bool get _siap =>
-      (!_perluBayar || _metode != null) && (!_perluUlasan || _rating > 0);
+      (!_pilihMetode || _metode != null) && (!_perluUlasan || _rating > 0);
 
   Future<void> _kirim() async {
     final pesanan = context.read<OrderService>();
@@ -77,7 +83,7 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
       if (_perluBayar) {
         _order = (await pesanan.bayar(
           _order.id,
-          _metode!,
+          _order.paymentMethod ?? _metode!,
         )).lengkapiDari(_order);
       }
       if (_perluUlasan) {
@@ -157,6 +163,32 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
             nilai: formatRupiah(o.finalPrice ?? 0),
             tebal: true,
           ),
+          if (o.paymentMethod != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            _Baris(label: 'Metode bayar', nilai: o.paymentMethod!.label),
+          ],
+          if (o.danaDitahan != null) ...[
+            const SizedBox(height: AppSpace.xxs),
+            _Baris(
+              label: 'Dana ditahan saat memesan',
+              nilai: formatRupiah(o.danaDitahan!),
+            ),
+          ],
+          if (o.danaKembali > 0) ...[
+            const SizedBox(height: AppSpace.xxs),
+            _Baris(
+              label: 'Dikembalikan ke kamu',
+              nilai: formatRupiah(o.danaKembali),
+            ),
+          ],
+          if (o.kekurangan > 0) ...[
+            const SizedBox(height: AppSpace.xxs),
+            _Baris(
+              label: 'Kekurangan yang dibayar',
+              nilai: formatRupiah(o.kekurangan),
+              tebal: true,
+            ),
+          ],
           if (o.hargaJauhDariEstimasi) ...[
             const SizedBox(height: AppSpace.xs),
             Row(
@@ -176,23 +208,15 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
               ],
             ),
           ],
-          if (_perluBayar) ...[
+          if (_pilihMetode) ...[
             const FieldLabel('Metode Bayar'),
-            _PilihanBayar(
-              metode: PaymentMethod.cash,
-              ikon: AppIcons.money,
-              keterangan:
+            PilihMetodeBayar(
+              dipilih: _metode,
+              onPilih: (m) => setState(() => _metode = m),
+              keteranganTunai:
                   'Bayar langsung ke ${o.derek ? 'mitra derek' : 'montir'}.',
-              dipilih: _metode == PaymentMethod.cash,
-              onTap: () => setState(() => _metode = PaymentMethod.cash),
-            ),
-            const SizedBox(height: AppSpace.xs),
-            _PilihanBayar(
-              metode: PaymentMethod.digital,
-              ikon: AppIcons.creditCard,
-              keterangan: 'Simulasi pembayaran digital, tanpa uang sungguhan.',
-              dipilih: _metode == PaymentMethod.digital,
-              onTap: () => setState(() => _metode = PaymentMethod.digital),
+              keteranganDigital:
+                  'Simulasi pembayaran digital, tanpa uang sungguhan.',
             ),
           ],
           if (_perluUlasan) ...[
@@ -253,7 +277,11 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
         child: SafeArea(
           top: false,
           child: PrimaryButton(
-            label: _perluBayar ? 'Bayar & Kirim Ulasan' : 'Kirim Ulasan',
+            label: !_perluBayar
+                ? 'Kirim Ulasan'
+                : _perluUlasan
+                ? 'Bayar & Kirim Ulasan'
+                : 'Bayar',
             isLoading: _mengirim,
             loadingLabel: 'Mengirim…',
             onPressed: _siap ? _kirim : null,
@@ -293,65 +321,6 @@ class _Baris extends StatelessWidget {
   }
 }
 
-class _PilihanBayar extends StatelessWidget {
-  const _PilihanBayar({
-    required this.metode,
-    required this.ikon,
-    required this.keterangan,
-    required this.dipilih,
-    required this.onTap,
-  });
-
-  final PaymentMethod metode;
-  final IconData ikon;
-  final String keterangan;
-  final bool dipilih;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final bentuk = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      side: BorderSide(color: dipilih ? p.brand : p.border),
-    );
-    return Material(
-      color: dipilih ? p.brandTint : p.surface,
-      shape: bentuk,
-      child: InkWell(
-        customBorder: bentuk,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.sm),
-          child: Row(
-            children: [
-              Icon(ikon, color: dipilih ? p.brand : p.navy),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(metode.label, style: text.titleSmall),
-                    Text(
-                      keterangan,
-                      style: text.bodySmall?.copyWith(color: p.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                dipilih ? AppIconsFill.checkCircle : AppIcons.circle,
-                color: dipilih ? p.brand : p.border,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Terimakasih extends StatelessWidget {
   const _Terimakasih({required this.order});
 
@@ -375,7 +344,8 @@ class _Terimakasih extends StatelessWidget {
               Text(
                 'Pembayaran ${order.paymentMethod?.label ?? ''} '
                 '${formatRupiah(order.finalPrice ?? 0)} tercatat dan '
-                'ulasanmu membantu pelanggan lain.',
+                'ulasanmu membantu pelanggan lain.'
+                '${order.danaKembali > 0 ? ' Sisa dana ${formatRupiah(order.danaKembali)} dikembalikan.' : ''}',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: p.textSecondary),
               ),

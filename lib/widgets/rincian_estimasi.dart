@@ -49,7 +49,7 @@ class RincianEstimasi extends StatelessWidget {
               : 'Belum ada montir online di sekitarmu. Kamu tetap bisa mencoba mencari; '
                     'biaya jarak ditambahkan setelah montir ditemukan.'
         : 'Biaya akhir menyesuaikan pengecekan langsung dan suku cadang yang disetujui. '
-              'Kamu bayar setelah selesai.';
+              'Cara bayar dipilih setelah ini.';
 
     return AppCard(
       child: Column(

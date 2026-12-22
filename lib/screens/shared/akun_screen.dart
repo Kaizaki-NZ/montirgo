@@ -46,7 +46,7 @@ class AkunScreen extends StatelessWidget {
               const BarisMenu(
                 ikon: AppIcons.wallet,
                 judul: 'Metode Pembayaran',
-                keterangan: 'Dipilih saat pekerjaan selesai',
+                keterangan: 'Dipilih saat memesan',
                 nilai: 'Tunai / Digital',
               ),
             ],

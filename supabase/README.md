@@ -5,7 +5,8 @@
 | `schema.sql` | Enum, tabel Lapis 1, RLS, trigger, fungsi RPC, realtime, bucket storage | ya |
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
-| `tests.sql` | Uji RLS & RPC (74 pengecekan), di-rollback di akhir | ya |
+| `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
+| `tests.sql` | Uji RLS & RPC (83 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
@@ -27,6 +28,15 @@ membacanya. Karena itu kata sandi admin sengaja dibuat terpisah dan tidak pernah
 
 `schema.sql` dan `seed.sql` ditulis untuk proyek yang masih kosong. Untuk mengulang dari awal,
 buat proyek baru (atau hapus skema `public` dan akun di Authentication).
+
+## Memperbarui proyek yang sudah berjalan
+
+Jalankan file di `migrasi/` yang belum pernah dijalankan, urut tanggal: **SQL Editor → New query**, tempel seluruh isinya,
+lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Setelah itu jalankan `tests.sql` untuk memastikan.
+
+| File | Isi |
+|---|---|
+| `2026-12-22_bayar_di_awal.sql` | Metode bayar dipilih saat memesan; dana digital ditahan sampai mitra menekan Selesaikan |
 
 ## Akun demo
 

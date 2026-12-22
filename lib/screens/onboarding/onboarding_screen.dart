@@ -37,7 +37,7 @@ const _slides = [
   _Slide(
     AppIcons.mapPin,
     'Pantau sampai selesai',
-    'Lihat posisi montir atau derek secara langsung. Bayar setelah pekerjaan selesai.',
+    'Lihat posisi montir atau derek secara langsung. Uang digitalmu baru diteruskan setelah pekerjaan selesai.',
   ),
 ];
 
@@ -52,7 +52,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       // AuthGate otomatis pindah ke layar Masuk.
       context.read<OnboardingProvider>().tandaiSelesai();
     } else {
-      _halaman.nextPage(duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+      _halaman.nextPage(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
@@ -76,7 +79,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => context.read<OnboardingProvider>().tandaiSelesai(),
+                  onPressed: () =>
+                      context.read<OnboardingProvider>().tandaiSelesai(),
                   child: const Text('Lewati'),
                 ),
               ),
@@ -92,11 +96,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: [
                         IconTile(icon: slide.ikon, size: 144),
                         const SizedBox(height: AppSpace.xl),
-                        Text(slide.judul, style: text.headlineSmall, textAlign: TextAlign.center),
+                        Text(
+                          slide.judul,
+                          style: text.headlineSmall,
+                          textAlign: TextAlign.center,
+                        ),
                         const SizedBox(height: AppSpace.sm),
                         Text(
                           slide.isi,
-                          style: text.bodyLarge?.copyWith(color: p.textSecondary),
+                          style: text.bodyLarge?.copyWith(
+                            color: p.textSecondary,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -125,7 +135,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const SizedBox(height: AppSpace.lg),
-              PrimaryButton(label: _slideTerakhir ? 'Mulai Sekarang' : 'Lanjut', onPressed: _lanjut),
+              PrimaryButton(
+                label: _slideTerakhir ? 'Mulai Sekarang' : 'Lanjut',
+                onPressed: _lanjut,
+              ),
             ],
           ),
         ),

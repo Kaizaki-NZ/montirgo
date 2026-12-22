@@ -151,7 +151,9 @@ void main() {
       expect(find.text('Estimasi total'), findsOneWidget);
       expect(find.text('Rp150.000'), findsOneWidget);
 
-      await tester.tap(find.text('Pesan Derek Sekarang'));
+      await tekan(tester, 'Pesan Derek Sekarang');
+      await tekan(tester, 'Tunai');
+      await tester.tap(find.text('Pesan Derek').last); // di lembar bayar
       await tunggu(tester);
       await tunggu(tester);
       final p = uji.pesanan.derekDibuat.single;

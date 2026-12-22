@@ -50,9 +50,13 @@ class OrderService {
   /// Membuat pesanan Darurat berstatus `searching`. Trigger database mengisi
   /// status dan batas waktu pencarian (3 menit), jadi nilai dari aplikasi
   /// untuk kolom itu diabaikan.
+  ///
+  /// [metode] dipilih pelanggan sebelum memesan; untuk Digital, database
+  /// langsung menahan dana sebesar estimasi (simulasi).
   Future<HasilPesan> buatDarurat(
     PermintaanDarurat p, {
     required String customerId,
+    required PaymentMethod metode,
   }) {
     return _sisip({
       'customer_id': customerId,
@@ -68,6 +72,7 @@ class OrderService {
           ? null
           : double.parse(p.estimasi.jarakKm!.toStringAsFixed(1)),
       'estimated_price': p.estimasi.total,
+      'payment_method': metode.name,
     }, p.foto);
   }
 
@@ -76,6 +81,7 @@ class OrderService {
   Future<Order> buatDerek(
     PermintaanDerek p, {
     required String customerId,
+    required PaymentMethod metode,
   }) async {
     final hasil = await _sisip({
       'customer_id': customerId,
@@ -90,6 +96,7 @@ class OrderService {
       'dropoff_address': p.alamatTujuan,
       'distance_km': p.estimasi.jarakKm,
       'estimated_price': p.estimasi.total,
+      'payment_method': metode.name,
     }, null);
     return hasil.order;
   }
@@ -99,6 +106,7 @@ class OrderService {
   Future<Order> buatServis(
     PermintaanServis p, {
     required String customerId,
+    required PaymentMethod metode,
   }) async {
     final hasil = await _sisip({
       'customer_id': customerId,
@@ -112,6 +120,7 @@ class OrderService {
       'pickup_address': p.alamat,
       'distance_km': p.mitra.jarakKm,
       'estimated_price': p.estimasi,
+      'payment_method': metode.name,
     }, null);
     return hasil.order;
   }
@@ -134,6 +143,7 @@ class OrderService {
       'issue_description': lama.issueDescription,
       'distance_km': lama.distanceKm,
       'estimated_price': lama.estimatedPrice,
+      'payment_method': (lama.paymentMethod ?? PaymentMethod.cash).name,
     }, foto);
   }
 
@@ -221,14 +231,14 @@ class OrderService {
     return baris == null ? null : Order.fromMap(baris);
   }
 
-  /// Pesanan selesai yang belum dibayar (terbaru), supaya Beranda bisa
-  /// mengajak "Bayar & Kirim Ulasan" bila layar Lacak sempat ditutup.
+  /// Pesanan selesai yang belum lunas (terbaru): kekurangan dana digital, atau
+  /// pesanan lama tanpa metode bayar. Beranda mengajak pelanggan melunasinya.
   Future<Order?> belumDibayar() async {
     final baris = await _client
         .from('orders')
         .select(_kolom)
         .eq('status', 'completed')
-        .eq('payment_status', 'unpaid')
+        .neq('payment_status', 'paid')
         .order('completed_at', ascending: false)
         .limit(1)
         .maybeSingle();

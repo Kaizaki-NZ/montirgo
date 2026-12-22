@@ -152,7 +152,10 @@ Catatan layar baru (17 Des 2026):
   - Catatan informasi memakai ikon & teks netral (`textSecondary`); merah hanya untuk error/bahaya.
   - Label bagian form: 13 sp semibold `navy`, jarak 20 dp di atas, 8 dp di bawah (layar 4, 6, dan form lain).
   - Harga: rata kanan, angka tabular (`FontFeature.tabularFigures()`), baris Total semibold `navy`.
-  - Metode bayar selalu "Tunai / Digital". Tombol layar 6: "Bayar & Kirim Ulasan".
+  - Metode bayar selalu "Tunai / Digital", dipilih **sebelum** pesanan dikirim (lembar "Mau bayar pakai apa?"; untuk
+    Servis Berkala di konfirmasi mitra). Digital: dana ditahan sebesar estimasi sampai mitra menekan Selesaikan.
+    Tombol: "Bayar & Cari Montir" (Digital) / "Cari Montir" (Tunai).
+  - Tombol layar 6: "Kirim Ulasan", atau "Bayar & Kirim Ulasan" bila ada kekurangan dana digital.
 - Kejelasan UX pelanggan & mitra 18 Des (Stitch sudah diperbarui), **berlaku juga saat coding**:
   - Prinsip: setiap layar menjawab "apa yang terjadi sekarang", "apa langkah berikutnya", dan "berapa biayanya / berapa
     yang saya terima". Mitra selalu melihat **pendapatan bersih** (90%), bukan harga pelanggan.

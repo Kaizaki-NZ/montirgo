@@ -654,7 +654,8 @@ class _KartuPesananAktif extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final p = AppPalette.of(context);
     final mencari = order.status == OrderStatus.searching;
-    final perluBayar = order.status == OrderStatus.completed;
+    final selesai = order.status == OrderStatus.completed;
+    final perluBayar = order.perluBayar;
     final ditolak = order.status == OrderStatus.cancelled;
     final jadwal = order.scheduledAt;
     final judul = ditolak
@@ -664,13 +665,19 @@ class _KartuPesananAktif extends StatelessWidget {
         : mencari && !order.menungguJadwal
         ? 'Mencari ${order.sebutanMitra.toLowerCase()}…'
         : perluBayar
-        ? 'Selesai, belum dibayar'
+        ? order.kekurangan > 0
+              ? 'Selesai, ada kekurangan'
+              : 'Selesai, belum dibayar'
+        : selesai
+        ? 'Selesai, beri ulasan'
         : order.labelStatus;
     final rincian = [
       order.judul,
       if ((order.menungguJadwal || ditolak) && jadwal != null)
         formatJadwal(jadwal)
-      else if (perluBayar && order.finalPrice != null)
+      else if (order.kekurangan > 0)
+        'Kurang ${formatRupiah(order.kekurangan)}'
+      else if (selesai && order.finalPrice != null)
         formatRupiah(order.finalPrice!)
       else if (order.estimatedPrice != null)
         'Estimasi ${formatRupiah(order.estimatedPrice!)}',
@@ -734,6 +741,8 @@ class _KartuPesananAktif extends StatelessWidget {
                     ? 'Lihat'
                     : perluBayar
                     ? 'Bayar'
+                    : selesai
+                    ? 'Nilai'
                     : 'Lacak',
               ),
             ),

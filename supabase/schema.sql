@@ -31,7 +31,11 @@ create type public.service_type          as enum ('emergency', 'routine', 'towin
 create type public.order_status          as enum ('searching', 'accepted', 'on_the_way',
                                                    'in_progress', 'completed', 'cancelled');
 create type public.payment_method        as enum ('cash', 'digital');
-create type public.payment_status        as enum ('unpaid', 'paid');
+-- unpaid   : belum dibayar (Tunai sebelum order selesai)
+-- held     : dana digital ditahan aplikasi (simulasi payment gateway)
+-- paid     : uang sudah diterima mitra
+-- refunded : dana digital dikembalikan karena order batal
+create type public.payment_status        as enum ('unpaid', 'held', 'paid', 'refunded');
 create type public.dealer_booking_status as enum ('confirmed', 'vehicle_received', 'in_progress',
                                                    'completed', 'cancelled');
 create type public.dealer_service_mode   as enum ('at_dealer', 'home_visit');
@@ -143,6 +147,7 @@ create table public.orders (
   partner_earning         integer,               -- final_price − platform_fee
   payment_method          public.payment_method,
   payment_status          public.payment_status not null default 'unpaid',
+  held_amount             integer,               -- dana digital yang ditahan saat memesan
 
   scheduled_at            timestamptz,           -- servis berkala
   search_expires_at       timestamptz,           -- batas waktu mencari mitra
@@ -459,8 +464,20 @@ begin
   new.platform_fee      := null;
   new.partner_earning   := null;
   new.proof_photo_path  := null;
-  new.payment_method    := null;
-  new.payment_status    := 'unpaid';
+  -- Metode bayar dipilih saat memesan. Digital: sebesar estimasi langsung
+  -- ditahan (simulasi). Tunai: diserahkan ke mitra setelah selesai.
+  new.payment_method    := coalesce(new.payment_method, 'cash');
+  if new.payment_method = 'digital' then
+    if coalesce(new.estimated_price, 0) <= 0 then
+      raise exception 'Estimasi biaya belum ada, pembayaran digital belum bisa dipakai.'
+        using errcode = '22023';
+    end if;
+    new.payment_status  := 'held';
+    new.held_amount     := new.estimated_price;
+  else
+    new.payment_status  := 'unpaid';
+    new.held_amount     := null;
+  end if;
   new.cancel_reason     := null;
   new.cancel_note       := null;
   new.cancelled_by      := null;
@@ -546,6 +563,9 @@ $$;
 -- 7.2 Mitra memajukan status order: accepted → on_the_way → in_progress → completed.
 --     Saat 'completed' wajib ada foto bukti & harga final; potongan aplikasi
 --     10% dihitung di sini. Servis berkala wajib odometer.
+--     Pembayaran ikut selesai di sini: Tunai diterima mitra, dana digital yang
+--     ditahan diteruskan ke mitra. Bila harga final lebih besar dari dana yang
+--     ditahan, status tetap 'held' sampai pelanggan membayar kekurangannya.
 create function public.update_order_status(
   p_order_id         uuid,
   p_new_status       public.order_status,
@@ -606,6 +626,11 @@ begin
       partner_earning  = v_harga - round(v_harga * 0.10)::integer,
       proof_photo_path = p_proof_photo_path,
       odometer_km      = coalesce(p_odometer_km, odometer_km),
+      payment_status   = case
+                           when payment_method = 'cash' then 'paid'
+                           when payment_status = 'held' and held_amount >= v_harga then 'paid'
+                           else payment_status
+                         end,
       completed_at     = now()
   where id = p_order_id
   returning * into v_order;
@@ -623,6 +648,8 @@ $$;
 --       - darurat/derek → order kembali 'searching' untuk mitra lain (3 menit lagi);
 --       - servis berkala → 'cancelled' dengan alasan 'partner_declined'.
 --         Ini juga cara mitra pilihan MENOLAK order servis berkala.
+--     Order yang batal mengembalikan dana digital yang ditahan; order yang
+--     dicarikan mitra lain tetap menahannya.
 create function public.cancel_order(p_order_id uuid, p_note text default null)
 returns public.orders
 language plpgsql security definer set search_path = ''
@@ -647,6 +674,7 @@ begin
     if v_order.status = 'searching' and v_order.search_expires_at <= now() then
       update public.orders
       set status = 'cancelled', cancel_reason = 'no_partner', cancel_note = v_note,
+          payment_status = case when payment_status = 'held' then 'refunded' else payment_status end,
           cancelled_by = auth.uid()
       where id = p_order_id returning * into v_order;
     else
@@ -655,6 +683,7 @@ begin
       end if;
       update public.orders
       set status = 'cancelled', cancel_reason = 'customer', cancel_note = v_note,
+          payment_status = case when payment_status = 'held' then 'refunded' else payment_status end,
           cancelled_by = auth.uid()
       where id = p_order_id returning * into v_order;
     end if;
@@ -670,6 +699,7 @@ begin
   if v_order.service_type = 'routine' then
     update public.orders
     set status = 'cancelled', cancel_reason = 'partner_declined', cancel_note = v_note,
+        payment_status = case when payment_status = 'held' then 'refunded' else payment_status end,
         cancelled_by = auth.uid()
     where id = p_order_id returning * into v_order;
   else
@@ -687,7 +717,8 @@ begin
 end;
 $$;
 
--- 7.4 Pembayaran (simulasi): pelanggan menandai order selesai sebagai lunas.
+-- 7.4 Pelunasan (simulasi) order selesai yang belum lunas: kekurangan dana
+--     digital (harga final > dana ditahan), atau order lama tanpa metode bayar.
 create function public.pay_order(p_order_id uuid, p_method public.payment_method)
 returns public.orders
 language plpgsql security definer set search_path = ''
@@ -696,11 +727,12 @@ declare
   v_order public.orders%rowtype;
 begin
   update public.orders
-  set payment_status = 'paid', payment_method = p_method
+  set payment_method = case when payment_status = 'held' then payment_method else p_method end,
+      payment_status = 'paid'
   where id = p_order_id
     and customer_id = auth.uid()
     and status = 'completed'
-    and payment_status = 'unpaid'
+    and payment_status in ('unpaid', 'held')
   returning * into v_order;
 
   if not found then

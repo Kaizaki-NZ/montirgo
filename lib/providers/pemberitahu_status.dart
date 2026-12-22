@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/teks_bayar.dart';
 import '../models/order.dart';
 import '../models/service_package.dart';
 import '../services/notification_service.dart';
@@ -43,14 +44,19 @@ class PemberitahuStatus {
       OrderStatus.inProgress when o.derek =>
         'Kendaraanmu sudah dimuat dan sedang diantar.',
       OrderStatus.inProgress => 'Montir sudah sampai dan mulai mengerjakan.',
-      OrderStatus.completed => 'Pekerjaan selesai. Cek hasil dan bayar.',
+      OrderStatus.completed when o.kekurangan > 0 =>
+        'Pekerjaan selesai. Ada kekurangan ${formatRupiah(o.kekurangan)} '
+            'yang perlu dibayar.',
+      OrderStatus.completed when o.perluBayar =>
+        'Pekerjaan selesai. Cek hasil dan bayar.',
+      OrderStatus.completed => 'Pekerjaan selesai. Cek hasil dan beri ulasan.',
       OrderStatus.searching =>
         '$mitra membatalkan. Kami carikan ${mitra.toLowerCase()} lain untukmu.',
       OrderStatus.cancelled
           when o.cancelReason == CancelReason.partnerDeclined =>
         'Mitra tidak bisa mengerjakan. Pilih mitra lain untuk jadwalmu.',
       OrderStatus.cancelled when o.cancelReason == CancelReason.noPartner =>
-        'Belum ada jawaban sampai batas waktu. Kamu tidak dikenai biaya.',
+        'Belum ada jawaban sampai batas waktu. ${o.kalimatBatal}',
       OrderStatus.cancelled => 'Pesanan dibatalkan.',
     };
   }

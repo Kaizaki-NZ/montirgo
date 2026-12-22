@@ -113,8 +113,12 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Pilih').first);
       await tester.pumpAndSettle();
       expect(find.text('Kirim permintaan ke Budi Santoso?'), findsOneWidget);
-      expect(uji.pesanan.servisDibuat, isEmpty); // belum dikirim
+      // Cara bayar wajib dipilih dulu.
       await tekan(tester, 'Kirim Permintaan');
+      expect(uji.pesanan.servisDibuat, isEmpty); // belum dikirim
+      await tekan(tester, 'Digital');
+      await tekan(tester, 'Bayar & Kirim Permintaan');
+      expect(uji.pesanan.pesanan.values.single.danaDitahan, 70000);
 
       final p = uji.pesanan.servisDibuat.single;
       expect(p.jadwal, _besok10);
@@ -302,6 +306,7 @@ void main() {
       await isiBooking(tester);
       await tekan(tester, 'Pilih Mitra');
       await tekanWidget(tester, find.widgetWithText(FilledButton, 'Pilih'));
+      await tekan(tester, 'Tunai');
       await tekan(tester, 'Kirim Permintaan');
       await tekan(tester, 'Lihat Pesanan');
       expect(tester.takeException(), isNull);

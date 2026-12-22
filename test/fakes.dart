@@ -362,6 +362,7 @@ class FakeOrderService implements OrderService {
     int? harga,
     String? namaPaket,
     VehicleType? jenis,
+    PaymentMethod metode = PaymentMethod.cash,
   }) {
     final o = Order(
       id: 'o-${++_nomor}',
@@ -376,16 +377,36 @@ class FakeOrderService implements OrderService {
       estimatedPrice: harga,
       searchExpiresAt: clock.now().add(const Duration(minutes: 3)),
       createdAt: clock.now(),
+      paymentMethod: metode,
+      statusBayar: _statusAwal(metode),
+      danaDitahan: _ditahan(metode, harga),
       relasi: RelasiOrder(namaPaket: namaPaket, jenisKendaraan: jenis),
     );
     pesanan[o.id] = o;
     return o;
   }
 
+  // Aturan bayar di database: digital ditahan sebesar estimasi.
+  static StatusBayar _statusAwal(PaymentMethod metode) =>
+      metode == PaymentMethod.digital ? StatusBayar.held : StatusBayar.unpaid;
+  static int? _ditahan(PaymentMethod metode, int? harga) =>
+      metode == PaymentMethod.digital ? harga : null;
+
+  static StatusBayar _statusSetelah(Order o, OrderStatus status, int? akhir) {
+    final ditahan = o.statusBayar == StatusBayar.held;
+    if (status == OrderStatus.cancelled && ditahan) return StatusBayar.refunded;
+    if (status != OrderStatus.completed) return o.statusBayar;
+    final cukup = ditahan && (akhir ?? 0) <= (o.danaDitahan ?? 0);
+    return o.paymentMethod == PaymentMethod.cash || cukup
+        ? StatusBayar.paid
+        : o.statusBayar;
+  }
+
   @override
   Future<HasilPesan> buatDarurat(
     PermintaanDarurat p, {
     required String customerId,
+    required PaymentMethod metode,
   }) async {
     dibuat.add(p);
     return HasilPesan(
@@ -398,6 +419,7 @@ class FakeOrderService implements OrderService {
         harga: p.estimasi.total,
         namaPaket: p.paket.name,
         jenis: p.paket.vehicleType,
+        metode: metode,
       ),
     );
   }
@@ -414,6 +436,7 @@ class FakeOrderService implements OrderService {
           harga: lama.estimatedPrice,
           namaPaket: lama.namaPaket,
           jenis: lama.jenisKendaraan,
+          metode: lama.paymentMethod ?? PaymentMethod.cash,
         ),
       );
 
@@ -449,6 +472,7 @@ class FakeOrderService implements OrderService {
   Future<Order> buatServis(
     PermintaanServis p, {
     required String customerId,
+    required PaymentMethod metode,
   }) async {
     servisDibuat.add(p);
     return tambahServis(
@@ -458,6 +482,7 @@ class FakeOrderService implements OrderService {
       paketId: p.paket.id,
       namaPaket: p.paket.name,
       harga: p.estimasi,
+      metode: metode,
     );
   }
 
@@ -469,6 +494,7 @@ class FakeOrderService implements OrderService {
     String paketId = 'p-oli-m',
     String namaPaket = 'Ganti oli (motor)',
     int harga = 70000,
+    PaymentMethod metode = PaymentMethod.cash,
   }) {
     final o = Order(
       id: 'o-${++_nomor}',
@@ -486,6 +512,9 @@ class FakeOrderService implements OrderService {
       estimatedPrice: harga,
       searchExpiresAt: clock.now().add(const Duration(hours: 2)),
       createdAt: clock.now(),
+      paymentMethod: metode,
+      statusBayar: _statusAwal(metode),
+      danaDitahan: _ditahan(metode, harga),
       relasi: RelasiOrder(
         namaPaket: namaPaket,
         jenisKendaraan: VehicleType.motor,
@@ -507,6 +536,7 @@ class FakeOrderService implements OrderService {
   Future<Order> buatDerek(
     PermintaanDerek p, {
     required String customerId,
+    required PaymentMethod metode,
   }) async {
     derekDibuat.add(p);
     return tambahDerek(
@@ -514,6 +544,7 @@ class FakeOrderService implements OrderService {
       alamatTujuan: p.alamatTujuan,
       jarakKm: p.estimasi.jarakKm,
       harga: p.estimasi.total,
+      metode: metode,
     );
   }
 
@@ -523,6 +554,7 @@ class FakeOrderService implements OrderService {
     String? alamatTujuan = 'Bengkel Sinar Jaya Motor',
     double jarakKm = 3.1,
     int harga = 196500,
+    PaymentMethod metode = PaymentMethod.cash,
   }) {
     final o = Order(
       id: 'o-${++_nomor}',
@@ -541,6 +573,9 @@ class FakeOrderService implements OrderService {
       estimatedPrice: harga,
       searchExpiresAt: clock.now().add(const Duration(minutes: 3)),
       createdAt: clock.now(),
+      paymentMethod: metode,
+      statusBayar: _statusAwal(metode),
+      danaDitahan: _ditahan(metode, harga),
       relasi: const RelasiOrder(
         namaPaket: 'Derek motor',
         jenisKendaraan: VehicleType.motor,
@@ -617,6 +652,9 @@ class FakeOrderService implements OrderService {
       cancelReason: alasan,
       cancelNote: catatan,
       createdAt: o.createdAt,
+      paymentMethod: o.paymentMethod,
+      danaDitahan: o.danaDitahan,
+      statusBayar: _statusSetelah(o, status, hargaFinal ?? o.finalPrice),
       relasi: o.serviceType == ServiceType.routine
           ? o.relasi
           : const RelasiOrder(),
@@ -694,7 +732,11 @@ class FakeOrderService implements OrderService {
       .toList();
 
   /// Meniru pelanggan membuat order baru yang terlihat mitra.
-  Order tambahOrderTerbuka({String paketId = 'p-ban-m', int harga = 31000}) {
+  Order tambahOrderTerbuka({
+    String paketId = 'p-ban-m',
+    int harga = 31000,
+    PaymentMethod metode = PaymentMethod.cash,
+  }) {
     final o = _baru(
       customerId: rina.id,
       packageId: paketId,
@@ -704,6 +746,7 @@ class FakeOrderService implements OrderService {
       harga: harga,
       namaPaket: 'Ban bocor (motor)',
       jenis: VehicleType.motor,
+      metode: metode,
     );
     _perubahan.add(null);
     return o;
@@ -770,6 +813,9 @@ class FakeOrderService implements OrderService {
     'final_price': o.finalPrice,
     'search_expires_at': o.searchExpiresAt?.toUtc().toIso8601String(),
     'created_at': o.createdAt.toUtc().toIso8601String(),
+    'payment_method': o.paymentMethod?.name,
+    'payment_status': o.statusBayar.name,
+    'held_amount': o.danaDitahan,
   };
 
   @override
@@ -818,7 +864,8 @@ class FakeOrderService implements OrderService {
   }
 
   @override
-  Future<Order?> belumDibayar() async => null;
+  Future<Order?> belumDibayar() async =>
+      pesanan.values.where((o) => o.perluBayar).lastOrNull;
 }
 
 /// Pengganti MitraService: status online & layanan di memori.

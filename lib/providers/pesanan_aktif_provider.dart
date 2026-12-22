@@ -10,8 +10,9 @@ import 'pemberitahu_status.dart';
 
 /// Pesanan pelanggan yang paling perlu dilihat, untuk kartu Pesanan Aktif di
 /// Beranda. Urutannya: yang sedang ditangani sekarang, lalu yang selesai
-/// tetapi belum dibayar, lalu Servis Berkala yang ditolak mitra (perlu pilih
-/// mitra lain), lalu Servis Berkala terjadwal yang paling dekat.
+/// tetapi belum lunas, lalu Servis Berkala yang ditolak mitra (perlu pilih
+/// mitra lain), lalu Servis Berkala terjadwal yang paling dekat, lalu yang
+/// baru selesai dan belum diulas.
 class PesananAktifProvider extends ChangeNotifier {
   PesananAktifProvider(this._layanan, NotificationService notifikasi)
     : pemberitahu = PemberitahuStatus(notifikasi);
@@ -35,7 +36,10 @@ class PesananAktifProvider extends ChangeNotifier {
   Order? get penghalang {
     final o = _order;
     final menghalangi =
-        o != null && !o.menungguJadwal && o.status != OrderStatus.cancelled;
+        o != null &&
+        !o.menungguJadwal &&
+        o.status != OrderStatus.cancelled &&
+        !o.sudahDibayar;
     return menghalangi ? o : null;
   }
 
@@ -68,7 +72,8 @@ class PesananAktifProvider extends ChangeNotifier {
           sekarang.firstOrNull ??
           await _layanan.belumDibayar() ??
           await _servisDitolak() ??
-          terjadwal.firstOrNull;
+          terjadwal.firstOrNull ??
+          await _belumDiulas();
     } catch (_) {
       // Kartu ini pelengkap: bila gagal, Beranda tetap bisa dipakai.
     } finally {
@@ -78,6 +83,16 @@ class PesananAktifProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Ajakan memberi ulasan, hanya sehari setelah selesai.
+  Future<Order?> _belumDiulas() async {
+    final o = await _layanan.riwayatTerakhir();
+    final selesai = o?.completedAt;
+    final masihBaru =
+        selesai != null &&
+        clock.now().difference(selesai) < const Duration(days: 1);
+    return o != null && o.perluUlasan && masihBaru ? o : null;
   }
 
   /// Hanya bila belum ada booking servis yang lebih baru.
@@ -125,9 +140,9 @@ class PesananAktifProvider extends ChangeNotifier {
 
   /// Dipanggil setelah pesanan dibuat / berubah tanpa perlu memuat ulang.
   void perbarui(Order order) {
-    final perluDibayar =
-        order.status == OrderStatus.completed && !order.sudahDibayar;
-    _order = order.status.aktif || perluDibayar ? order : null;
+    final perluDilihat =
+        order.status.aktif || order.perluBayar || order.perluUlasan;
+    _order = perluDilihat ? order : null;
     _pantau();
     notifyListeners();
   }

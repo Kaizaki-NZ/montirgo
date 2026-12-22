@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/format.dart';
+import '../../core/teks_bayar.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
@@ -77,7 +78,7 @@ class _IsiState extends State<_Isi> {
       context,
       isi:
           '${lacak.order.sebutanMitra} yang sudah menerima pesananmu akan '
-          'diberi tahu. Kamu tidak dikenai biaya. Pilih alasannya:',
+          'diberi tahu. ${lacak.order.kalimatBatal} Pilih alasannya:',
       daftarAlasan: alasanBatalDitangani(lacak.order.sebutanMitra),
     );
     if (alasan == null) return;
@@ -198,7 +199,8 @@ class _IsiState extends State<_Isi> {
                               ),
                             ),
                             Text(
-                              'Estimasi ${formatRupiah(o.estimatedPrice ?? 0)}',
+                              'Estimasi ${formatRupiah(o.estimatedPrice ?? 0)}'
+                              '${o.paymentMethod == null ? '' : ' • ${o.paymentMethod!.label}'}',
                               style: text.titleSmall?.copyWith(
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
@@ -267,7 +269,7 @@ class _IsiState extends State<_Isi> {
     OrderStatus.onTheWay =>
       'Estimasi dari jarak garis lurus × 1,3; waktu sebenarnya bisa berbeda.',
     OrderStatus.inProgress =>
-      'Pesanan tidak bisa dibatalkan lagi. Kamu bayar setelah selesai.',
+      'Pesanan tidak bisa dibatalkan lagi. ${o.kalimatBayarBerjalan}',
     _ => '',
   };
 }
@@ -297,8 +299,8 @@ class _Dibatalkan extends StatelessWidget {
               Text(
                 servis
                     ? '${olehMitra ? 'Mitra membatalkan: ${order.cancelNote ?? '-'}. ' : ''}'
-                          'Kamu tidak dikenai biaya.'
-                    : 'Kamu tidak dikenai biaya. Butuh bantuan lagi? Tekan '
+                          '${order.kalimatBatal}'
+                    : '${order.kalimatBatal} Butuh bantuan lagi? Tekan '
                           '${order.serviceType.label} di Beranda.',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: p.textSecondary),

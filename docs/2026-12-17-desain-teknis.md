@@ -95,7 +95,8 @@ Beranda (peta + DraggableScrollableSheet, lokasi GPS otomatis)
            └─ 3 menit tanpa mitra / pelanggan batal → status 'cancelled',
               cancel_reason='no_partner' / 'customer'                         [layar 24 / 25]
       → Lacak: posisi mitra live di peta, status: Diterima → Menuju Lokasi → Dikerjakan
-      → Selesai: lihat foto bukti, harga final → Pembayaran (Tunai/Digital simulasi) → Rating & ulasan [layar 6]
+      → Selesai: lihat foto bukti, harga final, status bayar → Rating & ulasan [layar 6]
+      (Tunai/Digital dipilih saat memesan; di layar 6 hanya kekurangan dana digital yang dibayar)
 ```
 
 - **Batal**: pelanggan boleh batal saat `searching`/`accepted`/`on_the_way` (dialog konfirmasi, wajib alasan).
@@ -219,7 +220,7 @@ create type vehicle_type         as enum ('motor','mobil');
 create type service_type         as enum ('emergency','routine','towing');
 create type order_status         as enum ('searching','accepted','on_the_way','in_progress','completed','cancelled');
 create type payment_method       as enum ('cash','digital');
-create type payment_status       as enum ('unpaid','paid');
+create type payment_status       as enum ('unpaid','held','paid','refunded');
 create type dealer_booking_status as enum ('confirmed','vehicle_received','in_progress','completed','cancelled');
 create type dealer_service_mode  as enum ('at_dealer','home_visit');
 ```
@@ -233,7 +234,7 @@ Keputusan: `pending` di rancangan awal **diganti** `searching` supaya sama denga
 | `profiles` | `id` (FK auth.users), `full_name`, `phone`, `role`, `partner_type`, `avatar_url`, `is_online`, `is_demo` (akun & mitra contoh), `rating_avg`, `rating_count`, `verification_status`, `is_probation`, `created_at` | Dibuat otomatis oleh trigger `handle_new_user` dari `raw_user_meta_data` (nama, role, partner_type). **Sumber tunggal status verifikasi.** |
 | `vehicles` | `id`, `user_id`, `type`, `brand`, `model`, `plate_number`, `year`, `is_primary`, `free_service_total`, `free_service_used`, `free_service_max_km` | Garasi; `Dismissible` + Urungkan. Kolom `free_service_*` opsional (jatah servis gratis dealer, 2.5) |
 | `service_catalog` | `id`, `service_type`, `vehicle_type`, `name`, `base_price`, `price_per_km`, `description`, `is_light`, `interval_km` | Dasar estimasi. `is_light` = boleh dikerjakan mitra probation. `interval_km` dipakai pengingat servis |
-| `orders` | `id`, `customer_id`, `partner_id`, `vehicle_id`, `service_type`, `package_id`, `status`, `pickup_lat/lng/address`, `dropoff_lat/lng/address`, `issue_category`, `issue_description`, `issue_photo_path`, `proof_photo_path`, `odometer_km`, `distance_km`, `estimated_price`, `final_price`, `platform_fee`, `partner_earning`, `payment_method`, `payment_status`, `scheduled_at`, `search_expires_at`, `cancel_reason`, `cancelled_by`, `needs_towing`, `escalated_from_order_id`, `accepted_at`, `completed_at`, `created_at`, `updated_at` | Satu tabel untuk tiga jenis layanan |
+| `orders` | `id`, `customer_id`, `partner_id`, `vehicle_id`, `service_type`, `package_id`, `status`, `pickup_lat/lng/address`, `dropoff_lat/lng/address`, `issue_category`, `issue_description`, `issue_photo_path`, `proof_photo_path`, `odometer_km`, `distance_km`, `estimated_price`, `final_price`, `platform_fee`, `partner_earning`, `payment_method`, `payment_status`, `held_amount`, `scheduled_at`, `search_expires_at`, `cancel_reason`, `cancelled_by`, `needs_towing`, `escalated_from_order_id`, `accepted_at`, `completed_at`, `created_at`, `updated_at` | Satu tabel untuk tiga jenis layanan |
 | `partner_services` | `partner_id`, `catalog_id` (PK gabungan) | Layanan yang dikerjakan mitra (layar 41). Ditambah `profiles.service_radius_km` (default 10, 3–20) dan `profiles.vehicle_types vehicle_type[]` |
 | `partner_presence` | `partner_id` (PK, FK profiles), `lat`, `lng`, `updated_at` | Posisi terakhir mitra online, di-*upsert* tiap 30 detik. **Privat**: hanya mitra itu sendiri dan admin yang bisa membaca. Pelanggan hanya menerima jarak lewat RPC `nearby_partners` (UU PDP: data minimal) |
 | `partner_locations` | `order_id` (PK), `partner_id`, `lat`, `lng`, `heading`, `updated_at` | Satu baris per order aktif, di-*upsert*. Dihapus saat order selesai. Hanya di sini pelanggan melihat posisi mitra, dan hanya mitra yang sedang menangani ordernya |
@@ -272,7 +273,7 @@ Perbedaan dari riset: status verifikasi **tidak** disimpan di `partner_applicati
 | `accept_order(order_id)` | RPC `security definer` | `update orders set partner_id = auth.uid(), status = 'accepted', accepted_at = now() where id = $1 and status = 'searching' and (partner_id is null or partner_id = auth.uid()) and search_expires_at > now() returning *` — cek verified, tipe mitra cocok, batas 3 order/hari saat probation |
 | `update_order_status(order_id, new_status, ...)` | RPC | hanya transisi sah: `accepted→on_the_way→in_progress→completed`; `completed` wajib `proof_photo_path` & `final_price` (bila `needs_towing = true`, `final_price` dipaksa biaya diagnosa, lihat 2.4) |
 | `cancel_order(order_id, reason)` | RPC | pelanggan sebelum `in_progress` → `cancelled`. Mitra sebelum `in_progress`, wajib alasan: order `emergency`/`towing` kembali `searching`, `partner_id = null`, `search_expires_at = now() + 3 menit`; order `routine` langsung `cancelled` (`partner_declined`). Juga dipakai mitra pilihan untuk **menolak** order `routine` yang masih `searching` |
-| `pay_order(order_id, method)` | RPC | simulasi: `payment_status = 'paid'` hanya untuk order `completed` milik pemanggil |
+| `pay_order(order_id, method)` | RPC | simulasi pelunasan order `completed` milik pemanggil yang belum lunas: kekurangan dana digital, atau order lama tanpa metode |
 | `nearby_partners(lat, lng, vehicle_type, catalog_id?)` | RPC `security definer` | mitra verified & online dalam `service_radius_km`-nya, dengan `id`, nama, avatar, rating, `distance_km` (Haversine × 1,3, dibulatkan 0,1 km). **Tidak mengembalikan koordinat.** Dipakai layar 14 Pilih Mitra |
 | `demo_place_near_me(lat, lng)` | RPC `security definer` (alat demo) | hanya untuk pemanggil `profiles.is_demo = true`; memindahkan `partner_presence` mitra `is_demo` dan koordinat `dealers` ke sebaran acak 0,5–3 km dari titik itu |
 | `on_review_insert()` | trigger | hitung ulang `rating_avg`, `rating_count`; tambah `probation_jobs_done`; bila mitra probation sudah ≥ 10 order dan `rating_avg ≥ 4,0` → `is_probation = false` (2.3) |
@@ -369,7 +370,12 @@ target_km = last_service_km + interval_km      (contoh: 12.450 + 2.000 = 14.450 
   `cancel_note` berisi alasan bebas dari dialog batal. `cancel_order` sendiri yang memutuskan `no_partner` bila waktu
   mencari sudah habis.
 - **Trigger `prepare_new_order`** (baru) merapikan setiap order yang di-insert aplikasi: status `searching`, kolom harga
-  final/pembayaran/pembatalan dikosongkan, `search_expires_at` diisi server, dan mitra hanya boleh diisi untuk Servis Berkala.
+  final/pembatalan dikosongkan, `search_expires_at` diisi server, dan mitra hanya boleh diisi untuk Servis Berkala.
+- **Bayar di awal** (22 Des 2026, seperti ojek online): `payment_method` dipilih saat memesan. Digital → trigger mengisi
+  `payment_status = 'held'` dan `held_amount = estimated_price` (simulasi payment gateway). `update_order_status` ke
+  `completed` mengubahnya menjadi `paid` untuk Tunai dan untuk digital yang dananya cukup; bila harga final melebihi
+  `held_amount`, status tetap `held` sampai `pay_order` melunasi kekurangannya. Order batal → `refunded`; order yang
+  dicarikan mitra lain tetap menahan dananya. Sisa dana (`held_amount - final_price`) dihitung aplikasi sebagai kembalian.
 - **Masa percobaan berakhir** dihitung dari jumlah order `completed` mitra di tabel `orders`, bukan kolom
   `probation_jobs_done` (yang baru ada bersama `partner_applications` di Lapis 2). Ditambah `profiles.verified_at`
   untuk tinjauan 30 hari.

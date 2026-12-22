@@ -199,7 +199,8 @@ returning pg_temp.simpan('darurat', id);
 
 select pg_temp.cek(
   (select status = 'searching' and partner_id is null and final_price is null
-          and payment_status = 'unpaid' and search_expires_at = now() + interval '3 minutes'
+          and payment_method = 'cash' and payment_status = 'unpaid' and held_amount is null
+          and search_expires_at = now() + interval '3 minutes'
    from public.orders where id = pg_temp.id('darurat')),
   'order baru selalu mulai dari searching, tanpa mitra, batas cari 3 menit');
 
@@ -341,10 +342,10 @@ select pg_temp.harus_gagal(
 
 select pg_temp.cek(
   (select final_price = 35000 and platform_fee = 3500 and partner_earning = 31500
-          and completed_at is not null
+          and completed_at is not null and payment_status = 'paid'
    from public.update_order_status(pg_temp.id('darurat'), 'completed', 35000,
                                    pg_temp.id('darurat')::text || '/proof-1.jpg')),
-  'selesai: potongan aplikasi 10% dihitung otomatis');
+  'selesai: potongan 10% dihitung otomatis, tunai dianggap diterima mitra');
 
 select pg_temp.masuk('rina');
 select pg_temp.cek(
@@ -357,13 +358,9 @@ select pg_temp.harus_gagal(
   'tidak bisa dibayar', 'orang lain tidak bisa membayar order ini');
 
 select pg_temp.masuk('rina');
-select pg_temp.cek(
-  (select payment_status = 'paid' and payment_method = 'digital'
-   from public.pay_order(pg_temp.id('darurat'), 'digital')),
-  'pelanggan membayar order selesai (simulasi)');
 select pg_temp.harus_gagal(
   format($$select public.pay_order(%L, 'cash')$$, pg_temp.id('darurat')),
-  'tidak bisa dibayar', 'order tidak bisa dibayar dua kali');
+  'tidak bisa dibayar', 'order yang sudah lunas tidak bisa dibayar lagi');
 
 insert into public.reviews (order_id, customer_id, partner_id, rating, comment)
 values (pg_temp.id('darurat'), auth.uid(), pg_temp.u('budi'), 5, 'Mantap');
@@ -554,6 +551,109 @@ select pg_temp.cek(
 select pg_temp.cek(
   (select count(*) >= 8 from public.profiles),
   'admin bisa membaca semua profil');
+
+
+-- -----------------------------------------------------------------------------
+-- 13. Bayar digital: ditahan saat memesan, diteruskan ke mitra saat selesai
+-- -----------------------------------------------------------------------------
+-- Order Ban bocor (motor) dengan metode digital, estimasi Rp31.000. Status bayar
+-- dan jumlah dana sengaja dikirim salah: database yang menentukan.
+create function pg_temp.buat_digital(p_simpan text, p_estimasi integer default 31000)
+returns void language plpgsql as $$
+declare
+  v_id uuid;
+begin
+  insert into public.orders (customer_id, service_type, package_id, pickup_lat, pickup_lng,
+                             distance_km, estimated_price, payment_method, payment_status, held_amount)
+  values (auth.uid(), 'emergency', pg_temp.paket('Ban bocor (motor)'), -7.7830, 110.3700,
+          1.6, p_estimasi, 'digital', 'paid', 9000000)
+  returning id into v_id;
+  perform pg_temp.simpan(p_simpan, v_id);
+end;
+$$;
+
+-- Budi menerima order lalu menyelesaikannya dengan harga tertentu.
+create function pg_temp.selesaikan(p_order text, p_harga integer)
+returns public.orders language plpgsql as $$
+declare
+  v_order public.orders%rowtype;
+begin
+  perform pg_temp.masuk('budi');
+  perform public.accept_order(pg_temp.id(p_order));
+  perform public.update_order_status(pg_temp.id(p_order), 'on_the_way');
+  perform public.update_order_status(pg_temp.id(p_order), 'in_progress');
+  v_order := public.update_order_status(pg_temp.id(p_order), 'completed', p_harga, 'x/bukti.jpg');
+  return v_order;
+end;
+$$;
+
+select pg_temp.masuk('rina');
+select pg_temp.buat_digital('digital1');
+select pg_temp.cek(
+  (select payment_method = 'digital' and payment_status = 'held' and held_amount = 31000
+   from public.orders where id = pg_temp.id('digital1')),
+  'digital: dana sebesar estimasi ditahan saat memesan');
+select pg_temp.harus_gagal(
+  $$select pg_temp.buat_digital('x', null)$$,
+  'Estimasi biaya belum ada', 'digital wajib punya estimasi');
+select pg_temp.harus_gagal(
+  format($$select public.pay_order(%L, 'cash')$$, pg_temp.id('digital1')),
+  'tidak bisa dibayar', 'dana tidak bisa dicairkan sebelum order selesai');
+
+select pg_temp.masuk('budi');
+select public.accept_order(pg_temp.id('digital1'));
+select pg_temp.cek(
+  (select status = 'searching' and payment_status = 'held' and held_amount = 31000
+   from public.cancel_order(pg_temp.id('digital1'), 'Motor saya mogok')),
+  'mitra batal: dicarikan mitra lain, dana tetap ditahan');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select status = 'cancelled' and payment_status = 'refunded'
+   from public.cancel_order(pg_temp.id('digital1'), 'Sudah ditolong teman')),
+  'pelanggan batal: dana digital dikembalikan');
+
+select pg_temp.buat_digital('digital2');
+select pg_temp.cek(
+  (select payment_status = 'paid' and partner_earning = 27900 from pg_temp.selesaikan('digital2', 31000)),
+  'selesai sesuai estimasi: dana langsung diteruskan ke mitra');
+
+select pg_temp.masuk('rina');
+select pg_temp.buat_digital('digital3');
+select pg_temp.cek(
+  (select payment_status = 'paid' and final_price = 25000 and held_amount = 31000
+   from pg_temp.selesaikan('digital3', 25000)),
+  'selesai lebih murah: lunas, sisa dana tercatat untuk dikembalikan');
+
+select pg_temp.masuk('rina');
+select pg_temp.buat_digital('digital4');
+select pg_temp.cek(
+  (select payment_status = 'held' and final_price = 40000 from pg_temp.selesaikan('digital4', 40000)),
+  'selesai lebih mahal: menunggu pelanggan membayar kekurangan');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select payment_status = 'paid' and payment_method = 'digital'
+   from public.pay_order(pg_temp.id('digital4'), 'cash')),
+  'kekurangan dibayar: lunas, metode tetap digital');
+
+select pg_temp.buat_digital('digital5');
+select pg_temp.keluar();
+update public.orders set search_expires_at = now() - interval '1 second'
+where id = pg_temp.id('digital5');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select cancel_reason = 'no_partner' and payment_status = 'refunded'
+   from public.cancel_order(pg_temp.id('digital5'))),
+  'tidak ada mitra: dana digital dikembalikan');
+
+-- Order lama (sebelum bayar di awal) yang selesai tanpa metode bayar.
+select pg_temp.keluar();
+update public.orders set payment_method = null, payment_status = 'unpaid', held_amount = null
+where id = pg_temp.id('digital2');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select payment_status = 'paid' and payment_method = 'cash'
+   from public.pay_order(pg_temp.id('digital2'), 'cash')),
+  'order lama yang belum dibayar tetap bisa dilunasi');
 
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;

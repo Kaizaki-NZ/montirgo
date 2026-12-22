@@ -48,8 +48,7 @@ const alasanBatalMitra = [
 Future<String?> tampilkanDialogBatal(
   BuildContext context, {
   String judul = 'Batalkan pesanan?',
-  String isi =
-      'Pencarian montir dihentikan. Kamu tidak dikenai biaya. Pilih alasannya:',
+  required String isi,
   List<String> daftarAlasan = alasanBatalMencari,
   String labelTidak = 'Tidak, Lanjutkan',
   String labelYa = 'Ya, Batalkan',

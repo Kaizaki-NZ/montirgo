@@ -7,6 +7,7 @@ import '../../../core/format.dart';
 import '../../../core/pesan_error.dart';
 import '../../../core/theme.dart';
 import '../../../models/mitra_terdekat.dart';
+import '../../../models/order.dart';
 import '../../../models/permintaan_servis.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/pesanan_aktif_provider.dart';
@@ -16,6 +17,7 @@ import '../../../widgets/app_card.dart';
 import '../../../widgets/chip_pilihan.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/icon_tile.dart';
+import '../../../widgets/pilih_metode_bayar.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../widgets/status_chip.dart';
 import 'permintaan_terkirim_screen.dart';
@@ -290,10 +292,12 @@ class _SheetKonfirmasi extends StatefulWidget {
 class _SheetKonfirmasiState extends State<_SheetKonfirmasi> {
   bool _mengirim = false;
   String? _galat;
+  PaymentMethod? _metode;
 
   Future<void> _kirim() async {
     final id = context.read<AuthProvider>().profile?.id;
-    if (id == null) return;
+    final metode = _metode;
+    if (id == null || metode == null) return;
     final navigator = Navigator.of(context);
     final aktif = context.read<PesananAktifProvider>();
     setState(() {
@@ -304,6 +308,7 @@ class _SheetKonfirmasiState extends State<_SheetKonfirmasi> {
       final order = await context.read<OrderService>().buatServis(
         widget.permintaan,
         customerId: id,
+        metode: metode,
       );
       aktif.muat();
       // Pesanan sudah dibuat: kembali dari sini langsung ke Beranda/Pesanan.
@@ -352,10 +357,17 @@ class _SheetKonfirmasiState extends State<_SheetKonfirmasi> {
             _Baris('Jadwal', formatJadwal(r.jadwal)),
             _Baris('Estimasi', formatRupiah(r.estimasi)),
             const SizedBox(height: AppSpace.sm),
+            PilihMetodeBayar.saatMemesan(
+              dipilih: _metode,
+              onPilih: (m) => setState(() => _metode = m),
+              estimasi: r.estimasi,
+              mitra: 'mitra',
+            ),
+            const SizedBox(height: AppSpace.sm),
             Text(
-              'Mitra punya waktu 2 jam untuk menjawab. Kamu bayar setelah '
-              'servis selesai.',
-              style: text.bodyMedium?.copyWith(color: p.textSecondary),
+              'Mitra punya waktu 2 jam untuk menjawab. Bila ditolak atau tidak '
+              'dijawab, dana digital dikembalikan penuh.',
+              style: text.bodySmall?.copyWith(color: p.textSecondary),
             ),
             if (_galat != null) ...[
               const SizedBox(height: AppSpace.sm),
@@ -363,11 +375,13 @@ class _SheetKonfirmasiState extends State<_SheetKonfirmasi> {
             ],
             const SizedBox(height: AppSpace.md),
             PrimaryButton(
-              label: 'Kirim Permintaan',
+              label: _metode == PaymentMethod.digital
+                  ? 'Bayar & Kirim Permintaan'
+                  : 'Kirim Permintaan',
               icon: AppIcons.paperPlaneTilt,
               isLoading: _mengirim,
               loadingLabel: 'Mengirim…',
-              onPressed: _kirim,
+              onPressed: _metode == null ? null : _kirim,
             ),
           ],
         ),

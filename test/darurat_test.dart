@@ -71,8 +71,18 @@ Future<void> bukaFormDanPilihBanBocor(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> tekanCariMontir(WidgetTester tester) async {
+/// Cari Montir → pilih cara bayar → pesanan dibuat.
+Future<void> tekanCariMontir(
+  WidgetTester tester, {
+  String metode = 'Tunai',
+}) async {
   await tester.tap(find.widgetWithText(FilledButton, 'Cari Montir Terdekat'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(metode));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.text(metode == 'Digital' ? 'Bayar & Cari Montir' : 'Cari Montir'),
+  );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }
@@ -259,7 +269,10 @@ void main() {
       expect(uji.pesanan.pesanan.values.single.status, OrderStatus.searching);
 
       expect(
-        find.text('Kami cari sampai 3 menit. Kamu belum dikenai biaya.'),
+        find.text(
+          'Kami cari sampai 3 menit. Siapkan uang tunai untuk dibayar ke '
+          'montir setelah selesai.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Mencari montir terdekat…'), findsOneWidget);
@@ -358,7 +371,7 @@ void main() {
     expect(find.text('3:00'), findsOneWidget);
   });
 
-  testWidgets('mitra menerima → Lacak → selesai → Bayar & Kirim Ulasan', (
+  testWidgets('mitra menerima → Lacak → selesai (Tunai) → Kirim Ulasan', (
     tester,
   ) async {
     final uji = await bukaBeranda(tester);
@@ -392,16 +405,16 @@ void main() {
     expect(find.text('Rp40.000'), findsOneWidget);
     expect(find.textContaining('lebih dari 20%'), findsOneWidget);
 
-    final kirim = find.widgetWithText(FilledButton, 'Bayar & Kirim Ulasan');
+    // Tunai sudah diterima montir saat ia menekan Selesaikan.
+    expect(uji.pesanan.pesanan['o-1']!.sudahDibayar, isTrue);
+    final kirim = find.widgetWithText(FilledButton, 'Kirim Ulasan');
     expect(tester.widget<FilledButton>(kirim).onPressed, isNull);
-    await tester.tap(find.text('Tunai'));
     await tester.tap(find.byTooltip('5 bintang'));
     await tester.pump();
     await tester.tap(kirim);
     await tester.pumpAndSettle();
 
     expect(find.text('Terima kasih!'), findsOneWidget);
-    expect(uji.pesanan.pesanan['o-1']!.sudahDibayar, isTrue);
     expect(uji.pesanan.ulasan.single.$2, 5);
   });
 

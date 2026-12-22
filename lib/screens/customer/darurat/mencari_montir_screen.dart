@@ -9,6 +9,7 @@ import '../../../core/app_icons.dart';
 import '../../../core/colors.dart';
 import '../../../core/format.dart';
 import '../../../core/pesan_error.dart';
+import '../../../core/teks_bayar.dart';
 import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../../../providers/pencarian_provider.dart';
@@ -69,7 +70,7 @@ class _Isi extends StatelessWidget {
       OrderStatus.searching => _Mencari(cari: cari),
       OrderStatus.cancelled when order.cancelReason == CancelReason.noPartner =>
         _TidakDitemukan(order: order, foto: foto),
-      OrderStatus.cancelled => const _Dibatalkan(),
+      OrderStatus.cancelled => _Dibatalkan(order: cari.order),
       _ => _Ditemukan(order: order),
     };
   }
@@ -220,7 +221,7 @@ class _MencariState extends State<_Mencari> {
                       ),
                       const SizedBox(height: AppSpace.xxs),
                       Text(
-                        'Kami cari sampai 3 menit. Kamu belum dikenai biaya.',
+                        'Kami cari sampai 3 menit. ${order.kalimatBayarBerjalan}',
                         style: text.bodyMedium?.copyWith(
                           color: p.textSecondary,
                         ),
@@ -500,7 +501,7 @@ Future<void> _konfirmasiBatal(
   final alasan = await tampilkanDialogBatal(
     context,
     isi:
-        'Pencarian $mitra dihentikan. Kamu tidak dikenai biaya. Pilih '
+        'Pencarian $mitra dihentikan. ${cari.order.kalimatBatal} Pilih '
         'alasannya:',
   );
   if (alasan == null) return;
@@ -648,8 +649,8 @@ class _TidakDitemukanState extends State<_TidakDitemukan> {
       ),
       judul: 'Belum ada $mitra yang tersedia',
       isi:
-          'Semua $mitra di sekitarmu sedang sibuk. Pesananmu dibatalkan otomatis '
-          'dan kamu tidak dikenai biaya.',
+          'Semua $mitra di sekitarmu sedang sibuk, jadi pesananmu dibatalkan '
+          'otomatis. ${widget.order.kalimatBatal}',
       tombol: [
         Text(
           'Yang bisa kamu lakukan',
@@ -711,7 +712,9 @@ class _TidakDitemukanState extends State<_TidakDitemukan> {
 }
 
 class _Dibatalkan extends StatelessWidget {
-  const _Dibatalkan();
+  const _Dibatalkan({required this.order});
+
+  final Order order;
 
   @override
   Widget build(BuildContext context) {
@@ -721,7 +724,9 @@ class _Dibatalkan extends StatelessWidget {
         nada: IconTileTone.navy,
       ),
       judul: 'Pesanan dibatalkan',
-      isi: 'Kamu tidak dikenai biaya. Butuh bantuan lagi? Pesan dari Beranda kapan saja.',
+      isi:
+          '${order.kalimatBatal} Butuh bantuan lagi? Pesan dari Beranda '
+          'kapan saja.',
       tombol: [
         PrimaryButton(
           label: 'Kembali ke Beranda',
@@ -746,7 +751,8 @@ class _Ditemukan extends StatelessWidget {
       ),
       judul: '${order.sebutanMitra} ditemukan!',
       isi:
-          '${order.sebutanMitra} sedang bersiap menuju lokasimu. Kamu bayar setelah pekerjaan selesai.',
+          '${order.sebutanMitra} sedang bersiap menuju lokasimu. '
+          '${order.kalimatBayarBerjalan}',
       tombol: [
         PrimaryButton(
           label: 'Lacak ${order.sebutanMitra}',

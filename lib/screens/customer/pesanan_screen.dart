@@ -51,9 +51,8 @@ class _PesananScreenState extends State<PesananScreen> {
     await _daftar.catchError((_) => <Order>[]);
   }
 
-  /// Berjalan, atau sudah selesai tetapi belum dibayar.
-  static bool _berlangsung(Order o) =>
-      o.status.aktif || (o.status == OrderStatus.completed && !o.sudahDibayar);
+  /// Berjalan, atau sudah selesai tetapi belum lunas.
+  static bool _berlangsung(Order o) => o.status.aktif || o.perluBayar;
 
   Future<void> _buka(Order o) async {
     final aktif = context.read<PesananAktifProvider>();
@@ -277,13 +276,15 @@ class _KartuBerlangsung extends StatelessWidget {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final o = order;
-    final perluBayar = o.status == OrderStatus.completed;
+    final perluBayar = o.perluBayar;
     final mencari = o.status == OrderStatus.searching;
     final jadwal = o.scheduledAt;
     final keterangan = o.menungguJadwal && jadwal != null
         ? '${formatJadwal(jadwal)}\n${o.relasi.namaMitra ?? 'Mitra'}'
         : perluBayar
-        ? 'Total ${formatRupiah(o.finalPrice ?? o.estimatedPrice ?? 0)}'
+        ? o.kekurangan > 0
+              ? 'Kekurangan ${formatRupiah(o.kekurangan)}'
+              : 'Total ${formatRupiah(o.finalPrice ?? o.estimatedPrice ?? 0)}'
         : mencari
         ? 'Mencari ${o.sebutanMitra.toLowerCase()} terdekat…'
         : '${o.sebutanMitra}: ${o.relasi.namaMitra ?? '-'}';
@@ -303,7 +304,11 @@ class _KartuBerlangsung extends StatelessWidget {
               ChipLayanan(o.serviceType),
               const Spacer(),
               StatusChip(
-                label: perluBayar ? 'Belum dibayar' : o.labelStatus,
+                label: !perluBayar
+                    ? o.labelStatus
+                    : o.kekurangan > 0
+                    ? 'Kurang bayar'
+                    : 'Belum dibayar',
                 icon: o.jenisKendaraan == VehicleType.mobil
                     ? AppIcons.car
                     : AppIcons.motorcycle,
@@ -366,7 +371,7 @@ class _KartuRiwayat extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final o = order;
     final selesai = o.status == OrderStatus.completed;
-    final perluUlasan = selesai && !o.relasi.punyaUlasan;
+    final perluUlasan = o.perluUlasan;
     final harga = selesai ? o.finalPrice : null;
     final tanggal = formatTanggal((o.completedAt ?? o.createdAt).toLocal());
 
@@ -411,6 +416,17 @@ class _KartuRiwayat extends StatelessWidget {
                           (selesai ? '-' : 'Tidak jadi dikerjakan'),
                       style: text.bodySmall,
                     ),
+                    if (selesai && o.paymentMethod != null || o.danaKembali > 0)
+                      Text(
+                        [
+                          if (o.paymentMethod != null) o.paymentMethod!.label,
+                          if (o.danaKembali > 0)
+                            '${formatRupiah(o.danaKembali)} dikembalikan',
+                        ].join(' • '),
+                        style: text.bodySmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                   ],
                 ),
               ),

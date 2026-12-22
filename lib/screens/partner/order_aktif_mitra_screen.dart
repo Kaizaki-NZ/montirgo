@@ -9,6 +9,7 @@ import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/teks_bayar.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
@@ -17,6 +18,7 @@ import '../../services/location_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/order_service.dart';
 import '../../widgets/ambil_foto.dart';
+import '../../widgets/baris_bayar_mitra.dart';
 import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/icon_tile.dart';
@@ -237,6 +239,8 @@ class _IsiState extends State<_Isi> {
                               ? '-'
                               : formatRupiah(o.estimasiPendapatanMitra!),
                         ),
+                        const SizedBox(height: AppSpace.xs),
+                        BarisBayarMitra(order: o),
                         const SizedBox(height: AppSpace.sm),
                         Container(
                           padding: const EdgeInsets.all(AppSpace.sm),
@@ -652,6 +656,13 @@ class _FormSelesaiState extends State<_FormSelesai> {
               label: 'Pendapatanmu (90%)',
               nilai: bersih == null ? '-' : formatRupiah(bersih),
             ),
+            if (harga != null && harga > 0) ...[
+              const SizedBox(height: AppSpace.xs),
+              BarisBayarMitra(
+                order: om.order,
+                teks: om.order.kalimatSelesaiMitra(harga),
+              ),
+            ],
             if (om.galat != null) ...[
               const SizedBox(height: AppSpace.sm),
               ErrorBanner(pesan: om.galat!),
@@ -692,7 +703,7 @@ class _Selesai extends StatelessWidget {
               Text('Order selesai!', style: text.headlineSmall),
               const SizedBox(height: AppSpace.xs),
               Text(
-                'Kerja bagus. Pelanggan sekarang membayar dan memberi ulasan.',
+                'Kerja bagus. ${order.kalimatHasilMitra}',
                 textAlign: TextAlign.center,
                 style: text.bodyMedium?.copyWith(color: p.textSecondary),
               ),

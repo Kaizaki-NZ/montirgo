@@ -169,7 +169,7 @@ class _KartuMontir extends StatelessWidget {
                   : 'Paket mulai ${formatRupiah(hargaMulai!)}',
             ),
             const _Poin('Pilih hari dan jamnya sendiri'),
-            const _Poin('Bayar setelah selesai'),
+            const _Poin('Bisa bayar tunai atau digital'),
           ],
         ),
       ),

@@ -368,13 +368,23 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Lacak'), findsNothing);
     });
 
-    testWidgets('Bayar membuka Pembayaran; Pesan Lagi membuka form Darurat', (
-      tester,
-    ) async {
+    testWidgets('pesanan lama: Bayar membuka pilihan metode', (tester) async {
       final uji = UjiM5();
       final lampau = DateTime(2026, 12, 12, 10);
       isiPesanan(uji, [
         buatOrder('tagih', 'completed', selesai: lampau, harga: 40000),
+      ]);
+      await bukaAplikasi(tester, uji, rina);
+      await bukaTab(tester, 'Pesanan');
+      await tester.tap(find.widgetWithText(FilledButton, 'Bayar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Digital'), findsOneWidget);
+    });
+
+    testWidgets('Pesan Lagi membuka form Darurat', (tester) async {
+      final uji = UjiM5();
+      final lampau = DateTime(2026, 12, 12, 10);
+      isiPesanan(uji, [
         buatOrder(
           'lama',
           'completed',
@@ -386,12 +396,6 @@ void main() {
       ]);
       await bukaAplikasi(tester, uji, rina);
       await bukaTab(tester, 'Pesanan');
-      await tester.tap(find.widgetWithText(FilledButton, 'Bayar'));
-      await tester.pumpAndSettle();
-      expect(find.text('Digital'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-
       await tester.tap(find.text('Riwayat'));
       await tester.pumpAndSettle();
       expect(find.text('Beri Ulasan'), findsNothing);

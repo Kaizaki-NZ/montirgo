@@ -24,6 +24,7 @@ import '../../../widgets/field_label.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../widgets/rincian_estimasi.dart';
 import '../../../widgets/pilih_jenis_kendaraan.dart';
+import '../../../widgets/pilih_metode_bayar.dart';
 import '../garasi/pilih_kendaraan_garasi.dart';
 import '../pilih_lokasi_screen.dart';
 import 'mencari_montir_screen.dart';
@@ -127,12 +128,22 @@ class _FormState extends State<_Form> {
     final permintaan = form.permintaan();
     final userId = context.read<AuthProvider>().profile?.id;
     if (permintaan == null || userId == null) return;
+    final metode = await tampilkanSheetBayar(
+      context,
+      ringkasan: permintaan.paket.namaKendala,
+      estimasi: permintaan.estimasi.total,
+      mitra: 'montir',
+      labelKirim: 'Cari Montir',
+      ikon: AppIcons.magnifyingGlass,
+    );
+    if (metode == null || !mounted) return;
 
     setState(() => _mengirim = true);
     try {
       final hasil = await context.read<OrderService>().buatDarurat(
         permintaan,
         customerId: userId,
+        metode: metode,
       );
       if (!mounted) return;
       context.read<PesananAktifProvider>().perbarui(hasil.order);
@@ -382,10 +393,12 @@ class _Foto extends StatelessWidget {
           child: InkWell(
             onTap: onPilih,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: SizedBox(
-              height: 88,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 88),
               width: double.infinity,
+              padding: const EdgeInsets.all(AppSpace.xs),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(AppIcons.cameraPlus, size: 26, color: p.textSecondary),
