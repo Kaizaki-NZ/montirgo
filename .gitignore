@@ -62,3 +62,6 @@ android/key.properties
 # Catatan kerja pribadi (tidak dipublikasikan)
 HANDOFF.md
 docs/project_handoff_montirgo.md
+
+# Ekspor kode Stitch & skrip bantu emulator (lokal saja)
+.stitch/
