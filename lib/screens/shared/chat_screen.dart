@@ -227,12 +227,17 @@ class _StripStatus extends StatelessWidget {
         : chat.sayaPelanggan
         ? 'Montir menyarankan derek'
         : 'Menunggu persetujuan derek';
+    final ikon = switch (o.status) {
+      OrderStatus.completed => AppIcons.checkCircle,
+      OrderStatus.cancelled => AppIcons.xCircle,
+      _ => AppIcons.clockCountdown,
+    };
     return Container(
       color: p.brandTint,
       padding: const EdgeInsets.only(left: AppSpace.pageMargin),
       child: Row(
         children: [
-          Icon(AppIcons.clockCountdown, size: 20, color: p.primary),
+          Icon(ikon, size: 20, color: p.primary),
           const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Text(
@@ -363,7 +368,16 @@ class _Gelembung extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (pesan.adaFoto) _Foto(pesan: pesan),
+                      // Bingkai tipis supaya foto terang tidak menyatu
+                      // dengan latar layar.
+                      if (pesan.adaFoto)
+                        Padding(
+                          padding: const EdgeInsets.all(AppSpace.xxs),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            child: _Foto(pesan: pesan),
+                          ),
+                        ),
                       if (pesan.isi != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(
