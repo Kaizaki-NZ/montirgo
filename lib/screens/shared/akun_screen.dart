@@ -104,7 +104,7 @@ class AkunScreen extends StatelessWidget {
             BarisMenu(
               ikon: AppIcons.gearSix,
               judul: 'Pengaturan',
-              keterangan: 'Tema dan izin',
+              keterangan: 'Tema, izin, privasi, dan hapus akun',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => const PengaturanScreen(),

@@ -330,6 +330,9 @@ class MitraProvider extends ChangeNotifier {
     await _perbaruiPosisi();
   }
 
+  /// Posisi sudah terkirim sejak mitra online.
+  bool _posisiDikenal = false;
+
   Future<void> _perbaruiPosisi() async {
     try {
       _izin = await _lokasi.cekIzin();
@@ -341,7 +344,13 @@ class MitraProvider extends ChangeNotifier {
       _posisi = await _lokasi.posisiSaatIni();
       _tandaiOrderBaru(); // posisi baru bisa memasukkan order ke radius
       notifyListeners();
-      if (_online) await _mitra.kirimPresence(_profil.id, _posisi!);
+      if (!_online) return;
+      await _mitra.kirimPresence(_profil.id, _posisi!);
+      // Database baru membuka order di sekitar setelah tahu posisi mitra.
+      if (!_posisiDikenal) {
+        _posisiDikenal = true;
+        await _muatTerbuka();
+      }
     } catch (_) {
       // Tanpa GPS order tetap tampil, hanya tanpa jarak.
     }
@@ -362,6 +371,7 @@ class MitraProvider extends ChangeNotifier {
         unawaited(_perbaruiPosisi());
       } else {
         _matikanPemantauan();
+        _posisiDikenal = false;
         _terbuka = const [];
       }
     } catch (e) {

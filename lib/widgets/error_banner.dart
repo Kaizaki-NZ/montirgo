@@ -29,7 +29,7 @@ class ErrorBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 pesan,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.danger),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.dangerText),
               ),
             ),
           ],

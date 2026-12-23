@@ -100,6 +100,10 @@ class LacakProvider extends ChangeNotifier {
   Future<bool> jawabDerek({required bool setuju}) =>
       _jalankan(() => _pesanan.jawabDerek(_order.id, setuju: setuju));
 
+  /// Menjawab harga yang diajukan mitra (KartuAjuanHarga).
+  Future<bool> jawabHarga({required bool setuju}) =>
+      _jalankan(() => _pesanan.jawabHarga(_order.id, setuju: setuju));
+
   Future<bool> _jalankan(Future<Order> Function() aksi) async {
     _memproses = true;
     _galat = null;

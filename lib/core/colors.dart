@@ -15,6 +15,7 @@ class AppPalette {
     required this.navy,
     required this.navyTint,
     required this.danger,
+    required this.dangerText,
     required this.dangerTint,
     required this.success,
     required this.successIcon,
@@ -44,6 +45,9 @@ class AppPalette {
 
   /// Darurat, bahaya, error.
   final Color danger;
+
+  /// Teks merah kecil di atas [dangerTint]; [danger] kurang kontras di sana.
+  final Color dangerText;
   final Color dangerTint;
 
   /// Teks status Selesai & pendapatan. [successIcon] hanya untuk ikon/titik.
@@ -71,6 +75,7 @@ class AppPalette {
     navy: Color(0xFF1B2A41),
     navyTint: Color(0xFFECF1FF),
     danger: Color(0xFFDC2626),
+    dangerText: Color(0xFFC81E1E),
     dangerTint: Color(0xFFFFEDEA),
     success: Color(0xFF15803D),
     successIcon: Color(0xFF16A34A),
@@ -80,7 +85,7 @@ class AppPalette {
     surface: Color(0xFFFFFFFF),
     surfaceSubtle: Color(0xFFF1F5F9),
     textPrimary: Color(0xFF0F172A),
-    textSecondary: Color(0xFF64748B),
+    textSecondary: Color(0xFF5B6A80),
     border: Color(0xFFE2E8F0),
   );
 
@@ -94,6 +99,7 @@ class AppPalette {
     navy: Color(0xFFE2E8F0),
     navyTint: Color(0xFF334155),
     danger: Color(0xFFF87171),
+    dangerText: Color(0xFFF87171),
     dangerTint: Color(0xFF3B1D1D),
     success: Color(0xFF4ADE80),
     successIcon: Color(0xFF4ADE80),

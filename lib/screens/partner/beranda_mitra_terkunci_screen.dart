@@ -13,6 +13,7 @@ import '../../widgets/error_banner.dart';
 import '../../widgets/konfirmasi_keluar.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/ulangi_pendaftaran.dart';
+import '../shared/pengaturan_screen.dart';
 import 'daftar/alur_pendaftaran.dart';
 import 'layanan_tarif_screen.dart';
 
@@ -82,6 +83,13 @@ class BerandaMitraTerkunciScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('MontirGo Mitra'),
         actions: [
+          IconButton(
+            tooltip: 'Pengaturan',
+            icon: const Icon(AppIcons.gearSix),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const PengaturanScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Keluar',
             icon: const Icon(AppIcons.signOut),

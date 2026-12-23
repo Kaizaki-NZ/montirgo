@@ -16,6 +16,7 @@ import '../../services/order_service.dart';
 import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/icon_tile.dart';
+import '../../widgets/kartu_ajuan_harga.dart';
 import '../../widgets/kartu_lanjut_derek.dart';
 import '../../widgets/kartu_mitra.dart';
 import '../../widgets/peta_osm.dart';
@@ -225,6 +226,10 @@ class _IsiState extends State<_Isi> with SaatPulih {
                             color: p.textSecondary,
                           ),
                         ),
+                        if (o.menungguJawabanHarga) ...[
+                          const SizedBox(height: AppSpace.md),
+                          KartuAjuanHarga(lacak: lacak),
+                        ],
                         const SizedBox(height: AppSpace.md),
                         TahapanStatus(order: o),
                         const SizedBox(height: AppSpace.md),
@@ -304,6 +309,8 @@ class _IsiState extends State<_Isi> with SaatPulih {
       lacak.estimasiMenit == null
           ? '${lacak.order.sebutanMitra} menuju lokasimu'
           : '${lacak.order.sebutanMitra} tiba ±${formatMenit(lacak.estimasiMenit!)}',
+    OrderStatus.inProgress when lacak.order.menungguJawabanHarga =>
+      '${lacak.order.sebutanMitra} mengajukan harga baru',
     OrderStatus.inProgress when lacak.order.derek =>
       'Kendaraanmu sedang diantar',
     OrderStatus.inProgress when lacak.order.derekDisetujui =>
@@ -317,6 +324,13 @@ class _IsiState extends State<_Isi> with SaatPulih {
       'Posisi ${o.sebutanMitra.toLowerCase()} muncul di peta setelah ia berangkat.',
     OrderStatus.onTheWay =>
       'Estimasi dari jarak garis lurus × 1,3; waktu sebenarnya bisa berbeda.',
+    OrderStatus.inProgress when o.menungguJawabanHarga =>
+      'Pekerjaan baru bisa ditutup setelah kamu menjawab.',
+    OrderStatus.inProgress
+        when o.ajuanHarga?.jawaban == JawabanHarga.disetujui &&
+            !o.derekDisetujui =>
+      'Kamu menyetujui harga sampai ${formatRupiah(o.batasHarga)}. '
+          '${o.kalimatBayarBerjalan}',
     OrderStatus.inProgress when o.derekDisetujui =>
       'Montir memfoto kondisi kendaraan, lalu menutup pengecekannya. '
           '${o.kalimatBiayaCek}',

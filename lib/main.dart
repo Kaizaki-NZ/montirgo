@@ -33,6 +33,7 @@ import 'services/notification_service.dart';
 import 'services/order_service.dart';
 import 'services/pendaftaran_service.dart';
 import 'services/profile_service.dart';
+import 'services/sesi_terenkripsi.dart';
 import 'services/vehicle_service.dart';
 import 'widgets/banner_koneksi.dart';
 
@@ -50,6 +51,9 @@ Future<void> main() async {
     await Supabase.initialize(
       url: Env.supabaseUrl,
       publishableKey: Env.supabaseAnonKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: SesiTerenkripsi(prefs, supabaseUrl: Env.supabaseUrl),
+      ),
     );
     final client = Supabase.instance.client;
     profil = ProfileService(client);

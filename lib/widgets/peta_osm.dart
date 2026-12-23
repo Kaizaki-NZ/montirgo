@@ -23,6 +23,7 @@ class PetaOsm extends StatelessWidget {
     this.onPosisiBerubah,
     this.posisiAtribusi = Alignment.bottomRight,
     this.tampilkanAtribusi = true,
+    this.label = 'Peta',
   });
 
   /// False di tes widget supaya tidak mengunduh tile dari internet.
@@ -44,10 +45,14 @@ class PetaOsm extends StatelessWidget {
   /// tertutup kartu atau sheet. Atribusi tetap wajib terlihat.
   final bool tampilkanAtribusi;
 
+  /// Dibacakan pembaca layar. Geser dan cubit di peta tidak bisa dilakukan
+  /// lewat pembaca layar, jadi isi petanya sendiri tidak dibacakan.
+  final String label;
+
   @override
   Widget build(BuildContext context) {
     final gelap = Theme.of(context).brightness == Brightness.dark;
-    return FlutterMap(
+    final peta = FlutterMap(
       mapController: controller,
       options: MapOptions(
         initialCenter: pusatAwal,
@@ -80,16 +85,21 @@ class PetaOsm extends StatelessWidget {
             ],
           ),
         MarkerLayer(markers: penanda),
+      ],
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Semantics(
+          container: true,
+          image: true,
+          label: label,
+          child: ExcludeSemantics(child: peta),
+        ),
         // Atribusi wajib selalu terlihat (lisensi ODbL & kebijakan tile OSM).
         if (tampilkanAtribusi)
           SafeArea(
-            child: SimpleAttributionLayer.singleLink(
-              text: '© OpenStreetMap contributors',
-              alignment: posisiAtribusi,
-              onTap: () => launchUrl(
-                Uri.parse('https://www.openstreetmap.org/copyright'),
-              ),
-            ),
+            child: Align(alignment: posisiAtribusi, child: const AtribusiOsm()),
           ),
       ],
     );
@@ -117,7 +127,11 @@ class AtribusiOsm extends StatelessWidget {
           ),
           child: Text(
             '© OpenStreetMap contributors',
-            style: TextStyle(fontSize: 11, color: p.textPrimary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: p.textPrimary,
+            ),
           ),
         ),
       ),

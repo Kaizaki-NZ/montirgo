@@ -258,6 +258,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen>
             pusatAwal: posisi ?? kTengahIndonesia,
             zoomAwal: posisi == null ? 4.5 : 16,
             penanda: [if (posisi != null) penandaSaya(context, posisi)],
+            label: 'Peta lokasimu',
             // Atribusi dipasang sendiri di bawah kartu sapaan.
             tampilkanAtribusi: false,
           ),
@@ -364,7 +365,7 @@ class _KartuSapaan extends StatelessWidget {
           AppSpace.md,
           AppSpace.sm,
           AppSpace.sm,
-          AppSpace.sm,
+          AppSpace.xxs, // tombol lokasi sudah punya ruang sentuh sendiri
         ),
         child: Row(
           children: [
@@ -383,9 +384,9 @@ class _KartuSapaan extends StatelessWidget {
                     child: InkWell(
                       onTap: onUbahLokasi,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpace.xxs,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: AppSpace.touchTarget,
                         ),
                         child: Row(
                           children: [
@@ -701,8 +702,8 @@ class _KartuPesananAktif extends StatelessWidget {
     final jadwal = order.scheduledAt;
     final judul = ditolak
         ? order.cancelReason == CancelReason.noPartner
-              ? 'Mitra belum menjawab'
-              : 'Mitra tidak bisa'
+              ? 'Perlu tindakan: mitra belum menjawab'
+              : 'Perlu tindakan: mitra tidak bisa'
         : mencari && !order.menungguJadwal
         ? 'Mencari ${order.sebutanMitra.toLowerCase()}…'
         : perluBayar
@@ -711,6 +712,8 @@ class _KartuPesananAktif extends StatelessWidget {
               : 'Selesai, belum dibayar'
         : selesai
         ? 'Selesai, beri ulasan'
+        : order.menungguJawabanHarga
+        ? '${order.sebutanMitra} mengajukan harga baru'
         : order.menungguJawabanDerek
         ? 'Montir menyarankan derek'
         : order.derekDisetujui
@@ -724,13 +727,15 @@ class _KartuPesananAktif extends StatelessWidget {
         'Kurang ${formatRupiah(order.kekurangan)}'
       else if (selesai && order.finalPrice != null)
         formatRupiah(order.finalPrice!)
+      else if (order.menungguJawabanHarga)
+        'Menunggu jawabanmu: ${formatRupiah(order.ajuanHarga!.harga)}'
       else if (order.estimatedPrice != null)
         'Estimasi ${formatRupiah(order.estimatedPrice!)}',
     ].join(' • ');
 
     return Semantics(
       container: true,
-      label: 'Pesanan aktif',
+      label: ditolak ? 'Pesanan yang perlu tindakan' : 'Pesanan aktif',
       child: Container(
         padding: const EdgeInsets.all(AppSpace.md),
         decoration: _kotak(p, latar: p.brandTint, garis: p.brandBorder),
@@ -786,6 +791,7 @@ class _KartuPesananAktif extends StatelessWidget {
                         ditolak ||
                         order.menungguJadwal ||
                         order.menungguJawabanDerek ||
+                        order.menungguJawabanHarga ||
                         (order.derekDisetujui && !selesai)
                     ? 'Lihat'
                     : perluBayar

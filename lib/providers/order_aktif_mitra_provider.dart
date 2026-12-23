@@ -73,6 +73,7 @@ class OrderAktifMitraProvider extends ChangeNotifier {
       _order.status == OrderStatus.inProgress &&
       !_order.derek &&
       !_order.menungguJawabanDerek &&
+      !_order.menungguJawabanHarga &&
       !_order.derekDisetujui;
 
   /// Pelanggan membatalkan saat mitra masih di jalan.
@@ -85,6 +86,7 @@ class OrderAktifMitraProvider extends ChangeNotifier {
     OrderStatus.accepted => 'Berangkat ke Lokasi',
     OrderStatus.onTheWay when _order.derek => 'Sudah Dimuat, Antar ke Tujuan',
     OrderStatus.onTheWay => 'Sudah Sampai, Mulai Kerjakan',
+    OrderStatus.inProgress when _order.menungguJawabanHarga => null,
     OrderStatus.inProgress when _order.derek => 'Sudah Sampai Tujuan',
     OrderStatus.inProgress when _order.menungguJawabanDerek => null,
     OrderStatus.inProgress when _order.derekDisetujui => 'Foto & Tutup Order',
@@ -100,6 +102,20 @@ class OrderAktifMitraProvider extends ChangeNotifier {
       'Setelah kendaraan dimuat, tekan "Sudah Dimuat, Antar ke Tujuan".',
     OrderStatus.onTheWay =>
       'Setelah sampai, tekan "Sudah Sampai, Mulai Kerjakan".',
+    OrderStatus.inProgress when _order.menungguJawabanHarga =>
+      'Tunggu jawaban pelanggan. Kamu diberi tahu begitu ia menjawab.',
+    OrderStatus.inProgress
+        when _order.ajuanHarga?.jawaban == JawabanHarga.disetujui &&
+            !_order.derekDisetujui =>
+      'Pelanggan setuju ${formatRupiah(_order.ajuanHarga!.harga)}. Setelah '
+          'beres, foto hasilnya dan isi harga final.',
+    OrderStatus.inProgress
+        when _order.ajuanHarga?.jawaban == JawabanHarga.ditolak &&
+            !_order.menungguJawabanDerek &&
+            !_order.derekDisetujui =>
+      'Pelanggan menolak harga ${formatRupiah(_order.ajuanHarga!.harga)}. '
+          'Bicarakan lewat chat, atau selesaikan dengan harga paling tinggi '
+          '${formatRupiah(_order.batasHarga)}.',
     OrderStatus.inProgress when _order.derek =>
       'Antar kendaraan ke tujuan, lalu foto dan isi harga final.',
     OrderStatus.inProgress when _order.menungguJawabanDerek =>
@@ -117,19 +133,25 @@ class OrderAktifMitraProvider extends ChangeNotifier {
 
   /// Kabar dari pemuatan berkala, bila realtime belum sampai. Pemuatan bisa
   /// tertinggal dari tombol yang baru ditekan, jadi hanya kemajuan yang
-  /// diambil: status lebih lanjut, dibatalkan, atau jawaban saran derek.
+  /// diambil: status lebih lanjut, dibatalkan, atau jawaban pelanggan atas
+  /// saran derek dan ajuan harga.
   void sinkron(Order terbaru) {
     if (_memproses) return;
     final maju =
         terbaru.status.index > _order.status.index || !terbaru.status.ditangani;
     final dijawab =
         _order.menungguJawabanDerek &&
-        (terbaru.derekDisetujui || terbaru.derekDitolak);
+            (terbaru.derekDisetujui || terbaru.derekDitolak) ||
+        _order.menungguJawabanHarga && _hargaDijawab(terbaru);
     if (maju || dijawab) _terima(terbaru);
   }
 
+  static bool _hargaDijawab(Order o) =>
+      o.ajuanHarga != null && o.ajuanHarga!.jawaban != JawabanHarga.menunggu;
+
   void _terima(Order masuk) {
     final lama = _order.status;
+    final menungguHarga = _order.menungguJawabanHarga;
     final menunggu = _order.menungguJawabanDerek;
     _order = masuk.lengkapiDari(_order);
     if (lama != _order.status && dibatalkanPelanggan) {
@@ -148,6 +170,16 @@ class OrderAktifMitraProvider extends ChangeNotifier {
         judul: _order.derekDisetujui
             ? 'Pelanggan setuju diderek'
             : 'Pelanggan menolak derek',
+        isi: langkahBerikutnya,
+      );
+    }
+    if (menungguHarga && _hargaDijawab(_order)) {
+      HapticFeedback.mediumImpact();
+      _notifikasi.tampilkan(
+        id: _order.id.hashCode,
+        judul: _order.ajuanHarga!.jawaban == JawabanHarga.disetujui
+            ? 'Pelanggan setuju harganya'
+            : 'Pelanggan menolak harganya',
         isi: langkahBerikutnya,
       );
     }
@@ -208,6 +240,16 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   /// Menarik saran derek selama pelanggan belum menjawab.
   Future<bool> tarikSaranDerek() =>
       _jalankan(() => _pesanan.jawabDerek(_order.id, setuju: false));
+
+  /// Harga di atas [Order.batasHarga]: pelanggan diminta menyetujuinya dulu.
+  Future<bool> ajukanHarga({required int harga, required String alasan}) =>
+      _jalankan(
+        () => _pesanan.ajukanHarga(_order.id, harga: harga, alasan: alasan),
+      );
+
+  /// Menarik ajuan harga selama pelanggan belum menjawab.
+  Future<bool> tarikHarga() =>
+      _jalankan(() => _pesanan.jawabHarga(_order.id, setuju: false));
 
   /// Mitra membatalkan (wajib alasan). Order Darurat kembali dicarikan
   /// mitra lain oleh database; Servis Berkala dibatalkan dan pelanggan

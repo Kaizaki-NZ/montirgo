@@ -157,7 +157,9 @@ class PesananAktifProvider extends ChangeNotifier {
     if (lama == null || lama.id != masuk.id) return;
     final sama =
         lama.status == masuk.status &&
-        lama.saranDerek?.jawaban == masuk.saranDerek?.jawaban;
+        lama.saranDerek?.jawaban == masuk.saranDerek?.jawaban &&
+        lama.ajuanHarga?.jawaban == masuk.ajuanHarga?.jawaban &&
+        lama.ajuanHarga?.harga == masuk.ajuanHarga?.harga;
     if (sama) return;
     pemberitahu.beriTahu(masuk.lengkapiDari(lama));
     muat(); // nama & HP mitra ikut terbaca, atau pindah ke pesanan lain

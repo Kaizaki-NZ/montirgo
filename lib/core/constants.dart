@@ -4,12 +4,23 @@ library;
 /// Sama dengan `version` di pubspec.yaml (tanpa nomor build).
 const String kVersiAplikasi = '1.0.0';
 
+/// Versi Kebijakan Privasi yang disetujui saat Daftar. Naikkan bila isinya
+/// berubah berarti (kebijakan_privasi_screen.dart).
+const String kVersiKebijakan = 'v1.0';
+
+/// APK untuk demo kampus dibuat dengan "MODE_DEMO": true di env.json. Build
+/// rilis tanpa itu (untuk publik) tidak punya tombol akun dan alat demo.
+const bool kModeDemo = bool.fromEnvironment(
+  'MODE_DEMO',
+  defaultValue: !bool.fromEnvironment('dart.vm.product'),
+);
+
 /// Tampilkan tombol "Demo Pelanggan / Demo Mitra" di layar Masuk.
-const bool kShowDemoLogin = true;
+const bool kShowDemoLogin = kModeDemo;
 
 /// Tampilkan alat demo: Simulasi Perjalanan, lanjutkan status dealer,
 /// dan pindahkan data contoh ke sekitar pengguna.
-const bool kShowDemoTools = true;
+const bool kShowDemoTools = kModeDemo;
 
 // ---- Tarif (Rupiah) ----
 const int kTarifDaruratPerKm = 3000;

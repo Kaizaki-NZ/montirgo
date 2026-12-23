@@ -223,7 +223,11 @@ class _StripStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final o = chat.order;
-    final status = !o.menungguJawabanDerek
+    final status = o.menungguJawabanHarga
+        ? chat.sayaPelanggan
+              ? '${o.sebutanMitra} mengajukan harga baru'
+              : 'Menunggu persetujuan harga'
+        : !o.menungguJawabanDerek
         ? o.labelStatus
         : chat.sayaPelanggan
         ? 'Montir menyarankan derek'

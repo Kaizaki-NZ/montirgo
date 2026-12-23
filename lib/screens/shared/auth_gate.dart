@@ -11,6 +11,7 @@ import '../../widgets/primary_button.dart';
 import '../../widgets/segera_hadir.dart';
 import '../admin/admin_screen.dart';
 import '../auth/login_screen.dart';
+import '../auth/sandi_baru_screen.dart';
 import '../customer/customer_shell.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../partner/beranda_mitra_terkunci_screen.dart';
@@ -29,6 +30,7 @@ class AuthGate extends StatelessWidget {
     }
 
     final auth = context.watch<AuthProvider>();
+    if (auth.gantiSandi) return const SandiBaruScreen();
     switch (auth.status) {
       case AuthStatus.memuat:
         return const Scaffold(body: Center(child: CircularProgressIndicator()));

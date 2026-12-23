@@ -2,6 +2,8 @@
 /// diisi mitra saat pekerjaan selesai.
 library;
 
+import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
 
 import 'constants.dart';
@@ -14,6 +16,11 @@ int pendapatanBersih(int harga) => harga - (harga * kPotonganAplikasi).round();
 /// Rp25.000 + Rp3.000 per km (dibulatkan ke atas).
 int biayaCekMontir(double? jarakKm) =>
     kBiayaDiagnosaDasar + kTarifDaruratPerKm * (jarakKm ?? 0).ceil();
+
+/// Harga final tertinggi tanpa persetujuan pelanggan: 1,5 × estimasi, atau
+/// estimasi + Rp50.000 bila itu lebih besar. Sama dengan price_limit di database.
+int batasHargaFinal(int estimasi) =>
+    math.max((estimasi * 1.5).ceil(), estimasi + 50000);
 
 /// Servis Berkala: harga paket + biaya kunjungan tetap.
 int estimasiServisBerkala(int hargaPaket) =>

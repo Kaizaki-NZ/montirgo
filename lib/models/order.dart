@@ -128,6 +128,40 @@ class SaranDerek {
   }
 }
 
+/// Jawaban pelanggan atas harga yang diajukan mitra.
+enum JawabanHarga { menunggu, disetujui, ditolak }
+
+/// Harga final yang jauh di atas estimasi, sehingga perlu persetujuan pelanggan
+/// dulu (batasnya [batasHargaFinal]). Null di [Order.ajuanHarga] bila belum
+/// pernah diajukan atau ajuannya ditarik kembali.
+class AjuanHarga {
+  const AjuanHarga({
+    required this.harga,
+    required this.alasan,
+    required this.jawaban,
+  });
+
+  final int harga;
+  final String alasan;
+  final JawabanHarga jawaban;
+
+  static AjuanHarga? dari(Map<String, dynamic> map) {
+    final harga = map['proposed_price'] as int?;
+    final jawaban = switch (map['price_status']) {
+      'pending' => JawabanHarga.menunggu,
+      'approved' => JawabanHarga.disetujui,
+      'rejected' => JawabanHarga.ditolak,
+      _ => null,
+    };
+    if (harga == null || jawaban == null) return null;
+    return AjuanHarga(
+      harga: harga,
+      alasan: map['price_reason'] as String? ?? '-',
+      jawaban: jawaban,
+    );
+  }
+}
+
 /// Satu pesanan (tabel orders). Hanya kolom yang dipakai aplikasi.
 class Order {
   const Order({
@@ -163,6 +197,7 @@ class Order {
     this.cancelReason,
     this.cancelNote,
     this.saranDerek,
+    this.ajuanHarga,
     this.asalDerekId,
     this.acceptedAt,
     this.completedAt,
@@ -209,6 +244,9 @@ class Order {
   /// Saran derek dari montir untuk order Darurat / Servis Berkala ini.
   final SaranDerek? saranDerek;
 
+  /// Harga di atas batas yang diajukan mitra ke pelanggan.
+  final AjuanHarga? ajuanHarga;
+
   /// Order montir yang berlanjut menjadi pesanan Derek ini.
   final String? asalDerekId;
   final DateTime createdAt;
@@ -246,6 +284,20 @@ class Order {
   bool get derekDisetujui => saranDerek?.jawaban == JawabanDerek.disetujui;
 
   bool get derekDitolak => saranDerek?.jawaban == JawabanDerek.ditolak;
+
+  /// Mitra mengajukan harga dan pelanggan belum menjawab.
+  bool get menungguJawabanHarga =>
+      status == OrderStatus.inProgress &&
+      ajuanHarga?.jawaban == JawabanHarga.menunggu;
+
+  /// Harga final tertinggi yang diterima database saat ini: batas dari
+  /// estimasi, atau harga yang sudah disetujui pelanggan.
+  int get batasHarga {
+    final batas = batasHargaFinal(estimatedPrice ?? 0);
+    final a = ajuanHarga;
+    final disetujui = a != null && a.jawaban == JawabanHarga.disetujui;
+    return disetujui && a.harga > batas ? a.harga : batas;
+  }
 
   /// Biaya montir datang & mengecek, ditagih bila kendaraan jadi diderek.
   /// Sama dengan hitungan database (update_order_status).
@@ -380,6 +432,7 @@ class Order {
     cancelReason: cancelReason,
     cancelNote: cancelNote,
     saranDerek: saranDerek,
+    ajuanHarga: ajuanHarga,
     asalDerekId: asalDerekId,
     createdAt: createdAt,
     acceptedAt: acceptedAt,
@@ -433,6 +486,7 @@ class Order {
       },
       cancelNote: map['cancel_note'] as String?,
       saranDerek: SaranDerek.dari(map),
+      ajuanHarga: AjuanHarga.dari(map),
       asalDerekId: map['escalated_from_order_id'] as String?,
       createdAt: _waktu(map['created_at']) ?? DateTime.now(),
       acceptedAt: _waktu(map['accepted_at']),
@@ -512,11 +566,15 @@ class RelasiOrder {
           ? '${kendaraan['brand']} ${kendaraan['model']}'
           : null,
       platNomor: kendaraan is Map ? kendaraan['plate_number'] as String? : null,
-      namaPelanggan: pelanggan is Map
-          ? pelanggan['full_name'] as String?
-          : null,
+      // Profil lawan order tertutup 7 hari setelah order berakhir; namanya
+      // tetap ada di pesanan untuk riwayat dan invoice.
+      namaPelanggan:
+          (pelanggan is Map ? pelanggan['full_name'] as String? : null) ??
+          map['customer_name'] as String?,
       hpPelanggan: pelanggan is Map ? pelanggan['phone'] as String? : null,
-      namaMitra: mitra is Map ? mitra['full_name'] as String? : null,
+      namaMitra:
+          (mitra is Map ? mitra['full_name'] as String? : null) ??
+          map['partner_name'] as String?,
       hpMitra: mitra is Map ? mitra['phone'] as String? : null,
       ratingMitra: mitra is Map ? angkaDb(mitra['rating_avg']) : null,
       tipeMitra: mitra is Map && mitra['partner_type'] is String

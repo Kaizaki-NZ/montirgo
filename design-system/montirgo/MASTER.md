@@ -20,14 +20,15 @@ Satu layar = satu tujuan = satu tombol utama.
 | `brand` | `#EA580C` | `#F97316` | Ikon, ilustrasi, progress, indikator nav aktif, aksen besar. **Bukan** latar teks kecil |
 | `navy` | `#1B2A41` | `#E2E8F0` | Judul, header mitra |
 | `danger` | `#DC2626` | `#F87171` | Darurat, SOS, Keluar, Hapus, Batalkan |
+| `dangerText` | `#C81E1E` | `#F87171` | Teks merah kecil di atas `dangerTint` (pesan error, chip Darurat) |
 | `success` | `#15803D` | `#4ADE80` | Teks status sukses, harga pendapatan |
 | `background` | `#F8FAFC` | `#0F172A` | Latar layar |
 | `surface` | `#FFFFFF` | `#1E293B` | Kartu, sheet |
 | `textPrimary` | `#0F172A` | `#F8FAFC` | Teks utama |
-| `textSecondary` | `#64748B` | `#CBD5E1` | Caption, keterangan. **Tidak boleh lebih terang** |
+| `textSecondary` | `#5B6A80` | `#CBD5E1` | Caption, keterangan. **Tidak boleh lebih terang** |
 | `border` | `#E2E8F0` | `#334155` | Garis kartu & input |
 
-Kontras sudah dicek (WCAG AA ≥ 4,5:1): putih di `#C2410C` = 5,18 · `#64748B` di putih = 4,76 ·
+Kontras sudah dicek (WCAG AA ≥ 4,5:1): putih di `#C2410C` = 5,18 · `#5B6A80` di putih = 5,50 dan di `#F1F5F9` = 5,02 · `#C81E1E` di `#FFEDEA` = 5,07 ·
 `#15803D` di putih = 5,02 · putih di `#DC2626` = 4,83 · `#CBD5E1` di `#1E293B` = 9,85.
 Yang **gagal** dan dilarang: putih di `#EA580C` (3,56), `#16A34A` di putih (3,3), `#94A3B8` di putih (2,56).
 

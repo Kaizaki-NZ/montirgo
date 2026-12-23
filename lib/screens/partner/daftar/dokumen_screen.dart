@@ -220,8 +220,8 @@ void _tampilkanPersetujuan(BuildContext context) {
           'saya dan admin verifikasi. Foto KTP dan selfie dihapus setelah '
           'pengajuan disetujui, dan semua foto dihapus bila pengajuan '
           'ditolak.\n\n'
-          'Saya dapat menarik persetujuan ini dan meminta penghapusan data '
-          'kapan saja melalui admin MontirGo.\n\n'
+          'Saya dapat menarik persetujuan ini dan menghapus data saya kapan '
+          'saja lewat Pengaturan, Hapus Akun.\n\n'
           'Versi persetujuan: $kVersiPersetujuan',
         ),
       ),

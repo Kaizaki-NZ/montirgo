@@ -12,6 +12,7 @@ import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
 import '../../widgets/password_field.dart';
 import '../../widgets/primary_button.dart';
+import '../shared/kebijakan_privasi_screen.dart';
 
 /// Layar 2b Daftar. Peran dipilih di sini (bukan saat Masuk).
 /// Untuk mitra ini Langkah 1 dari 4; dokumen, keahlian, dan kuis menyusul (M6).
@@ -31,6 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   UserRole _peran = UserRole.customer;
   PartnerType _tipeMitra = PartnerType.montir;
+  bool _setuju = false;
   String? _error;
 
   bool get _mitra => _peran == UserRole.partner;
@@ -38,6 +40,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _daftar() async {
     FocusScope.of(context).unfocus();
     if (!_form.currentState!.validate()) return;
+    if (!_setuju) {
+      setState(() => _error = 'Centang persetujuan Kebijakan Privasi untuk melanjutkan.');
+      return;
+    }
     setState(() => _error = null);
 
     final auth = context.read<AuthProvider>();
@@ -188,6 +194,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Text('Minimal 8 karakter.', style: text.bodySmall),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.sm),
+          CheckboxListTile(
+            value: _setuju,
+            onChanged: (v) => setState(() {
+              _setuju = v ?? false;
+              _error = null;
+            }),
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              'Saya setuju data saya diproses sesuai Kebijakan Privasi.',
+              style: text.bodyMedium,
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const KebijakanPrivasiScreen()),
+              ),
+              child: const Text('Baca Kebijakan Privasi'),
             ),
           ),
           if (_error != null) ...[

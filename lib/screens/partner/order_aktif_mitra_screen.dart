@@ -273,7 +273,25 @@ class _IsiState extends State<_Isi> {
                         ],
                         if (o.menungguJawabanDerek) ...[
                           const SizedBox(height: AppSpace.sm),
-                          _MenungguDerek(om: om),
+                          _MenungguJawaban(
+                            isi:
+                                'Kamu menyarankan derek ke '
+                                '${o.saranDerek!.alamatTujuan ?? 'titik tujuan di peta'} '
+                                'karena ${o.saranDerek!.alasan.toLowerCase()}.',
+                            labelTarik: 'Tarik Saran Derek',
+                            onTarik: om.memproses ? null : om.tarikSaranDerek,
+                          ),
+                        ],
+                        if (o.menungguJawabanHarga) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          _MenungguJawaban(
+                            isi:
+                                'Kamu mengajukan harga '
+                                '${formatRupiah(o.ajuanHarga!.harga)}. Alasan: '
+                                '${o.ajuanHarga!.alasan}',
+                            labelTarik: 'Tarik Ajuan Harga',
+                            onTarik: om.memproses ? null : om.tarikHarga,
+                          ),
                         ],
                         if (om.bisaSarankanDerek) ...[
                           const SizedBox(height: AppSpace.xs),
@@ -391,17 +409,22 @@ class _BarisInfo extends StatelessWidget {
   }
 }
 
-/// Saran derek yang sudah dikirim dan belum dijawab pelanggan.
-class _MenungguDerek extends StatelessWidget {
-  const _MenungguDerek({required this.om});
+/// Saran derek atau ajuan harga yang belum dijawab pelanggan.
+class _MenungguJawaban extends StatelessWidget {
+  const _MenungguJawaban({
+    required this.isi,
+    required this.labelTarik,
+    required this.onTarik,
+  });
 
-  final OrderAktifMitraProvider om;
+  final String isi;
+  final String labelTarik;
+  final VoidCallback? onTarik;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    final saran = om.order.saranDerek!;
     return Container(
       padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
@@ -415,9 +438,7 @@ class _MenungguDerek extends StatelessWidget {
           Text('Menunggu persetujuan pelanggan', style: text.titleSmall),
           const SizedBox(height: AppSpace.xxs),
           Text(
-            'Kamu menyarankan derek ke '
-            '${saran.alamatTujuan ?? 'titik tujuan di peta'} karena '
-            '${saran.alasan.toLowerCase()}.',
+            isi,
             style: text.bodyMedium?.copyWith(color: p.textSecondary),
           ),
           const SizedBox(height: AppSpace.xs),
@@ -425,8 +446,8 @@ class _MenungguDerek extends StatelessWidget {
             style: TextButton.styleFrom(
               minimumSize: const Size.fromHeight(AppSpace.touchTarget),
             ),
-            onPressed: om.memproses ? null : om.tarikSaranDerek,
-            child: const Text('Tarik Saran Derek'),
+            onPressed: onTarik,
+            child: Text(labelTarik),
           ),
         ],
       ),
@@ -589,6 +610,7 @@ class _FormSelesai extends StatefulWidget {
 class _FormSelesaiState extends State<_FormSelesai> {
   late final TextEditingController _harga;
   final _odometer = TextEditingController();
+  final _alasan = TextEditingController();
   Uint8List? _foto;
 
   @override
@@ -596,7 +618,12 @@ class _FormSelesaiState extends State<_FormSelesai> {
     super.initState();
     final o = context.read<OrderAktifMitraProvider>().order;
     // Kendaraan yang diderek ditagih biaya cek tetap, jadi tidak diisi mitra.
-    final harga = o.derekDisetujui ? o.biayaCek : o.estimatedPrice;
+    final disetujui = o.ajuanHarga?.jawaban == JawabanHarga.disetujui;
+    final harga = o.derekDisetujui
+        ? o.biayaCek
+        : disetujui
+        ? o.ajuanHarga!.harga
+        : o.estimatedPrice;
     _harga = TextEditingController(text: harga?.toString() ?? '');
   }
 
@@ -604,6 +631,7 @@ class _FormSelesaiState extends State<_FormSelesai> {
   void dispose() {
     _harga.dispose();
     _odometer.dispose();
+    _alasan.dispose();
     super.dispose();
   }
 
@@ -629,12 +657,24 @@ class _FormSelesaiState extends State<_FormSelesai> {
     if (berhasil && mounted) Navigator.of(context).pop();
   }
 
+  /// Harga jauh di atas estimasi: pelanggan harus setuju dulu. Foto dan
+  /// odometer diisi nanti, setelah ada jawaban.
+  Future<void> _ajukan(OrderAktifMitraProvider om, int harga) async {
+    final berhasil = await om.ajukanHarga(
+      harga: harga,
+      alasan: _alasan.text.trim(),
+    );
+    if (berhasil && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final om = context.watch<OrderAktifMitraProvider>();
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final harga = _nilaiHarga;
+    final batas = om.order.batasHarga;
+    final perluSetuju = !_diderek && harga != null && harga > batas;
     final bersih = harga == null ? null : pendapatanBersih(harga);
     final diderek = _diderek;
     final siap =
@@ -759,7 +799,27 @@ class _FormSelesaiState extends State<_FormSelesai> {
               label: 'Pendapatanmu (90%)',
               nilai: bersih == null ? '-' : formatRupiah(bersih),
             ),
-            if (harga != null && harga > 0) ...[
+            if (perluSetuju) ...[
+              const SizedBox(height: AppSpace.md),
+              Text(
+                'Harga di atas ${formatRupiah(batas)} perlu persetujuan '
+                'pelanggan dulu. Tulis alasannya:',
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: AppSpace.xs),
+              TextField(
+                controller: _alasan,
+                maxLength: 200,
+                minLines: 1,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Alasan harga naik',
+                  hintText: 'Mis. aki juga harus diganti',
+                ),
+              ),
+            ] else if (harga != null && harga > 0) ...[
               const SizedBox(height: AppSpace.xs),
               BarisBayarMitra(
                 order: om.order,
@@ -771,13 +831,24 @@ class _FormSelesaiState extends State<_FormSelesai> {
               ErrorBanner(pesan: om.galat!),
             ],
             const SizedBox(height: AppSpace.md),
-            PrimaryButton(
-              label: diderek ? 'Tutup Order' : 'Selesaikan Order',
-              icon: AppIcons.checkCircle,
-              isLoading: om.memproses,
-              loadingLabel: 'Mengunggah…',
-              onPressed: siap ? () => _simpan(om) : null,
-            ),
+            if (perluSetuju)
+              PrimaryButton(
+                label: 'Minta Persetujuan',
+                icon: AppIcons.arrowRight,
+                isLoading: om.memproses,
+                loadingLabel: 'Mengirim…',
+                onPressed: _alasan.text.trim().isEmpty
+                    ? null
+                    : () => _ajukan(om, harga),
+              )
+            else
+              PrimaryButton(
+                label: diderek ? 'Tutup Order' : 'Selesaikan Order',
+                icon: AppIcons.checkCircle,
+                isLoading: om.memproses,
+                loadingLabel: 'Mengunggah…',
+                onPressed: siap ? () => _simpan(om) : null,
+              ),
           ],
         ),
       ),

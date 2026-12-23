@@ -173,7 +173,7 @@ class _PesananScreenState extends State<PesananScreen> with SaatPulih {
       appBar: AppBar(
         title: const Text('Pesanan'),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(60),
+          preferredSize: const Size.fromHeight(70),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpace.pageMargin,
@@ -302,7 +302,7 @@ class _SaklarTab extends StatelessWidget {
                     onTap: () => onPilih(i),
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     child: SizedBox(
-                      height: 40,
+                      height: AppSpace.touchTarget,
                       child: Center(
                         child: Text(
                           pilihan[i],

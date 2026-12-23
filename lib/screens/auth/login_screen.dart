@@ -12,6 +12,7 @@ import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
 import '../../widgets/password_field.dart';
 import '../../widgets/primary_button.dart';
+import 'lupa_sandi_screen.dart';
 import 'register_screen.dart';
 
 /// Layar 2 Masuk. Peran tidak dipilih di sini: setelah login, AuthGate
@@ -86,6 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
+    final error = _error ?? context.watch<AuthProvider>().galatTautan;
 
     return Scaffold(
       body: SafeArea(
@@ -130,15 +132,29 @@ class _LoginScreenState extends State<LoginScreen> {
                       validator: validasiSandiMasuk,
                       onSubmitted: (_) => _masuk(),
                     ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _sibuk
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      LupaSandiScreen(emailAwal: _email.text.trim()),
+                                ),
+                              ),
+                        child: const Text('Lupa kata sandi?'),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: AppSpace.md),
-              ErrorBanner(pesan: _error!),
+            if (error != null) ...[
+              const SizedBox(height: AppSpace.xs),
+              ErrorBanner(pesan: error),
             ],
-            const SizedBox(height: AppSpace.lg),
+            const SizedBox(height: AppSpace.md),
             PrimaryButton(
               label: 'Masuk',
               loadingLabel: 'Masuk…',

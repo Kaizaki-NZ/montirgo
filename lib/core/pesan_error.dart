@@ -21,6 +21,12 @@ String pesanError(Object error) {
     if (pesan.contains('email not confirmed')) {
       return 'Email belum dikonfirmasi. Buka tautan konfirmasi di email kamu dulu.';
     }
+    if (tautanEmailGagal(error)) {
+      return 'Tautan dari email sudah kedaluwarsa atau pernah dipakai. Minta tautan baru.';
+    }
+    if (pesan.contains('different from the old')) {
+      return 'Kata sandi baru harus berbeda dari yang lama.';
+    }
     if (pesan.contains('password')) {
       return 'Kata sandi minimal 8 karakter.';
     }
@@ -39,6 +45,15 @@ String pesanError(Object error) {
 
   return 'Terjadi kesalahan. Coba lagi sebentar lagi.';
 }
+
+/// Tautan dari email (ganti sandi atau konfirmasi) tidak bisa dipakai lagi, atau
+/// dibuka di HP lain dari yang memintanya.
+bool tautanEmailGagal(Object error) =>
+    error is AuthPKCEGrantCodeExchangeError ||
+    error is AuthException &&
+        (error.statusCode == 'otp_expired' ||
+            error.message.toLowerCase().contains('link is invalid') ||
+            error.message.toLowerCase().contains('code verifier'));
 
 /// Server menjawab dengan penolakan yang jelas (aturan di database), bukan
 /// jaringan putus atau gangguan teknis.

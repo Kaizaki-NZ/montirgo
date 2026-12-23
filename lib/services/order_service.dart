@@ -374,6 +374,30 @@ class OrderService {
     return Order.fromMap(Map<String, dynamic>.from(baris as Map));
   }
 
+  /// RPC propose_price: mitra meminta persetujuan untuk harga yang jauh di atas
+  /// estimasi.
+  Future<Order> ajukanHarga(
+    String orderId, {
+    required int harga,
+    required String alasan,
+  }) async {
+    final baris = await _client.rpc(
+      'propose_price',
+      params: {'p_order_id': orderId, 'p_price': harga, 'p_reason': alasan},
+    );
+    return Order.fromMap(Map<String, dynamic>.from(baris as Map));
+  }
+
+  /// RPC respond_price: pelanggan setuju/menolak, atau mitra menarik ajuannya
+  /// kembali (setuju = false).
+  Future<Order> jawabHarga(String orderId, {required bool setuju}) async {
+    final baris = await _client.rpc(
+      'respond_price',
+      params: {'p_order_id': orderId, 'p_agree': setuju},
+    );
+    return Order.fromMap(Map<String, dynamic>.from(baris as Map));
+  }
+
   /// Pesanan Derek lanjutan dari order montir [orderId] yang tidak batal.
   Future<Order?> derekLanjutan(String orderId) async {
     final baris = await _client

@@ -7,8 +7,11 @@ import '../../core/theme.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/location_service.dart';
 import '../../widgets/baris_menu.dart';
+import 'hapus_akun_screen.dart';
+import 'kebijakan_privasi_screen.dart';
 
-/// Layar 21 Pengaturan (pelanggan dan mitra): Tema Aplikasi dan izin HP.
+/// Layar 21 Pengaturan (pelanggan dan mitra): Tema Aplikasi, izin HP, Kebijakan
+/// Privasi, dan Hapus Akun.
 /// Hanya memuat pengaturan yang benar-benar berfungsi.
 class PengaturanScreen extends StatefulWidget {
   const PengaturanScreen({super.key});
@@ -62,6 +65,10 @@ class _PengaturanScreenState extends State<PengaturanScreen>
     }
   }
 
+  void _buka(Widget layar) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => layar));
+
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
@@ -106,6 +113,22 @@ class _PengaturanScreenState extends State<PengaturanScreen>
                 keterangan: 'Kabar status pesanan dan order masuk',
                 nilai: 'Atur di HP',
                 onTap: bukaPengaturanHp,
+              ),
+            ],
+          ),
+          KelompokMenu(
+            judul: 'Privasi & Akun',
+            isi: [
+              BarisMenu(
+                ikon: AppIcons.shieldCheck,
+                judul: 'Kebijakan Privasi',
+                onTap: () => _buka(const KebijakanPrivasiScreen()),
+              ),
+              BarisMenu(
+                ikon: AppIcons.trash,
+                judul: 'Hapus Akun',
+                keterangan: 'Hapus akun dan data pribadimu selamanya',
+                onTap: () => _buka(const HapusAkunScreen()),
               ),
             ],
           ),

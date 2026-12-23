@@ -13,22 +13,29 @@ class PemberitahuStatus {
   PemberitahuStatus(this._notifikasi);
 
   final NotificationService _notifikasi;
-  final _terakhir = <String, (OrderStatus, bool)>{};
+  final _terakhir = <String, (OrderStatus, bool, bool)>{};
 
   /// Mencatat status yang sudah diketahui pelanggan (mis. ia sendiri yang
   /// membatalkan), tanpa notifikasi.
-  void catat(Order o) => _terakhir[o.id] = (o.status, o.menungguJawabanDerek);
+  void catat(Order o) => _terakhir[o.id] = (
+    o.status,
+    o.menungguJawabanDerek,
+    o.menungguJawabanHarga,
+  );
 
   void beriTahu(Order o) {
     final lama = _terakhir[o.id];
     catat(o);
     final saranBaru = o.menungguJawabanDerek && lama?.$2 != true;
-    if (lama?.$1 == o.status && !saranBaru) return;
+    final hargaBaru = o.menungguJawabanHarga && lama?.$3 != true;
+    if (lama?.$1 == o.status && !saranBaru && !hargaBaru) return;
     HapticFeedback.mediumImpact();
     _notifikasi.tampilkan(
       id: o.id.hashCode,
       judul: o.menungguJawabanDerek
           ? 'Montir menyarankan derek'
+          : o.menungguJawabanHarga
+          ? '${o.sebutanMitra} mengajukan harga baru'
           : o.labelStatus,
       isi: _isi(o),
     );
@@ -45,6 +52,10 @@ class PemberitahuStatus {
       OrderStatus.accepted =>
         '$mitra menerima pesananmu dan bersiap berangkat.',
       OrderStatus.onTheWay => '$mitra sedang menuju lokasimu.',
+      OrderStatus.inProgress when o.menungguJawabanHarga =>
+        '${formatRupiah(o.ajuanHarga!.harga)}, di atas estimasi '
+            '${formatRupiah(o.estimatedPrice ?? 0)}. Lihat alasannya, lalu '
+            'setujui atau tolak.',
       OrderStatus.inProgress when o.derek =>
         'Kendaraanmu sudah dimuat dan sedang diantar.',
       OrderStatus.inProgress when o.menungguJawabanDerek =>

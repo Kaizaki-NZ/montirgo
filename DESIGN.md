@@ -21,7 +21,7 @@ colors:
   surface: "#FFFFFF"
   surface-subtle: "#F1F5F9"
   text-primary: "#0F172A"
-  text-secondary: "#64748B"
+  text-secondary: "#5B6A80"
   border: "#E2E8F0"
   on-primary: "#FFFFFF"
   dark-primary: "#FB923C"
@@ -230,7 +230,7 @@ Satu aksen hangat (oranye bengkel) di atas fondasi slate-navy yang tenang, ditam
 
 ### Neutral
 - **Kabut Pagi** (`background`): latar layar. **Putih Kartu** (`surface`): kartu, sheet, app bar, input. `surface-subtle`: catatan info, baris sekunder.
-- **Tinta** (`text-primary`) untuk teks utama; **Abu Pelat** (`text-secondary`, 4,76:1) untuk caption dan keterangan, tidak boleh lebih pucat.
+- **Tinta** (`text-primary`) untuk teks utama; **Abu Pelat** (`text-secondary`, 5,50:1) untuk caption dan keterangan, tidak boleh lebih pucat.
 - **Garis Halus** (`border`): tepi kartu, input, pemisah.
 - Mode gelap memakai pasangan `dark-*` (latar `#0F172A`, kartu `#1E293B`, aksen `dark-primary`/`dark-brand`).
 

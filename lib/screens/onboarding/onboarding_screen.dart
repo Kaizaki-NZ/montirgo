@@ -91,25 +91,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   onPageChanged: (i) => setState(() => _indeks = i),
                   itemBuilder: (context, i) {
                     final slide = _slides[i];
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconTile(icon: slide.ikon, size: 144),
-                        const SizedBox(height: AppSpace.xl),
-                        Text(
-                          slide.judul,
-                          style: text.headlineSmall,
-                          textAlign: TextAlign.center,
+                    // Di tengah bila muat; bisa digulir saat huruf HP besar
+                    // atau layar mendatar.
+                    return Center(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            IconTile(icon: slide.ikon, size: 144),
+                            const SizedBox(height: AppSpace.xl),
+                            Text(
+                              slide.judul,
+                              style: text.headlineSmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: AppSpace.sm),
+                            Text(
+                              slide.isi,
+                              style: text.bodyLarge?.copyWith(
+                                color: p.textSecondary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: AppSpace.sm),
-                        Text(
-                          slide.isi,
-                          style: text.bodyLarge?.copyWith(
-                            color: p.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                      ),
                     );
                   },
                 ),

@@ -19,7 +19,7 @@ class StatusChip extends StatelessWidget {
     final (Color latar, Color teks) = switch (tone) {
       ChipTone.brand => (p.brandTint, p.primary),
       ChipTone.success => (p.successTint, p.success),
-      ChipTone.danger => (p.dangerTint, p.danger),
+      ChipTone.danger => (p.dangerTint, p.dangerText),
       ChipTone.navy => (p.navyTint, p.navy),
     };
 
