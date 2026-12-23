@@ -247,6 +247,16 @@ void main() {
     expect(authService.daftarTerakhir, isNull);
 
     await tester.enterText(kolom.at(3), 'rahasia123');
+    await tester.tap(tombolBuatAkun);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Centang persetujuan Kebijakan Privasi untuk melanjutkan.'),
+      findsOneWidget,
+    );
+    expect(authService.daftarTerakhir, isNull);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       tombolBuatAkun,
       200,

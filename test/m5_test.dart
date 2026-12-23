@@ -570,7 +570,7 @@ void main() {
       expect(find.text('RW'), findsOneWidget);
       expect(find.text('Metode Pembayaran'), findsOneWidget);
       expect(find.text('versi 1.0.0'), findsOneWidget);
-      await tester.tap(find.text('Tema dan izin'));
+      await tester.tap(find.text('Tema, izin, privasi, dan hapus akun'));
       await tester.pumpAndSettle();
       expect(find.text('Tema Aplikasi'), findsOneWidget);
       await tester.tap(find.text('Gelap'));

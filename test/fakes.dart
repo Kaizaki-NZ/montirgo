@@ -93,6 +93,42 @@ class FakeAuthService implements AuthService {
     _userId = null;
     _sesi.add(null);
   }
+
+  final _pemulihan = StreamController<void>.broadcast();
+  final tautanSandi = <String>[];
+  String? sandiBaru;
+
+  /// Alasan server menolak hapus akun, null = boleh.
+  String? halanganHapus;
+  bool akunDihapus = false;
+
+  @override
+  Stream<void> get pemulihanSandi => _pemulihan.stream;
+
+  /// Meniru pengguna membuka tautan "Lupa kata sandi" dari email.
+  void bukaTautanSandi(String userId) {
+    _userId = userId;
+    _sesi.add(userId);
+    _pemulihan.add(null);
+  }
+
+  void tautanGagal(Object error) => _sesi.addError(error);
+
+  @override
+  Future<void> kirimTautanSandi(String email) async =>
+      tautanSandi.add(email.trim());
+
+  @override
+  Future<void> gantiSandi(String baru) async => sandiBaru = baru;
+
+  @override
+  Future<void> hapusAkun() async {
+    if (halanganHapus case final alasan?) {
+      throw PostgrestException(message: alasan, code: '22023');
+    }
+    akunDihapus = true;
+    await keluar();
+  }
 }
 
 /// Pengganti ProfileService: profil disimpan di memori.
@@ -686,6 +722,44 @@ class FakeOrderService implements OrderService {
     );
   }
 
+  Order _pasangHarga(String id, int? harga, String? alasan, String? status) {
+    final o = pesanan[id]!;
+    final baru = Order.fromMap({
+      ..._keMap(o),
+      'proposed_price': harga,
+      'price_reason': alasan,
+      'price_status': status,
+    });
+    pesanan[id] = baru.lengkapiDari(o);
+    _aliran.add(baru);
+    return pesanan[id]!;
+  }
+
+  @override
+  Future<Order> ajukanHarga(
+    String orderId, {
+    required int harga,
+    required String alasan,
+  }) async => _pasangHarga(orderId, harga, alasan, 'pending');
+
+  @override
+  Future<Order> jawabHarga(String orderId, {required bool setuju}) async {
+    final a = pesanan[orderId]!.ajuanHarga;
+    if (a?.jawaban != JawabanHarga.menunggu) {
+      throw const PostgrestException(
+        message: 'Ajuan harga ini sudah tidak berlaku.',
+        code: '22023',
+      );
+    }
+    if (sebagaiMitra) return _pasangHarga(orderId, null, null, null);
+    return _pasangHarga(
+      orderId,
+      a!.harga,
+      a.alasan,
+      setuju ? 'approved' : 'rejected',
+    );
+  }
+
   @override
   Future<Order?> derekLanjutan(String orderId) async => pesanan.values
       .where(
@@ -982,6 +1056,16 @@ class FakeOrderService implements OrderService {
     if (status == OrderStatus.completed && o.menungguJawabanDerek) {
       throw const PostgrestException(
         message: 'Tunggu jawaban pelanggan soal derek dulu.',
+        code: '22023',
+      );
+    }
+    if (status == OrderStatus.completed &&
+        !o.derekDisetujui &&
+        (hargaFinal ?? 0) > o.batasHarga) {
+      throw const PostgrestException(
+        message:
+            'Harga final jauh di atas estimasi. Minta persetujuan pelanggan '
+            'dulu.',
         code: '22023',
       );
     }

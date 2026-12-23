@@ -231,11 +231,11 @@ void main() {
       final o = uji.pesanan.tambahServis(jadwal: _besok10);
       uji.pesanan.tolakOlehMitra(o.id, 'Jadwal saya sudah penuh');
       await bukaAplikasi(tester, uji, rina);
-      expect(find.text('Mitra tidak bisa'), findsOneWidget);
+      expect(find.text('Perlu tindakan: mitra tidak bisa'), findsOneWidget);
 
       // Kabar ini tidak menghalangi Darurat.
       await tekan(tester, 'Darurat');
-      expect(find.text('Mitra tidak bisa'), findsNothing);
+      expect(find.text('Perlu tindakan: mitra tidak bisa'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -243,7 +243,7 @@ void main() {
       expect(find.textContaining('Jadwal saya sudah penuh'), findsOneWidget);
       expect(find.text('Pilih Mitra Lain'), findsOneWidget);
       await tekan(tester, 'Kembali ke Beranda');
-      expect(find.text('Mitra tidak bisa'), findsNothing);
+      expect(find.text('Perlu tindakan: mitra tidak bisa'), findsNothing);
     });
 
     dengan('kabar penolakan hilang bila sudah ada booking baru', (
@@ -254,7 +254,7 @@ void main() {
       uji.pesanan.tolakOlehMitra(lama.id, 'Jadwal saya sudah penuh');
       uji.pesanan.tambahServis(jadwal: _besok10);
       await bukaAplikasi(tester, uji, rina);
-      expect(find.text('Mitra tidak bisa'), findsNothing);
+      expect(find.text('Perlu tindakan: mitra tidak bisa'), findsNothing);
       expect(find.text('Menunggu Konfirmasi'), findsOneWidget);
     });
 
