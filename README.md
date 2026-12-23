@@ -29,15 +29,25 @@ uang sungguhan yang berpindah, dan nama dealernya fiktif.
 
 ### Pelanggan
 
-| Beranda | Panggil Darurat | Pembayaran | Lacak Montir |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/gambar/beranda.webp" alt="Beranda dengan peta dan pilihan layanan" width="200"> | <img src="docs/gambar/darurat.webp" alt="Formulir panggil montir darurat" width="200"> | <img src="docs/gambar/pembayaran.webp" alt="Pilihan bayar tunai atau digital" width="200"> | <img src="docs/gambar/lacak.webp" alt="Posisi montir di peta dan perkiraan waktu tiba" width="200"> |
+<table>
+  <tr>
+    <td width="25%" align="center"><img src="docs/gambar/beranda.webp" alt="Beranda dengan peta dan pilihan layanan"><br><b>Beranda</b></td>
+    <td width="25%" align="center"><img src="docs/gambar/darurat.webp" alt="Formulir panggil montir darurat"><br><b>Panggil Darurat</b></td>
+    <td width="25%" align="center"><img src="docs/gambar/pembayaran.webp" alt="Pilihan bayar tunai atau digital"><br><b>Pembayaran</b></td>
+    <td width="25%" align="center"><img src="docs/gambar/lacak.webp" alt="Posisi montir di peta dan perkiraan waktu tiba"><br><b>Lacak Montir</b></td>
+  </tr>
+</table>
 
 ### Mitra dan mode gelap
 
-| Order Masuk | Order Aktif | Pendapatan | Mode Gelap |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/gambar/order-masuk.webp" alt="Order darurat masuk dengan batas waktu" width="200"> | <img src="docs/gambar/order-aktif.webp" alt="Mitra menuju lokasi pelanggan" width="200"> | <img src="docs/gambar/pendapatan.webp" alt="Grafik pendapatan mingguan" width="200"> | <img src="docs/gambar/mode-gelap.webp" alt="Layar lacak dalam mode gelap" width="200"> |
+<table>
+  <tr>
+    <td width="25%" align="center"><img src="docs/gambar/order-masuk.webp" alt="Order darurat masuk dengan batas waktu"><br><b>Order Masuk</b></td>
+    <td width="25%" align="center"><img src="docs/gambar/order-aktif.webp" alt="Mitra menuju lokasi pelanggan"><br><b>Order Aktif</b></td>
+    <td width="25%" align="center"><img src="docs/gambar/pendapatan.webp" alt="Grafik pendapatan mingguan"><br><b>Pendapatan</b></td>
+    <td width="25%" align="center"><img src="docs/gambar/mode-gelap.webp" alt="Layar lacak dalam mode gelap"><br><b>Mode Gelap</b></td>
+  </tr>
+</table>
 
 ## Fitur
 
