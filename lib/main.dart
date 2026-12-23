@@ -8,6 +8,7 @@ import 'core/env.dart';
 import 'core/theme.dart';
 import 'models/profile.dart';
 import 'providers/auth_provider.dart';
+import 'providers/data_pribadi_provider.dart';
 import 'providers/favorit_provider.dart';
 import 'providers/kabar_chat_provider.dart';
 import 'providers/lokasi_provider.dart';
@@ -19,8 +20,10 @@ import 'providers/tiket_dealer_provider.dart';
 import 'screens/shared/auth_gate.dart';
 import 'screens/shared/setup_supabase_screen.dart';
 import 'services/auth_service.dart';
+import 'services/bagikan_service.dart';
 import 'services/catalog_service.dart';
 import 'services/chat_service.dart';
+import 'services/data_pribadi_service.dart';
 import 'services/dealer_service.dart';
 import 'services/favorit_service.dart';
 import 'services/location_service.dart';
@@ -60,6 +63,7 @@ Future<void> main() async {
       pendaftaran: PendaftaranService(client),
       dealer: DealerService(client),
       favorit: FavoritService(client),
+      dataPribadi: DataPribadiService(client),
       notifikasi: notifikasi,
     );
   }
@@ -80,6 +84,7 @@ class Layanan {
     required this.pendaftaran,
     required this.dealer,
     required this.favorit,
+    required this.dataPribadi,
     required this.notifikasi,
   });
 
@@ -91,6 +96,7 @@ class Layanan {
   final PendaftaranService pendaftaran;
   final DealerService dealer;
   final FavoritService favorit;
+  final DataPribadiService dataPribadi;
   final NotificationService notifikasi;
 }
 
@@ -102,6 +108,7 @@ class MontirGoApp extends StatelessWidget {
     this.profil,
     this.layanan,
     this.lokasi,
+    this.bagikan,
   });
 
   final SharedPreferences prefs;
@@ -113,6 +120,9 @@ class MontirGoApp extends StatelessWidget {
 
   /// Null = LocationService sungguhan (GPS). Di tes diisi versi palsu.
   final LocationService? lokasi;
+
+  /// Null = menu Bagikan, WhatsApp, dan telepon HP sungguhan.
+  final BagikanService? bagikan;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +136,7 @@ class MontirGoApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
         ChangeNotifierProvider(create: (_) => OnboardingProvider(prefs)),
         Provider<LocationService>(create: (_) => lokasi ?? LocationService()),
+        Provider<BagikanService>(create: (_) => bagikan ?? BagikanService()),
         if (supabaseSiap) ...[
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           Provider<ProfileService>.value(value: profil),
@@ -155,6 +166,14 @@ class MontirGoApp extends StatelessWidget {
           ChangeNotifierProxyProvider<AuthProvider, FavoritProvider>(
             create: (_) => FavoritProvider(layanan.favorit),
             update: (_, auth, favorit) => favorit!..gantiAkun(auth.profile?.id),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, AlamatProvider>(
+            create: (_) => AlamatProvider(layanan.dataPribadi),
+            update: (_, auth, alamat) => alamat!..gantiAkun(auth.profile?.id),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, KontakDaruratProvider>(
+            create: (_) => KontakDaruratProvider(layanan.dataPribadi),
+            update: (_, auth, kontak) => kontak!..gantiAkun(auth.profile?.id),
           ),
           // Sejak awal (bukan lazy): notifikasi chat harus muncul walau layar
           // pesanan belum pernah dibuka. Admin tidak ikut dalam chat.

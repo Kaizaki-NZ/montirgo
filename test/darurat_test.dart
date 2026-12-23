@@ -58,6 +58,7 @@ Future<UjiDarurat> bukaBeranda(
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
         favorit: FakeFavoritService(),
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,

@@ -5,8 +5,10 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:montirgo/models/alamat_tersimpan.dart';
 import 'package:montirgo/models/catatan_servis.dart';
 import 'package:montirgo/models/dealer.dart';
+import 'package:montirgo/models/kontak_darurat.dart';
 import 'package:montirgo/models/mitra_favorit.dart';
 import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
@@ -17,9 +19,11 @@ import 'package:montirgo/models/permintaan_servis.dart';
 import 'package:montirgo/models/pesan.dart';
 import 'package:montirgo/models/service_package.dart';
 import 'package:montirgo/models/vehicle.dart';
+import 'package:montirgo/services/bagikan_service.dart';
 import 'package:montirgo/services/catalog_service.dart';
 import 'package:montirgo/services/chat_service.dart';
 import 'package:montirgo/services/dealer_service.dart';
+import 'package:montirgo/services/data_pribadi_service.dart';
 import 'package:montirgo/services/favorit_service.dart';
 import 'package:montirgo/services/mitra_service.dart';
 import 'package:montirgo/services/notification_service.dart';
@@ -1742,5 +1746,111 @@ class FakeFavoritService implements FavoritService {
     if (galat != null) throw galat!;
     this.favorit.remove(mitraId);
     if (favorit) this.favorit.insert(0, mitraId);
+  }
+}
+
+const rumah = AlamatTersimpan(
+  id: 'a-rumah',
+  label: 'Rumah',
+  titik: LatLng(-7.75, 110.38),
+  alamat: 'Jl. Kaliurang Km 5, pagar hijau',
+);
+const ibu = KontakDarurat(id: 'k-ibu', nama: 'Ibu', hp: '081122334455');
+
+/// Alamat tersimpan & kontak darurat di memori.
+class FakeDataPribadiService implements DataPribadiService {
+  FakeDataPribadiService({
+    List<AlamatTersimpan> alamat = const [],
+    List<KontakDarurat> kontak = const [],
+  }) : alamat = [...alamat],
+       kontak = [...kontak];
+
+  final List<AlamatTersimpan> alamat;
+  final List<KontakDarurat> kontak;
+  Object? galat;
+  int _nomor = 0;
+
+  void _cek() {
+    if (galat != null) throw galat!;
+  }
+
+  @override
+  Future<List<AlamatTersimpan>> daftarAlamat() async {
+    _cek();
+    return [...alamat];
+  }
+
+  @override
+  Future<void> simpanAlamat(AlamatTersimpan isi) async {
+    _cek();
+    final baru = AlamatTersimpan(
+      id: isi.id.isEmpty ? 'a${++_nomor}' : isi.id,
+      label: isi.label,
+      titik: isi.titik,
+      alamat: isi.alamat,
+    );
+    final i = alamat.indexWhere((a) => a.id == baru.id);
+    i < 0 ? alamat.add(baru) : alamat[i] = baru;
+  }
+
+  @override
+  Future<void> hapusAlamat(String id) async {
+    _cek();
+    alamat.removeWhere((a) => a.id == id);
+  }
+
+  @override
+  Future<List<KontakDarurat>> daftarKontak() async {
+    _cek();
+    return [...kontak];
+  }
+
+  @override
+  Future<void> simpanKontak(KontakDarurat isi) async {
+    _cek();
+    final baru = KontakDarurat(
+      id: isi.id.isEmpty ? 'k${++_nomor}' : isi.id,
+      nama: isi.nama,
+      hp: isi.hp,
+    );
+    final i = kontak.indexWhere((k) => k.id == baru.id);
+    i < 0 ? kontak.add(baru) : kontak[i] = baru;
+  }
+
+  @override
+  Future<void> hapusKontak(String id) async {
+    _cek();
+    kontak.removeWhere((k) => k.id == id);
+  }
+}
+
+/// Mencatat apa yang dibagikan; [bisaBuka] false = tidak ada aplikasinya.
+class FakeBagikanService implements BagikanService {
+  bool bisaBuka = true;
+  final teksDibagikan = <String>[];
+  final gambarDibagikan = <(String, Uint8List)>[];
+  final kirimWhatsApp = <(String, String)>[];
+  final ditelepon = <String>[];
+
+  @override
+  Future<void> teks(String isi) async => teksDibagikan.add(isi);
+
+  @override
+  Future<void> gambar(
+    Uint8List png, {
+    required String namaFile,
+    required String teks,
+  }) async => gambarDibagikan.add((namaFile, png));
+
+  @override
+  Future<bool> whatsapp(String hp, String isi) async {
+    kirimWhatsApp.add((hp, isi));
+    return bisaBuka;
+  }
+
+  @override
+  Future<bool> telepon(String nomor) async {
+    ditelepon.add(nomor);
+    return bisaBuka;
   }
 }

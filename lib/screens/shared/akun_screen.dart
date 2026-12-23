@@ -12,9 +12,10 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/baris_menu.dart';
 import '../../widgets/konfirmasi_keluar.dart';
-import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ulangi_pendaftaran.dart';
+import '../customer/alamat_tersimpan_screen.dart';
+import '../customer/kontak_darurat_screen.dart';
 import '../customer/mitra_favorit_screen.dart';
 import '../partner/layanan_tarif_screen.dart';
 import 'pengaturan_screen.dart';
@@ -30,7 +31,9 @@ class AkunScreen extends StatelessWidget {
     if (profil == null) return const SizedBox.shrink();
     final mitra = profil.role == UserRole.partner;
 
-    void segera(String fitur) => tampilkanSegeraHadir(context, fitur);
+    void buka(Widget layar) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => layar));
 
     final daftar = ListView(
       padding: const EdgeInsets.all(AppSpace.pageMargin),
@@ -44,16 +47,18 @@ class AkunScreen extends StatelessWidget {
               BarisMenu(
                 ikon: AppIcons.heart,
                 judul: 'Mitra Favorit',
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MitraFavoritScreen(),
-                  ),
-                ),
+                onTap: () => buka(const MitraFavoritScreen()),
               ),
               BarisMenu(
                 ikon: AppIcons.mapPin,
                 judul: 'Alamat Tersimpan',
-                onTap: () => segera('Alamat Tersimpan'),
+                onTap: () => buka(const AlamatTersimpanScreen()),
+              ),
+              BarisMenu(
+                ikon: AppIcons.addressBook,
+                judul: 'Kontak Darurat',
+                keterangan: 'Untuk tombol SOS',
+                onTap: () => buka(const KontakDaruratScreen()),
               ),
               const BarisMenu(
                 ikon: AppIcons.wallet,

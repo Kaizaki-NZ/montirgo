@@ -25,6 +25,7 @@ import 'darurat/mencari_montir_screen.dart';
 import 'derek/konfirmasi_derek_screen.dart';
 import 'derek/pesan_derek_screen.dart';
 import 'servis/pilih_cara_servis_screen.dart';
+import 'sheet_keamanan.dart';
 
 /// Lacak Montir (layar 5): posisi montir live di peta dan status
 /// Diterima → Menuju Lokasi → Dikerjakan → Selesai.
@@ -173,6 +174,11 @@ class _IsiState extends State<_Isi> {
                   top: tinggiPeta - 52,
                   right: AppSpace.sm,
                   child: const AtribusiOsm(),
+                ),
+                Positioned(
+                  top: tinggiPeta - 116, // di atas teks atribusi peta
+                  right: AppSpace.pageMargin,
+                  child: TombolSos(order: o),
                 ),
                 SafeArea(
                   child: Padding(

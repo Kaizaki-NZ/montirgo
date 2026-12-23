@@ -51,6 +51,7 @@ Future<(FakeAuthService, FakeLocationService)> jalankan(
           ..tambahContoh(dedi),
         dealer: FakeDealerService(),
         favorit: FakeFavoritService(),
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,

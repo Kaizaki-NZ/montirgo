@@ -53,6 +53,7 @@ Future<UjiMitra> bukaBerandaMitra(
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
         favorit: FakeFavoritService(),
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: notifikasi,
       ),
       lokasi: lokasi,

@@ -94,6 +94,7 @@ Future<_Uji> _jalankan(
         pendaftaran: uji.daftar,
         dealer: FakeDealerService(),
         favorit: FakeFavoritService(),
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: uji.notifikasi,
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

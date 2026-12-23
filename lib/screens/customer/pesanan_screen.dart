@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/format.dart';
+import '../../core/invoice.dart';
 import '../../core/theme.dart';
 import '../../models/dealer.dart';
 import '../../models/order.dart';
@@ -25,6 +26,7 @@ import 'darurat/darurat_form_screen.dart';
 import 'dealer/kartu_tiket_dealer.dart';
 import 'dealer/tiket_dealer_screen.dart';
 import 'derek/pesan_derek_screen.dart';
+import 'invoice_screen.dart';
 import 'layar_pesanan.dart';
 import 'servis/pilih_cara_servis_screen.dart';
 
@@ -517,6 +519,17 @@ class _KartuRiwayat extends StatelessWidget {
                       minimumSize: const Size.fromHeight(AppSpace.touchTarget),
                     ),
                     child: const Text('Beri Ulasan'),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+              ] else if (o.punyaInvoice) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => bukaInvoice(context, o),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(AppSpace.touchTarget),
+                    ),
+                    child: const Text('Lihat Invoice'),
                   ),
                 ),
                 const SizedBox(width: AppSpace.sm),

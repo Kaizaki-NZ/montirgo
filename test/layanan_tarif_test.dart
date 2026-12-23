@@ -80,6 +80,7 @@ Future<_Uji> _buka(
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
         favorit: FakeFavoritService(),
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(

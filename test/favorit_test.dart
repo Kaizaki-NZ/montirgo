@@ -56,6 +56,7 @@ Future<void> bukaAplikasi(
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
         favorit: uji.favorit,
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

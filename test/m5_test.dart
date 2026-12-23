@@ -55,6 +55,7 @@ Future<void> bukaAplikasi(WidgetTester tester, UjiM5 uji, Profile akun) async {
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
         favorit: FakeFavoritService(),
+        dataPribadi: FakeDataPribadiService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

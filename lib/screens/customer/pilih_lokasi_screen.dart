@@ -8,9 +8,12 @@ import 'package:provider/provider.dart';
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/theme.dart';
+import '../../models/alamat_tersimpan.dart';
+import '../../providers/data_pribadi_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/primary_button.dart';
+import 'alamat_tersimpan_screen.dart' show ikonAlamat;
 
 /// Hasil layar Pilih Lokasi di Peta.
 class LokasiTerpilih {
@@ -29,6 +32,7 @@ class PilihLokasiScreen extends StatefulWidget {
     this.judul = 'Pilih Lokasi di Peta',
     this.labelTombol = 'Pakai Lokasi Ini',
     this.harusDigeser = false,
+    this.denganTersimpan = true,
   });
 
   /// Titik awal; null = tampilan seluruh Indonesia.
@@ -39,6 +43,9 @@ class PilihLokasiScreen extends StatefulWidget {
   /// True bila [awal] hanya titik pandang, bukan pilihan yang masuk akal
   /// (mis. tujuan derek dibuka di titik jemput).
   final bool harusDigeser;
+
+  /// Tampilkan alamat tersimpan pelanggan sebagai pilihan cepat.
+  final bool denganTersimpan;
 
   @override
   State<PilihLokasiScreen> createState() => _PilihLokasiScreenState();
@@ -57,6 +64,10 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
   void initState() {
     super.initState();
     if (_sudahDigeser) _cariAlamat();
+    if (widget.denganTersimpan) {
+      // Microtask: bisa memberi tahu pendengar, dan ini di tengah build.
+      Future.microtask(context.read<AlamatProvider>().muatBilaPerlu);
+    }
   }
 
   @override
@@ -89,6 +100,19 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
     });
   }
 
+  /// Alamat yang disimpan dipakai apa adanya, termasuk patokannya.
+  void _pakaiTersimpan(AlamatTersimpan a) {
+    _jeda?.cancel();
+    _nomor++; // abaikan pencarian alamat yang masih berjalan
+    _peta.move(a.titik, 17);
+    setState(() {
+      _tengah = a.titik;
+      _sudahDigeser = true;
+      _alamat = a.alamat ?? a.label;
+      _memuatAlamat = false;
+    });
+  }
+
   Future<void> _keLokasiku() async {
     try {
       final titik = await context
@@ -117,6 +141,9 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final perluDekat = !_sudahDigeser;
+    final tersimpan = widget.denganTersimpan
+        ? context.watch<AlamatProvider>().daftar ?? const <AlamatTersimpan>[]
+        : const <AlamatTersimpan>[];
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.judul)),
@@ -171,6 +198,29 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (tersimpan.isNotEmpty) ...[
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    spacing: AppSpace.xs,
+                    children: [
+                      for (final a in tersimpan)
+                        ActionChip(
+                          avatar: Icon(
+                            ikonAlamat(a.label),
+                            size: 18,
+                            color: p.navy,
+                          ),
+                          label: Text(a.label),
+                          tooltip: 'Pakai alamat ${a.label}',
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onPressed: () => _pakaiTersimpan(a),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.sm),
+              ],
               Row(
                 children: [
                   Icon(AppIcons.mapPin, color: p.brand),

@@ -265,8 +265,8 @@ Keputusan: `pending` di rancangan awal **diganti** `searching` supaya sama denga
 | `quiz_questions` | `id`, `category`, `question`, `options jsonb`, `correct_index`, `active` — **tanpa policy SELECT untuk klien** |
 | `quiz_attempts` | `id`, `user_id`, `question_ids int[]`, `answers int[]`, `score`, `total`, `passed`, `started_at`, `finished_at` |
 | `favorites` | `customer_id`, `partner_id` (PK gabungan), `created_at`. Hanya penanda langganan; tidak memengaruhi pencarian Darurat/Derek |
-| `saved_addresses` | `id`, `user_id`, `label`, `address`, `lat`, `lng` |
-| `emergency_contacts` | `id`, `user_id`, `name`, `phone` |
+| `saved_addresses` | `id`, `user_id`, `label` (≤ 30), `address` (≤ 200, boleh kosong), `lat`, `lng`, `created_at`. Paling banyak 10 per pengguna (trigger). Pilihan cepat di layar Pilih Lokasi |
+| `emergency_contacts` | `id`, `user_id`, `name` (≤ 40), `phone` (diawali 08 / +628), `created_at`. Paling banyak 3 per pengguna (trigger). Dipakai tombol SOS |
 | `maintenance_reminders` | `id`, `vehicle_id`, `catalog_id` (unik per kendaraan), `last_service_km`, `last_service_date` (boleh kosong), `is_manual` (diisi pelanggan) — target km = `last_service_km + interval_km`, dihitung di Dart |
 | `dealers` | `id`, `name` (pelesetan), `brand` (merek kendaraan yang dilayani, mis. 'Honda'), `vehicle_type`, `address`, `lat`, `lng`, `rating`, `offers_home_service`, `home_service_fee`, `regular_price`, `est_parts_price`, `open_hour` (8), `close_hour` (16, jadi slot terakhir 15.00), `slot_capacity` (2) — **hanya data seed, read-only** |
 | `dealer_bookings` | `id`, `booking_code` (unique, mis. `DLR-2612-0457`), `customer_id`, `vehicle_id`, `dealer_id`, `mode`, `is_free_service`, `free_service_number`, `scheduled_at`, `notes`, `service_fee`, `home_service_fee`, `est_parts_price`, `status`, `cancel_reason`, `odometer_km`, `visit_lat`, `visit_lng`, `visit_address` (tiga terakhir hanya untuk servis ke rumah), `created_at`, `updated_at`. Satu kendaraan hanya boleh punya satu booking berjalan (indeks unik parsial) |
@@ -325,6 +325,7 @@ mudah dijelaskan ("lihat fungsi ini") dan aman dari klien yang dimodifikasi.
 | `dealers` | baca | baca | CRUD |
 | `dealer_bookings` | baca miliknya (tulis hanya via RPC) | — | baca |
 | `favorites` | baca miliknya (tulis hanya via RPC) | — | baca |
+| `saved_addresses`, `emergency_contacts` | kelola miliknya | — | — (admin pun tidak membaca) |
 
 `update` pada `orders` dari klien tidak diizinkan sama sekali; semuanya lewat RPC di 3.4.
 
@@ -487,7 +488,7 @@ lisensi OFL), ditambah **Red Hat Mono SemiBold** (OFL) untuk pelat nomor & kode 
 | Paket | Fungsi | Kapan |
 |---|---|---|
 | (tanpa paket) | QR kode booking di layar 44 dibuat sendiri di `lib/core/qr_kecil.dart` (versi 1-M, maks. 20 karakter) | M7 Dealer Resmi |
-| `share_plus` (BSD-3) | Bagikan lokasi (SOS) / invoice | M7 |
+| `share_plus` (BSD-3) | Menu Bagikan HP: lokasi (SOS) dan invoice (gambar PNG) | M7 |
 | `http` (BSD-3) + server demo OSRM | Garis rute mengikuti jalan; **wajib fallback** ke garis lurus bila gagal | Opsional |
 
 ### 5.4 Layanan online (free tier, tanpa kartu kredit)

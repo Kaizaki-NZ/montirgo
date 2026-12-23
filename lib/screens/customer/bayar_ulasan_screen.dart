@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/format.dart';
+import '../../core/invoice.dart';
 import '../../core/pesan_error.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
@@ -15,6 +16,7 @@ import '../../widgets/icon_tile.dart';
 import '../../widgets/kartu_lanjut_derek.dart';
 import '../../widgets/pilih_metode_bayar.dart';
 import '../../widgets/primary_button.dart';
+import 'invoice_screen.dart';
 
 /// Pembayaran & Ulasan (layar 6): foto bukti, harga final, keadaan uangnya,
 /// dan rating. Metode bayar sudah dipilih saat memesan, jadi biasanya tinggal
@@ -220,6 +222,15 @@ class _BayarUlasanScreenState extends State<BayarUlasanScreen> {
               ],
             ),
           ],
+          if (o.punyaInvoice)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => bukaInvoice(context, o),
+                icon: const Icon(AppIcons.receipt),
+                label: const Text('Lihat Invoice'),
+              ),
+            ),
           if (_pilihMetode) ...[
             const FieldLabel('Metode Bayar'),
             PilihMetodeBayar(
@@ -376,6 +387,13 @@ class _Terimakasih extends StatelessWidget {
                       onPressed: () =>
                           Navigator.of(context).popUntil((r) => r.isFirst),
                     ),
+                    if (order.punyaInvoice) ...[
+                      const SizedBox(height: AppSpace.xs),
+                      TextButton(
+                        onPressed: () => bukaInvoice(context, order),
+                        child: const Text('Lihat Invoice'),
+                      ),
+                    ],
                   ],
                 ),
               ),

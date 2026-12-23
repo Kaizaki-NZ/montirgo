@@ -200,6 +200,13 @@ Catatan layar baru (17 Des 2026):
   Kosong = garis `textSecondary`, favorit = terisi `danger`; area sentuh 48. Layar **Mitra Favorit** (tidak ada di
   Stitch) dibuka dari 11 Akun: tombol "Pesan Servis Berkala" membuka 40, lalu mitranya teratas dan ditonjolkan di 14.
   Mitra derek hanya bisa disimpan, karena Derek dan Darurat selalu dikirim ke mitra terdekat.
+- **SOS** (15): tombol bulat merah 56 di kanan bawah peta Lacak. Hanya membuka sheet Bagikan Lokasi; tidak ada yang dihubungi
+  sebelum pengguna memilih. "Telepon 112" selalu terlihat di bawah sheet, di luar bagian yang digulir. Tautan peta berisi posisi
+  saat dikirim, jadi jangan ditulis "posisi langsung". Tanpa GPS yang dikirim titik jemput, dan teksnya mengatakan begitu.
+- **Invoice** (18): kertasnya selalu tema terang karena dibagikan sebagai gambar. Satu tombol "Bagikan Invoice" (Unduh PDF di
+  Stitch tidak dibuat). Rincian = estimasi + penyesuaian = total; jasa dan suku cadang tidak dicatat terpisah.
+- **Alamat Tersimpan** dan **Kontak Darurat** (tidak ada di Stitch): dari tab Akun, kerangka `KerangkaDaftarPribadi`. Alamat
+  muncul sebagai chip di atas alamat pada layar Pilih Lokasi di Peta.
 
 Pendaftaran mitra (stepper 4 langkah: Akun → Dokumen → Keahlian → Kuis): 2b Daftar (Langkah 1) ·
 29 Dokumen Identitas · 30 Bukti Keahlian · 31 Kuis (intro) · 32 Soal Kuis · 33 Hasil Kuis (Lulus) ·
