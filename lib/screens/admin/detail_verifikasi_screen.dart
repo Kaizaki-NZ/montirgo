@@ -53,6 +53,11 @@ class _DetailVerifikasiScreenState extends State<DetailVerifikasiScreen> {
     'Dokumen terbaca dan masih berlaku',
   ];
 
+  /// Peringatan lama tidak berlaku lagi begitu isiannya diubah.
+  void _hapusGalat([_]) {
+    if (_galat != null) setState(() => _galat = null);
+  }
+
   Future<void> _putuskan(VerificationStatus keputusan) async {
     FocusScope.of(context).unfocus();
     final profil = widget.pengajuan.profil!;
@@ -72,6 +77,7 @@ class _DetailVerifikasiScreenState extends State<DetailVerifikasiScreen> {
       setState(() => _galat = kurang);
       return;
     }
+    _hapusGalat();
 
     final (judul, isi, tombol) = switch (keputusan) {
       VerificationStatus.verified => (
@@ -250,11 +256,14 @@ class _DetailVerifikasiScreenState extends State<DetailVerifikasiScreen> {
                     value: _tercentang.contains(c),
                     onChanged: _proses
                         ? null
-                        : (v) => setState(
-                            () => v ?? false
-                                ? _tercentang.add(c)
-                                : _tercentang.remove(c),
-                          ),
+                        : (v) {
+                            _hapusGalat();
+                            setState(
+                              () => v ?? false
+                                  ? _tercentang.add(c)
+                                  : _tercentang.remove(c),
+                            );
+                          },
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
                     dense: true,
@@ -298,6 +307,7 @@ class _DetailVerifikasiScreenState extends State<DetailVerifikasiScreen> {
             TextField(
               controller: _catatan,
               enabled: !_proses,
+              onChanged: _hapusGalat,
               maxLines: 3,
               minLines: 2,
               maxLength: 300,
@@ -441,11 +451,14 @@ class _DetailVerifikasiScreenState extends State<DetailVerifikasiScreen> {
                   dokumen: d,
                   ditandai: _fotoUlang.contains(d.id),
                   onTandai: menunggu && !_proses
-                      ? () => setState(
-                          () => _fotoUlang.contains(d.id)
-                              ? _fotoUlang.remove(d.id)
-                              : _fotoUlang.add(d.id),
-                        )
+                      ? () {
+                          _hapusGalat();
+                          setState(
+                            () => _fotoUlang.contains(d.id)
+                                ? _fotoUlang.remove(d.id)
+                                : _fotoUlang.add(d.id),
+                          );
+                        }
                       : null,
                 ),
               ),

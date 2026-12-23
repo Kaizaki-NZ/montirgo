@@ -598,6 +598,8 @@ void main() {
       await _ketuk(tester, find.text('Minta Revisi'));
       expect(find.text('Tulis catatan untuk mitra dulu.'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'SIM buram.');
+      await tester.pump();
+      expect(find.text('Tulis catatan untuk mitra dulu.'), findsNothing);
       await _ketuk(tester, find.text('Minta Revisi'));
       await _ketuk(tester, find.widgetWithText(TextButton, 'Minta Revisi'));
       final k = uji.daftar.keputusan.single;
