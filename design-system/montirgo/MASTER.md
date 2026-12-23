@@ -193,7 +193,8 @@ Catatan layar baru (17 Des 2026):
   sebaris), tanpa ikon per layanan. Mitra derek hanya mengatur kendaraan dan radius. Keluar tanpa menyimpan ditanya dulu.
 - 17 Pengingat Servis: tiap item hanya menampilkan target km ("Berikutnya di 14.450 km") + km & tanggal servis
   terakhir + tombol "Jadwalkan Servis". Tanpa hitung mundur hari dan tanpa lingkaran (lihat desain teknis 3.7).
-  Stitch sudah disesuaikan.
+  Beda dari Stitch: hanya paket yang ada di katalog (tanpa Ganti Kampas Rem), tombolnya di bawah keterangan supaya muat
+  di layar sempit, ada "Isi Km"/"Ubah Km" untuk paket yang belum tercatat servis, dan chip merah "Sudah waktunya".
 - 14 Pilih Mitra: satu kartu berlabel "Mitra Baru" (masa percobaan).
 
 Pendaftaran mitra (stepper 4 langkah: Akun → Dokumen → Keahlian → Kuis): 2b Daftar (Langkah 1) ·

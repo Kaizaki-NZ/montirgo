@@ -60,6 +60,8 @@ class _CustomerShellState extends State<CustomerShell> {
   }
 
   void _pilihTab(int i) {
+    // Servis yang baru selesai mengubah km dan pengingatnya.
+    if (i == _tabGarasi && _tab != _tabGarasi) _garasi.muat();
     setState(() {
       if (i == _tabPesanan && _tab != _tabPesanan) _kunjunganPesanan++;
       _tab = i;

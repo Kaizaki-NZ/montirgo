@@ -267,7 +267,7 @@ Keputusan: `pending` di rancangan awal **diganti** `searching` supaya sama denga
 | `favorites` | `customer_id`, `partner_id` (PK gabungan) |
 | `saved_addresses` | `id`, `user_id`, `label`, `address`, `lat`, `lng` |
 | `emergency_contacts` | `id`, `user_id`, `name`, `phone` |
-| `maintenance_reminders` | `id`, `vehicle_id`, `catalog_id`, `last_service_date`, `last_service_km` (target km = `last_service_km + interval_km`, dihitung di Dart) |
+| `maintenance_reminders` | `id`, `vehicle_id`, `catalog_id` (unik per kendaraan), `last_service_km`, `last_service_date` (boleh kosong), `is_manual` (diisi pelanggan) — target km = `last_service_km + interval_km`, dihitung di Dart |
 | `dealers` | `id`, `name` (pelesetan), `brand` (merek kendaraan yang dilayani, mis. 'Honda'), `vehicle_type`, `address`, `lat`, `lng`, `rating`, `offers_home_service`, `home_service_fee`, `regular_price`, `est_parts_price`, `open_hour` (8), `close_hour` (16, jadi slot terakhir 15.00), `slot_capacity` (2) — **hanya data seed, read-only** |
 | `dealer_bookings` | `id`, `booking_code` (unique, mis. `DLR-2612-0457`), `customer_id`, `vehicle_id`, `dealer_id`, `mode`, `is_free_service`, `free_service_number`, `scheduled_at`, `notes`, `service_fee`, `home_service_fee`, `est_parts_price`, `status`, `cancel_reason`, `odometer_km`, `visit_lat`, `visit_lng`, `visit_address` (tiga terakhir hanya untuk servis ke rumah), `created_at`, `updated_at`. Satu kendaraan hanya boleh punya satu booking berjalan (indeks unik parsial) |
 
@@ -300,7 +300,8 @@ Perbedaan dari riset: status verifikasi **tidak** disimpan di `partner_applicati
 | `nearby_dealers(vehicle_id, lat, lng)` | RPC | dealer yang merek & jenis kendaraannya cocok, urut jarak, dengan `distance_km` dan `next_slot` |
 | `dealer_slots(dealer_id, date)` | RPC | daftar jam `open_hour..close_hour-1` + `is_full` (booking aktif di jam itu ≥ `slot_capacity`) |
 | `create_dealer_booking(dealer_id, vehicle_id, mode, is_free_service, scheduled_at, notes, visit_lat, visit_lng, visit_address)` | RPC | minimal 1 jam dan maksimal 14 hari ke depan; cek kendaraan milik pemanggil, merek cocok, slot belum penuh, jatah gratis masih ada; hitung biaya; buat `booking_code`; status `confirmed` |
-| `advance_dealer_booking(booking_id, odometer_km?)` | RPC simulasi | majukan status satu langkah; saat `completed` dengan paket gratis → `free_service_used + 1`; `odometer_km` wajib. Pembaruan `maintenance_reminders` menyusul bersama fitur pengingat |
+| `advance_dealer_booking(booking_id, odometer_km?)` | RPC simulasi | majukan status satu langkah; saat `completed` dengan paket gratis → `free_service_used + 1`; `odometer_km` wajib. Trigger mencatat semua paket berkala kendaraan itu ke `maintenance_reminders` |
+| `set_last_service(vehicle_id, km, date?, catalog_id?)` | RPC | pelanggan mengisi km servis terakhir di luar MontirGo; `km` null = hapus, `catalog_id` null = semua paket. Tidak menimpa catatan dari servis selesai |
 | `reschedule_dealer_booking(booking_id, scheduled_at)` / `cancel_dealer_booking(booking_id, reason)` | RPC | hanya pemilik, hanya saat `confirmed` |
 
 Semua perubahan status order **lewat RPC**, bukan `update` langsung dari klien. Ini membuat aturan transisi
@@ -340,10 +341,13 @@ Pengingat servis cukup berupa **target km**: "Ganti oli berikutnya di 14.450 km"
 dengan odometer di kendaraannya. **Tidak ada hitung mundur hari, tidak ada perkiraan km, tidak ada notifikasi terjadwal.**
 
 Dari mana angkanya:
-1. **Tambah Kendaraan (39):** "Kilometer saat servis terakhir" (opsional). Kalau kosong, pengingat belum tampil dan
-   layar 17 menampilkan ajakan "Isi km servis terakhir untuk melihat pengingat".
+1. **Tambah Kendaraan (39):** "Kilometer saat servis terakhir" + tanggal (opsional), berlaku untuk semua paket. Kalau
+   kosong, Beranda & Garasi mengajak "Isi km servis terakhir untuk melihat pengingat", dan layar 17 punya tombol
+   "Isi Km" per paket. Isian sendiri bisa diubah/dihapus selama paketnya belum pernah dikerjakan lewat MontirGo.
 2. **Setiap servis lewat MontirGo:** mitra mengisi **Odometer (km)** di form "Selesai" (wajib untuk `routine`,
-   opsional untuk `emergency`). Angka ini otomatis jadi `last_service_km` untuk paket yang dikerjakan.
+   opsional untuk `emergency`). Angka ini otomatis jadi `last_service_km` untuk paket yang dikerjakan
+   (trigger `orders_catat_servis`, hanya `routine`). Servis di **dealer** sudah termasuk oli & filter, jadi mengisi
+   semua paket berkala kendaraan itu (trigger `dealer_bookings_catat_servis`).
 3. Pelanggan tidak pernah diminta memperbarui km.
 
 ```
@@ -351,7 +355,9 @@ target_km = last_service_km + interval_km      (contoh: 12.450 + 2.000 = 14.450 
 ```
 
 - Layar 17 per item: nama servis, **"Berikutnya di 14.450 km"**, keterangan "Terakhir: 12.450 km · 12 Des 2026",
-  dan tombol "Jadwalkan Servis" (ke layar 40). Tanpa lingkaran progres.
+  dan tombol "Jadwalkan Servis" (ke layar 45, paket sudah terpilih). Tanpa lingkaran progres.
+- "Sudah waktunya" (merah) hanya muncul bila odometer yang **tercatat** saat servis lain sudah mencapai targetnya.
+- `last_odometer()` (batas km jatah gratis) ikut menghitung km yang diisi pelanggan.
 - Header layar 17: "Km servis terakhir 12.450 km" (angka asli, bukan odometer saat ini).
 - Contoh interval di seed (perlu dicek ke buku pedoman kendaraan, bukan angka resmi): ganti oli motor 2.000 km,
   ganti oli mobil 5.000 km, servis berkala motor 4.000 km, servis berkala mobil 10.000 km.

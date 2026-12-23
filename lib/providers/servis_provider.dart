@@ -25,11 +25,15 @@ class ServisProvider extends ChangeNotifier {
     required OrderService pesanan,
     required LatLng lokasi,
     String? alamat,
+    String? idKendaraan,
+    String? idPaket,
   }) : _katalog = katalog,
        _layananKendaraan = kendaraan,
        _pesanan = pesanan,
        _lokasi = lokasi,
-       _alamat = alamat;
+       _alamat = alamat,
+       _idKendaraanAwal = idKendaraan,
+       _idPaketAwal = idPaket;
 
   /// Mengisi ulang dari pesanan lama ("Pilih Mitra Lain" dan "Pesan Lagi").
   /// Mitra yang baru saja menolak tidak ditawarkan lagi.
@@ -64,8 +68,8 @@ class ServisProvider extends ChangeNotifier {
   final OrderService _pesanan;
   LatLng _lokasi;
   String? _alamat;
-  String? _idKendaraanAwal;
-  String? _idPaketAwal;
+  final String? _idKendaraanAwal;
+  final String? _idPaketAwal;
   DateTime? _jadwalAwal;
   String? _mitraDilewati;
 

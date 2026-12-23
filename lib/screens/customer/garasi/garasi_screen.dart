@@ -7,9 +7,12 @@ import '../../../core/format.dart';
 import '../../../core/theme.dart';
 import '../../../models/vehicle.dart';
 import '../../../providers/garasi_provider.dart';
+import '../../../providers/pesanan_aktif_provider.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/segera_hadir.dart';
 import '../../../widgets/status_chip.dart';
+import 'baris_pengingat.dart';
+import 'pengingat_servis_screen.dart';
 import 'tambah_kendaraan_screen.dart';
 
 /// Layar 22 Garasi (Stitch 22): kartu kendaraan yang bisa digeser ke kiri
@@ -23,6 +26,12 @@ class GarasiScreen extends StatelessWidget {
       MaterialPageRoute(builder: (_) => TambahKendaraanScreen(awal: awal)),
     );
     if (hasil != null) await garasi.muat();
+  }
+
+  Future<void> _bukaPengingat(BuildContext context, Vehicle v) async {
+    final pesanan = context.read<PesananAktifProvider>();
+    await PengingatServisScreen.buka(context, v);
+    pesanan.muat(); // servis mungkin baru dijadwalkan dari sana
   }
 
   Future<bool> _konfirmasiHapus(BuildContext context, Vehicle v) async {
@@ -141,6 +150,7 @@ class GarasiScreen extends StatelessWidget {
               child: _KartuKendaraan(
                 kendaraan: v,
                 onTap: () => _bukaForm(context, awal: v),
+                onPengingat: () => _bukaPengingat(context, v),
               ),
             ),
             const SizedBox(height: AppSpace.sm),
@@ -207,10 +217,15 @@ class _LatarHapus extends StatelessWidget {
 }
 
 class _KartuKendaraan extends StatelessWidget {
-  const _KartuKendaraan({required this.kendaraan, required this.onTap});
+  const _KartuKendaraan({
+    required this.kendaraan,
+    required this.onTap,
+    required this.onPengingat,
+  });
 
   final Vehicle kendaraan;
   final VoidCallback onTap;
+  final VoidCallback onPengingat;
 
   @override
   Widget build(BuildContext context) {
@@ -226,87 +241,90 @@ class _KartuKendaraan extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(color: p.border),
       ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: p.brandTint,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Icon(
-                  v.type == VehicleType.mobil
-                      ? AppIcons.car
-                      : AppIcons.motorcycle,
-                  size: 24,
-                  color: p.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: AppSpace.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.md),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: p.brandTint,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Icon(
+                      v.type == VehicleType.mobil
+                          ? AppIcons.car
+                          : AppIcons.motorcycle,
+                      size: 24,
+                      color: p.primary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(v.nama, style: text.titleMedium),
+                        Wrap(
+                          spacing: AppSpace.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(v.nama, style: text.titleMedium),
+                            Text(
+                              v.plateNumber,
+                              style: text.bodySmall?.copyWith(
+                                fontFamily: kFontMono,
+                                fontFeatures: angkaTabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
-                          v.plateNumber,
+                          km == null
+                              ? 'Belum ada catatan servis'
+                              : 'Servis terakhir: ${formatKm(km)}',
                           style: text.bodySmall?.copyWith(
-                            fontFamily: kFontMono,
                             fontFeatures: angkaTabular,
                           ),
                         ),
+                        const SizedBox(height: AppSpace.xxs),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: AppSpace.xxs,
+                          children: [
+                            if (v.isPrimary)
+                              const StatusChip(
+                                label: 'Utama',
+                                tone: ChipTone.navy,
+                              ),
+                            if (v.punyaJatahGratis)
+                              StatusChip(
+                                label: v.jatahLewatBatasKm
+                                    ? 'Servis gratis: lewat batas km'
+                                    : 'Servis gratis: sisa ${v.sisaServisGratis}',
+                                tone: v.bisaServisGratis
+                                    ? ChipTone.success
+                                    : ChipTone.navy,
+                              ),
+                          ],
+                        ),
                       ],
                     ),
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(
-                      km == null
-                          ? 'Belum ada catatan servis'
-                          : 'Servis terakhir: ${formatKm(km)}',
-                      style: text.bodySmall?.copyWith(
-                        fontFeatures: angkaTabular,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xxs),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: AppSpace.xxs,
-                      children: [
-                        if (v.isPrimary)
-                          const StatusChip(label: 'Utama', tone: ChipTone.navy),
-                        if (km != null)
-                          StatusChip(
-                            label:
-                                'Ganti oli di '
-                                '${formatKm(km + v.type.intervalGantiOliKm)}',
-                          ),
-                        if (v.punyaJatahGratis)
-                          StatusChip(
-                            label: v.jatahLewatBatasKm
-                                ? 'Servis gratis: lewat batas km'
-                                : 'Servis gratis: sisa ${v.sisaServisGratis}',
-                            tone: v.bisaServisGratis
-                                ? ChipTone.success
-                                : ChipTone.navy,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(AppIcons.caretRight, size: 22, color: p.textSecondary),
+                ],
               ),
-              Icon(AppIcons.caretRight, size: 22, color: p.textSecondary),
-            ],
+            ),
           ),
-        ),
+          Divider(height: 1, color: p.border),
+          BarisPengingat(kendaraan: v, onTap: onPengingat),
+        ],
       ),
     );
   }

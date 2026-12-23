@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:montirgo/core/format.dart';
 import 'package:montirgo/main.dart';
+import 'package:montirgo/models/catatan_servis.dart';
 import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/pendapatan.dart';
 import 'package:montirgo/models/profile.dart';
@@ -106,6 +107,13 @@ Order buatOrder(
   'reviews': diulas ? {'id': 'r-$id'} : null,
 });
 
+const oliBeat = CatatanServis(
+  paketId: 'p-oli-m',
+  namaPaket: 'Ganti oli',
+  intervalKm: 2000,
+  km: 12450,
+);
+
 void isiPesanan(UjiM5 uji, List<Order> daftar) {
   for (final o in daftar) {
     uji.pesanan.pesanan[o.id] = o;
@@ -126,7 +134,9 @@ void main() {
       final uji = UjiM5();
       uji.kendaraan
         ..kendaraan = [avanza, ...uji.kendaraan.kendaraan]
-        ..odometer = {'v-beat': 12450};
+        ..catatan = {
+          'v-beat': const [oliBeat],
+        };
       await bukaAplikasi(tester, uji, rina);
       await bukaTab(tester, 'Garasi');
 

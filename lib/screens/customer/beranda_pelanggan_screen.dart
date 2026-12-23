@@ -27,6 +27,8 @@ import 'darurat/darurat_form_screen.dart';
 import 'dealer/kartu_tiket_dealer.dart';
 import 'dealer/tiket_dealer_screen.dart';
 import 'derek/pesan_derek_screen.dart';
+import 'garasi/baris_pengingat.dart';
+import 'garasi/pengingat_servis_screen.dart';
 import 'garasi/tambah_kendaraan_screen.dart';
 import 'layar_pesanan.dart';
 import 'pilih_lokasi_screen.dart';
@@ -146,6 +148,11 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
         builder: (_) => TiketDealerScreen(booking: booking),
       ),
     );
+    _segarkan();
+  }
+
+  Future<void> _bukaPengingat(Vehicle kendaraan) async {
+    await PengingatServisScreen.buka(context, kendaraan);
     _segarkan();
   }
 
@@ -310,6 +317,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
               onDerek: _derek,
               onBukaPesanan: _bukaPesanan,
               onBukaTiket: _bukaTiket,
+              onBukaPengingat: _bukaPengingat,
             ),
           ),
         ],
@@ -493,6 +501,7 @@ class _IsiSheet extends StatelessWidget {
     required this.onDerek,
     required this.onBukaPesanan,
     required this.onBukaTiket,
+    required this.onBukaPengingat,
   });
 
   final ScrollController gulir;
@@ -503,6 +512,7 @@ class _IsiSheet extends StatelessWidget {
   final VoidCallback onDerek;
   final void Function(Order) onBukaPesanan;
   final void Function(BookingDealer) onBukaTiket;
+  final void Function(Vehicle) onBukaPengingat;
 
   @override
   Widget build(BuildContext context) {
@@ -597,7 +607,10 @@ class _IsiSheet extends StatelessWidget {
               if (!garasi.sudahDimuat && garasi.memuat) {
                 return const SizedBox(height: 72);
               }
-              return _KartuKendaraan(utama: garasi.utama);
+              return _KartuKendaraan(
+                utama: garasi.utama,
+                onBukaPengingat: onBukaPengingat,
+              );
             },
           ),
           const SizedBox(height: AppSpace.md),
@@ -891,9 +904,10 @@ class _UbinLayanan extends StatelessWidget {
 }
 
 class _KartuKendaraan extends StatelessWidget {
-  const _KartuKendaraan({required this.utama});
+  const _KartuKendaraan({required this.utama, required this.onBukaPengingat});
 
   final Vehicle? utama;
+  final void Function(Vehicle) onBukaPengingat;
 
   @override
   Widget build(BuildContext context) {
@@ -977,36 +991,9 @@ class _KartuKendaraan extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: p.border),
-          Material(
-            color: p.surface,
-            child: InkWell(
-              onTap: () => tampilkanSegeraHadir(context, 'Pengingat servis'),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppSpace.touchTarget,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(
-                    children: [
-                      Icon(AppIcons.wrench, size: 18, color: p.brand),
-                      const SizedBox(width: AppSpace.xs),
-                      Expanded(
-                        child: Text(
-                          'Atur pengingat servis berikutnya',
-                          style: text.bodySmall?.copyWith(color: p.navy),
-                        ),
-                      ),
-                      Icon(
-                        AppIcons.caretRight,
-                        size: 18,
-                        color: p.textSecondary,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          BarisPengingat(
+            kendaraan: kendaraan,
+            onTap: () => onBukaPengingat(kendaraan),
           ),
         ],
       ),

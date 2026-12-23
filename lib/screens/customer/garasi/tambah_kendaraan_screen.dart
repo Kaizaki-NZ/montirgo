@@ -6,6 +6,7 @@ import '../../../core/app_icons.dart';
 import '../../../core/colors.dart';
 import '../../../core/pesan_error.dart';
 import '../../../core/theme.dart';
+import '../../../models/catatan_servis.dart';
 import '../../../models/vehicle.dart';
 import '../../../services/vehicle_service.dart';
 import '../../../widgets/app_card.dart';
@@ -13,6 +14,7 @@ import '../../../widgets/error_banner.dart';
 import '../../../widgets/field_label.dart';
 import '../../../widgets/pilih_jenis_kendaraan.dart';
 import '../../../widgets/primary_button.dart';
+import 'isian_servis_terakhir.dart';
 
 /// Merek yang paling umum di Indonesia, untuk pilihan di kolom Merek.
 const _merekUmum = {
@@ -50,6 +52,12 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
   late final TextEditingController _tahun;
   late final TextEditingController _plat;
   late final TextEditingController _batasKm;
+  late final TextEditingController _kmServis;
+  DateTime? _tanggalServis;
+
+  /// Sudah tersimpan, tetapi km servisnya gagal: percobaan berikutnya
+  /// mengubah kendaraan ini, bukan menambah yang kedua.
+  Vehicle? _tersimpan;
 
   /// Isi dropdown Merek: merek umum, [_merekLain] (tulis sendiri di [_merek]),
   /// atau null bila belum dipilih.
@@ -63,6 +71,18 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
 
   bool get _mengubah => widget.awal != null;
 
+  /// Km servis terakhir hanya ditanyakan selama belum ada catatan yang lebih
+  /// tepat: dari servis selesai, atau diisi berbeda per paket di layar 17.
+  late final bool _tanyaServis = _catatanLama.every(
+    (c) =>
+        c.diisiSendiri &&
+        c.km == _catatanLama.first.km &&
+        c.tanggal == _catatanLama.first.tanggal,
+  );
+
+  List<CatatanServis> get _catatanLama =>
+      widget.awal?.catatanServis ?? const [];
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +93,9 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
     _tahun = TextEditingController(text: v?.year?.toString());
     _plat = TextEditingController(text: v?.plateNumber);
     _batasKm = TextEditingController(text: v?.freeServiceMaxKm?.toString());
+    final servis = _tanyaServis ? _catatanLama.firstOrNull : null;
+    _kmServis = TextEditingController(text: servis?.km.toString());
+    _tanggalServis = servis?.tanggal;
     if (v != null) {
       _pilihanMerek = _merekUmum[v.type]!.contains(v.brand)
           ? v.brand
@@ -86,7 +109,7 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
 
   @override
   void dispose() {
-    for (final c in [_merek, _model, _tahun, _plat, _batasKm]) {
+    for (final c in [_merek, _model, _tahun, _plat, _batasKm, _kmServis]) {
       c.dispose();
     }
     super.dispose();
@@ -112,9 +135,18 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
     });
     try {
       final layanan = context.read<VehicleService>();
-      final hasil = _mengubah
-          ? await layanan.ubah(widget.awal!.id, data)
+      final id = widget.awal?.id ?? _tersimpan?.id;
+      final hasil = id != null
+          ? await layanan.ubah(id, data)
           : await layanan.tambah(data);
+      _tersimpan = hasil;
+      if (_servisBerubah) {
+        await layanan.simpanServisTerakhir(
+          hasil.id,
+          km: int.tryParse(_kmServis.text.trim()),
+          tanggal: _tanggalServis,
+        );
+      }
       if (mounted) Navigator.of(context).pop(hasil);
     } catch (e) {
       if (mounted) {
@@ -124,6 +156,17 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
         });
       }
     }
+  }
+
+  bool get _servisBerubah {
+    if (!_tanyaServis) return false;
+    final lama = _catatanLama.firstOrNull;
+    final km = int.tryParse(_kmServis.text.trim());
+    // Ganti jenis = paketnya lain, jadi km yang sama dicatat ulang.
+    final gantiJenis = widget.awal != null && widget.awal!.type != _jenis;
+    return km != lama?.km ||
+        _tanggalServis != lama?.tanggal ||
+        (gantiJenis && km != null);
   }
 
   /// "ab1234xy " → "AB1234XY"; spasi ganda dirapikan.
@@ -266,6 +309,44 @@ class _TambahKendaraanScreenState extends State<TambahKendaraanScreen> {
               ),
             ),
             const SizedBox(height: AppSpace.md),
+            if (_tanyaServis) ...[
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          AppIcons.clockCounterClockwise,
+                          size: 22,
+                          color: p.brand,
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: Text(
+                            'Servis Terakhir (opsional)',
+                            style: text.titleSmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.md),
+                    IsianServisTerakhir(
+                      km: _kmServis,
+                      tanggal: _tanggalServis,
+                      onTanggal: (t) => setState(() => _tanggalServis = t),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      'Untuk pengingat servis. Setelah servis lewat MontirGo, '
+                      'angkanya diperbarui otomatis.',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

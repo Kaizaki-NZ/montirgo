@@ -24,10 +24,20 @@ import 'kartu_kendaraan_servis.dart';
 /// Memulai alur Servis Berkala dari layar 45. Provider dibuat di sini dan
 /// dibagikan ke layar 40 & 14, jadi isian bertahan saat tombol kembali.
 class PilihCaraServisScreen extends StatelessWidget {
-  const PilihCaraServisScreen({super.key, required this.lokasi, this.alamat});
+  const PilihCaraServisScreen({
+    super.key,
+    required this.lokasi,
+    this.alamat,
+    this.kendaraanId,
+    this.paketId,
+  });
 
   final LatLng lokasi;
   final String? alamat;
+
+  /// Sudah terpilih bila datang dari Pengingat Servis (17).
+  final String? kendaraanId;
+  final String? paketId;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +48,8 @@ class PilihCaraServisScreen extends StatelessWidget {
         pesanan: context.read<OrderService>(),
         lokasi: lokasi,
         alamat: alamat,
+        idKendaraan: kendaraanId,
+        idPaket: paketId,
       )..muat(),
       child: const _PilihCara(),
     );

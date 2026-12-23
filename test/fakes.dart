@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:montirgo/models/catatan_servis.dart';
 import 'package:montirgo/models/dealer.dart';
 import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
@@ -218,6 +219,7 @@ class FakeCatalogService implements CatalogService {
         description: 'Ganti oli mesin, cek rem & rantai',
         basePrice: 60000,
         pricePerKm: 0,
+        intervalKm: 2000,
       ),
       ServicePackage(
         id: 'p-servis-m',
@@ -227,6 +229,7 @@ class FakeCatalogService implements CatalogService {
         description: 'Servis rutin lengkap',
         basePrice: 90000,
         pricePerKm: 0,
+        intervalKm: 4000,
       ),
     ],
     VehicleType.mobil: const [
@@ -238,6 +241,7 @@ class FakeCatalogService implements CatalogService {
         description: 'Ganti oli mesin & filter oli',
         basePrice: 150000,
         pricePerKm: 0,
+        intervalKm: 5000,
       ),
     ],
   };
@@ -288,6 +292,10 @@ class FakeVehicleService implements VehicleService {
   /// Odometer servis terakhir per kendaraan.
   Map<String, int> odometer = const {};
 
+  /// Servis terakhir per kendaraan (maintenance_reminders).
+  Map<String, List<CatatanServis>> catatan = {};
+  bool gagalCatatan = false;
+
   /// Id yang benar-benar dihapus (setelah masa "Urungkan" lewat).
   final dihapus = <String>[];
   bool gagalHapus = false;
@@ -334,8 +342,48 @@ class FakeVehicleService implements VehicleService {
     freeServiceTotal: v.freeServiceTotal,
     freeServiceUsed: v.freeServiceUsed,
     freeServiceMaxKm: v.freeServiceMaxKm,
-    odometerTerakhir: odometer[v.id],
+    odometerTerakhir: [
+      ?odometer[v.id],
+      for (final c in catatan[v.id] ?? const <CatatanServis>[]) c.km,
+    ].fold<int?>(null, (a, n) => a == null || n > a ? n : a),
+    catatanServis: catatan[v.id] ?? const [],
   );
+
+  /// Meniru set_last_service: catatan dari servis selesai tidak ditimpa.
+  @override
+  Future<void> simpanServisTerakhir(
+    String kendaraanId, {
+    required int? km,
+    DateTime? tanggal,
+    String? paketId,
+  }) async {
+    if (gagalCatatan) throw const SocketException('offline');
+    final jenis = kendaraan.firstWhere((v) => v.id == kendaraanId).type;
+    final paket = (FakeCatalogService().paketServis[jenis] ?? const []).where(
+      (p) => paketId == null || p.id == paketId,
+    );
+    final lama = catatan[kendaraanId] ?? const <CatatanServis>[];
+    bool diganti(String id) =>
+        paket.any((p) => p.id == id) &&
+        lama.every((c) => c.paketId != id || c.diisiSendiri);
+    catatan = {
+      ...catatan,
+      kendaraanId: [
+        ...lama.where((c) => !diganti(c.paketId)),
+        if (km != null)
+          for (final p in paket)
+            if (diganti(p.id))
+              CatatanServis(
+                paketId: p.id,
+                namaPaket: p.namaKendala,
+                intervalKm: p.intervalKm!,
+                km: km,
+                tanggal: tanggal,
+                diisiSendiri: true,
+              ),
+      ],
+    };
+  }
 
   Vehicle _dari(String id, DataKendaraan data) {
     dataTerakhir = data;
