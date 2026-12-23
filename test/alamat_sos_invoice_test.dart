@@ -243,7 +243,8 @@ void main() {
       await tekan(tester, find.text('Simpan Kontak'));
       expect(find.textContaining('diawali 08 atau +628'), findsOneWidget);
       await tester.enterText(isian.last, '0813-1111 2222');
-      await tekan(tester, find.text('Simpan Kontak'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
       expect(uji.data.kontak.last.hp, '081311112222');
       expect(find.textContaining('Sudah 3'), findsOneWidget);
       final tombol = tester.widget<FilledButton>(

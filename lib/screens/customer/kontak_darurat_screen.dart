@@ -157,6 +157,9 @@ class _UbahKontakScreenState extends State<UbahKontakScreen> {
           TextFormField(
             controller: _hp,
             keyboardType: TextInputType.phone,
+            // Tombol Simpan tertutup papan ketik, jadi tombol selesai menyimpan.
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _simpan(),
             decoration: const InputDecoration(hintText: '081234567890'),
             validator: (v) => (v ?? '').trim().isEmpty
                 ? 'Isi nomor HP kontaknya.'
