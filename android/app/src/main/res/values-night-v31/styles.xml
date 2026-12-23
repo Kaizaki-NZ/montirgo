@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Layar pembuka Android 12+: sistem menggambar logo di atas warna latar. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/latar_pembuka</item>
+        <item name="android:windowSplashScreenBackground">@color/latar_pembuka</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo_pembuka</item>
+    </style>
+</resources>

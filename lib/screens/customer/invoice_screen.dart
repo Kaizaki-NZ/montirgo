@@ -13,6 +13,7 @@ import '../../models/order.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/bagikan_service.dart';
 import '../../widgets/bar_bawah.dart';
+import '../../widgets/logo_montirgo.dart';
 import '../../widgets/primary_button.dart';
 import '../../widgets/status_chip.dart';
 
@@ -117,7 +118,7 @@ class _Kertas extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text('MontirGo', style: text.headlineSmall)),
+                Expanded(child: MerekMontirGo(gaya: text.headlineSmall)),
                 const StatusChip(label: 'LUNAS', tone: ChipTone.success),
               ],
             ),

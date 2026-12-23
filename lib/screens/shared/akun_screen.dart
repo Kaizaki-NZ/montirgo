@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/baris_menu.dart';
 import '../../widgets/konfirmasi_keluar.dart';
+import '../../widgets/logo_montirgo.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ulangi_pendaftaran.dart';
 import '../customer/alamat_tersimpan_screen.dart';
@@ -124,6 +125,7 @@ class AkunScreen extends StatelessWidget {
                 context: context,
                 applicationName: 'MontirGo',
                 applicationVersion: 'Versi $kVersiAplikasi',
+                applicationIcon: const LogoMontirGo(tinggi: 48),
                 children: const [
                   Text(
                     'Montir darurat, servis berkala, dan derek dalam satu '

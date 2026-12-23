@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Notifikasi lokal saat status pesanan berubah atau order baru masuk.
@@ -13,13 +15,14 @@ class NotificationService {
     channelDescription: 'Perubahan status pesanan dan order masuk',
     importance: Importance.high,
     priority: Priority.high,
+    color: Color(0xFFC2410C),
   );
 
   Future<void> init() async {
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_notifikasi'),
         ),
       );
       _siap = true;

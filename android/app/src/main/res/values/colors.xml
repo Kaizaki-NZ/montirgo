@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="latar_pembuka">#F8FAFC</color>
+    <color name="logo_pin">#1B2A41</color>
+    <color name="logo_baut">#EA580C</color>
+    <color name="logo_latar_ikon">#1B2A41</color>
+</resources>

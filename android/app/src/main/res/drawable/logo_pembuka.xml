@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="288" android:viewportHeight="288">
+    <group android:scaleX="0.6290" android:scaleY="0.6290"
+        android:translateX="63.489" android:translateY="62.074">
+        <path android:fillColor="@color/logo_pin" android:pathData="M172 40.62 A12 12 0 0 1 192.84 32.51 A88 88 0 0 1 198.22 145.04 L135.18 228.49 A9 9 0 0 1 120.82 228.49 L57.78 145.04 A88 88 0 0 1 63.16 32.51 A12 12 0 0 1 84 40.62 L84 104 L128 129.4 L172 104 Z" />
+        <path android:fillColor="@color/logo_baut" android:pathData="M126.5 45.47 A3 3 0 0 1 129.5 45.47 L155.94 60.73 A3 3 0 0 1 157.44 63.33 L157.44 93.87 A3 3 0 0 1 155.94 96.47 L129.5 111.73 A3 3 0 0 1 126.5 111.73 L100.06 96.47 A3 3 0 0 1 98.56 93.87 L98.56 63.33 A3 3 0 0 1 100.06 60.73 Z" />
+    </group>
+</vector>

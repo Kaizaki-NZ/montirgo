@@ -121,6 +121,20 @@ disimpan di `SharedPreferences`. Peta memakai tile gelap saat mode gelap.
 - [ ] Dicek di HP kecil (360 dp) dan mode gelap
 - [ ] Bottom sheet / tombol bawah tidak tertutup gesture bar (SafeArea)
 
+## 11. Logo
+
+"Pin Montir": kepala kunci pas yang sekaligus menjadi pin lokasi, dengan baut sebagai titiknya. Artinya montir datang ke
+lokasimu. Berkas induk ada di `design-system/montirgo/logo/` (SVG, dan PNG 512 px).
+
+- **Di aplikasi** pakai `LogoMontirGo` (simbol) atau `MerekMontirGo` (simbol + tulisan). Keduanya mengikuti tema.
+- **Warna:** pin `navy`, baut `brand`. Di latar gelap pin putih, baut `#FB923C`. Ikon aplikasi selalu berlatar `#1B2A41`.
+- **Di bawah 24 px** pakai `montirgo-simbol-kecil.svg` (tanpa baut). Ikon notifikasi memakai versi ini.
+- **Ruang kosong** di sekeliling logo minimal selebar bautnya.
+- Jangan dimiringkan, diregangkan, diberi bayangan, atau diganti warnanya.
+- Bila bentuknya berubah, ubah juga `res/drawable/*.xml` dan `lib/widgets/logo_montirgo.dart`.
+
+---
+
 ## Lampiran — Daftar layar di Stitch
 
 Pelanggan: 1/1b/1c Onboarding · 2 Masuk · 2b Daftar · 26 Izin Lokasi · 3 Beranda · 20 Beranda (Dark) ·

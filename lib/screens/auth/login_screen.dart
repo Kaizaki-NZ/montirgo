@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/constants.dart';
 import '../../core/theme.dart';
@@ -10,6 +9,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/field_label.dart';
+import '../../widgets/logo_montirgo.dart';
 import '../../widgets/password_field.dart';
 import '../../widgets/primary_button.dart';
 import 'lupa_sandi_screen.dart';
@@ -95,12 +95,9 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.all(AppSpace.pageMargin),
           children: [
             const SizedBox(height: AppSpace.lg),
-            Row(
-              children: [
-                Icon(AppIconsFill.wrench, color: p.brand, size: 28),
-                const SizedBox(width: AppSpace.xs),
-                Text('MontirGo', style: text.titleLarge),
-              ],
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: MerekMontirGo(tinggi: 36),
             ),
             const SizedBox(height: AppSpace.lg),
             Text('Masuk', style: text.headlineSmall),
