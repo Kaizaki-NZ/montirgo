@@ -16,6 +16,7 @@ import '../../providers/chat_provider.dart';
 import '../../providers/kabar_chat_provider.dart';
 import '../../services/chat_service.dart';
 import '../../services/order_service.dart';
+import '../../widgets/foto_order.dart';
 import '../../widgets/ambil_foto.dart';
 
 /// Chat per order (layar 13), dipakai pelanggan dan mitra. Dibuka dari layar
@@ -459,7 +460,7 @@ class _FotoState extends State<_Foto> {
           height: 160,
           child: Center(
             child: hasil.connectionState == ConnectionState.done
-                ? const _FotoGagal()
+                ? const FotoGagal()
                 : const CircularProgressIndicator(),
           ),
         );
@@ -475,7 +476,7 @@ class _FotoState extends State<_Foto> {
           ? null
           : () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => _FotoPenuh(gambar: gambar),
+                builder: (_) => LayarFoto(gambar: gambar),
               ),
             ),
       child: Image(
@@ -486,54 +487,11 @@ class _FotoState extends State<_Foto> {
         errorBuilder: (_, _, _) => const SizedBox(
           width: 220,
           height: 160,
-          child: Center(child: _FotoGagal()),
+          child: Center(child: FotoGagal()),
         ),
       ),
     ),
   );
-}
-
-class _FotoGagal extends StatelessWidget {
-  const _FotoGagal();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    return ColoredBox(
-      color: p.surfaceSubtle,
-      child: SizedBox.expand(
-        child: Center(
-          child: Text(
-            'Foto belum bisa dimuat.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: p.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FotoPenuh extends StatelessWidget {
-  const _FotoPenuh({required this.gambar});
-
-  final ImageProvider gambar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Foto')),
-      body: InteractiveViewer(
-        maxScale: 5,
-        child: Center(
-          child: Image(
-            image: gambar,
-            errorBuilder: (_, _, _) => const _FotoGagal(),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _BarisGalat extends StatelessWidget {

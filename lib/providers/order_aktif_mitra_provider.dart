@@ -52,6 +52,7 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   /// Setelah Simulasi dipakai, GPS asli tidak boleh menimpa posisinya sampai
   /// status berikutnya (kalau tidak, titik mitra melompat balik).
   bool _posisiDariSimulasi = false;
+  bool _dibuang = false;
 
   static const jumlahLangkahSimulasi = 30;
 
@@ -113,6 +114,19 @@ class OrderAktifMitraProvider extends ChangeNotifier {
     OrderStatus.completed => 'Order selesai. Pendapatan masuk ke riwayatmu.',
     _ => 'Order ini tidak aktif lagi.',
   };
+
+  /// Kabar dari pemuatan berkala, bila realtime belum sampai. Pemuatan bisa
+  /// tertinggal dari tombol yang baru ditekan, jadi hanya kemajuan yang
+  /// diambil: status lebih lanjut, dibatalkan, atau jawaban saran derek.
+  void sinkron(Order terbaru) {
+    if (_memproses) return;
+    final maju =
+        terbaru.status.index > _order.status.index || !terbaru.status.ditangani;
+    final dijawab =
+        _order.menungguJawabanDerek &&
+        (terbaru.derekDisetujui || terbaru.derekDitolak);
+    if (maju || dijawab) _terima(terbaru);
+  }
 
   void _terima(Order masuk) {
     final lama = _order.status;
@@ -238,7 +252,7 @@ class OrderAktifMitraProvider extends ChangeNotifier {
     if (_posisiDariSimulasi) return;
     try {
       final p = await _lokasi.posisiSaatIni();
-      if (_posisiDariSimulasi) return;
+      if (_posisiDariSimulasi || _dibuang) return;
       _posisi = p;
       notifyListeners();
       await _pesanan.kirimPosisi(_order.id, _partnerId, p);
@@ -298,7 +312,13 @@ class OrderAktifMitraProvider extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_dibuang) super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _dibuang = true;
     _sub.cancel();
     _hentikanKirim();
     super.dispose();

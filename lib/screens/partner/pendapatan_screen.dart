@@ -11,6 +11,7 @@ import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../models/pendapatan.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/koneksi_provider.dart';
 import '../../services/order_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/chip_layanan.dart';
@@ -30,7 +31,7 @@ class PendapatanScreen extends StatefulWidget {
   State<PendapatanScreen> createState() => _PendapatanScreenState();
 }
 
-class _PendapatanScreenState extends State<PendapatanScreen> {
+class _PendapatanScreenState extends State<PendapatanScreen> with SaatPulih {
   late Future<RingkasanPendapatan> _ringkasan;
 
   @override
@@ -46,6 +47,9 @@ class _PendapatanScreenState extends State<PendapatanScreen> {
         .daftarMitra(id)
         .then((daftar) => RingkasanPendapatan.dari(daftar, clock.now()));
   }
+
+  @override
+  void saatPulih() => _segarkan();
 
   Future<void> _segarkan() async {
     setState(_muat);

@@ -31,9 +31,19 @@ String pesanError(Object error) {
   }
 
   // Pesan dari fungsi database (RPC) sudah berbahasa Indonesia.
-  if (error is PostgrestException) {
-    return error.message;
+  // Hanya pesan yang ditulis sendiri di database (Bahasa Indonesia) yang
+  // ditampilkan; pesan teknis PostgreSQL tidak membantu pengguna.
+  if (ditolakServer(error)) {
+    return (error as PostgrestException).message;
   }
 
   return 'Terjadi kesalahan. Coba lagi sebentar lagi.';
 }
+
+/// Server menjawab dengan penolakan yang jelas (aturan di database), bukan
+/// jaringan putus atau gangguan teknis.
+bool ditolakServer(Object error) =>
+    error is PostgrestException &&
+    const {'22023', '42501', 'P0001', 'P0002'}.contains(error.code) &&
+    !error.message.contains('row-level security') &&
+    !error.message.contains('permission denied');

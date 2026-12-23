@@ -12,6 +12,7 @@ import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/favorit_provider.dart';
+import '../../providers/koneksi_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
 import '../../providers/tiket_dealer_provider.dart';
@@ -61,7 +62,7 @@ class PesananScreen extends StatefulWidget {
   State<PesananScreen> createState() => _PesananScreenState();
 }
 
-class _PesananScreenState extends State<PesananScreen> {
+class _PesananScreenState extends State<PesananScreen> with SaatPulih {
   late Future<List<_Baris>> _daftar;
   int _tab = 0;
 
@@ -90,6 +91,9 @@ class _PesananScreenState extends State<PesananScreen> {
     return [...o.map(_Baris.pesanan), ...d.map(_Baris.dealer)]
       ..sort((a, b) => b.waktu.compareTo(a.waktu));
   }
+
+  @override
+  void saatPulih() => _segarkan();
 
   Future<void> _segarkan() async {
     setState(_muat);

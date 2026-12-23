@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
+import '../../providers/koneksi_provider.dart';
 import '../../providers/mitra_provider.dart';
 import '../../services/order_service.dart';
 import '../../widgets/app_card.dart';
@@ -24,7 +25,8 @@ class OrderMitraScreen extends StatefulWidget {
   State<OrderMitraScreen> createState() => _OrderMitraScreenState();
 }
 
-class _OrderMitraScreenState extends State<OrderMitraScreen> {
+class _OrderMitraScreenState extends State<OrderMitraScreen>
+    with SaatPulih {
   late Future<List<Order>> _daftar;
 
   @override
@@ -38,6 +40,9 @@ class _OrderMitraScreenState extends State<OrderMitraScreen> {
     _daftar = context.read<OrderService>().daftarMitra(id);
   }
 
+  @override
+  void saatPulih() => _segarkan();
+
   Future<void> _segarkan() async {
     setState(_muat);
     await _daftar.catchError((_) => <Order>[]);
@@ -45,18 +50,8 @@ class _OrderMitraScreenState extends State<OrderMitraScreen> {
 
   Future<void> _buka(Order o) async {
     if (!o.status.ditangani) return;
-    final mitra = context.read<MitraProvider>();
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => OrderAktifMitraScreen(
-          order: o,
-          partnerId: mitra.profil.id,
-          posisiAwal: mitra.posisi,
-        ),
-      ),
-    );
-    await mitra.segarkanAktif();
-    await _segarkan();
+    await bukaOrderAktif(context, o);
+    if (mounted) await _segarkan();
   }
 
   @override

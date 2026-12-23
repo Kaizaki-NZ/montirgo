@@ -1595,6 +1595,7 @@ class FakeDealerService implements DealerService {
     if (_penuh(p.dealer.id, p.jadwal)) {
       throw const PostgrestException(
         message: 'Jam itu baru saja penuh. Pilih jam lain.',
+        code: 'P0001',
       );
     }
     permintaan.add(p);

@@ -20,7 +20,7 @@ class LacakProvider extends ChangeNotifier {
       notifyListeners();
     }, onError: (_) {});
     // Pesanan dari layar Mencari belum membawa nama & HP mitra.
-    if (awal.relasi.namaMitra == null) _muatUlang();
+    if (awal.relasi.namaMitra == null) muatUlang();
   }
 
   final OrderService _pesanan;
@@ -31,6 +31,7 @@ class LacakProvider extends ChangeNotifier {
   Order _order;
   LatLng? _posisiMitra;
   bool _memproses = false;
+  bool _dibuang = false;
   String? _galat;
 
   Order get order => _order;
@@ -52,9 +53,14 @@ class LacakProvider extends ChangeNotifier {
     return menit < 1 ? 1 : menit;
   }
 
-  Future<void> _muatUlang() async {
+  /// Mengambil pesanan lengkap (dengan nama & HP mitra), juga setelah
+  /// internet kembali.
+  Future<void> muatUlang() async {
     try {
-      _order = await _pesanan.ambil(_order.id);
+      final terbaru = await _pesanan.ambil(_order.id);
+      if (_dibuang) return;
+      _order = terbaru;
+      _pemberitahu.beriTahu(terbaru);
       notifyListeners();
     } catch (_) {}
   }
@@ -65,7 +71,7 @@ class LacakProvider extends ChangeNotifier {
     _pemberitahu.beriTahu(_order);
     if (lama.status != _order.status) {
       // Mitra berganti (dibatalkan mitra lalu diterima mitra lain).
-      if (_order.partnerId != lama.partnerId) _muatUlang();
+      if (_order.partnerId != lama.partnerId) muatUlang();
     }
     notifyListeners();
   }
@@ -112,7 +118,13 @@ class LacakProvider extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_dibuang) super.notifyListeners();
+  }
+
+  @override
   void dispose() {
+    _dibuang = true;
     _subOrder.cancel();
     _subPosisi.cancel();
     super.dispose();

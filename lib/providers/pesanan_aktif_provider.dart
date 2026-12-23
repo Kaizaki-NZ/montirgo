@@ -24,6 +24,7 @@ class PesananAktifProvider extends ChangeNotifier {
 
   Order? _order;
   StreamSubscription<Order>? _sub;
+  Timer? _habis;
   String? _idDipantau;
   bool _dibuang = false;
   final _kabarDitutup = <String>{};
@@ -126,6 +127,7 @@ class PesananAktifProvider extends ChangeNotifier {
   void _pantau() {
     final o = _order;
     final id = o != null && o.status.aktif ? o.id : null;
+    _aturWaktuHabis(o);
     if (id == _idDipantau) return;
     _sub?.cancel();
     _sub = null;
@@ -133,6 +135,21 @@ class PesananAktifProvider extends ChangeNotifier {
     if (o == null || id == null) return;
     pemberitahu.catat(o);
     _sub = _layanan.pantau(id).listen(_terima, onError: (_) {});
+  }
+
+  /// Waktu mencari habis saat pelanggan di Beranda: [muat] menutup pesanan
+  /// itu. Beri jeda supaya layar Mencari Montir, bila terbuka, lebih dulu.
+  void _aturWaktuHabis(Order? o) {
+    _habis?.cancel();
+    final batas = o?.searchExpiresAt;
+    if (batas == null || o!.status != OrderStatus.searching) return;
+    final sisa = batas.difference(clock.now());
+    _habis = Timer(
+      sisa.isNegative
+          ? const Duration(seconds: 15) // tadi gagal ditutup, coba lagi
+          : sisa + const Duration(seconds: 5),
+      muat,
+    );
   }
 
   void _terima(Order masuk) {
@@ -149,6 +166,7 @@ class PesananAktifProvider extends ChangeNotifier {
   @override
   void dispose() {
     _dibuang = true;
+    _habis?.cancel();
     _sub?.cancel();
     super.dispose();
   }

@@ -57,7 +57,7 @@ void main() {
       expect(pesanError(const SocketException('Failed host lookup')), contains('Tidak ada koneksi'));
     });
     test('pesan RPC database diteruskan apa adanya', () {
-      expect(pesanError(const PostgrestException(message: 'Order sudah diambil mitra lain.')),
+      expect(pesanError(const PostgrestException(message: 'Order sudah diambil mitra lain.', code: 'P0001')),
           'Order sudah diambil mitra lain.');
     });
   });

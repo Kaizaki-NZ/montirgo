@@ -15,6 +15,7 @@ import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/garasi_provider.dart';
+import '../../providers/koneksi_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
 import '../../providers/tiket_dealer_provider.dart';
@@ -47,7 +48,8 @@ class BerandaPelangganScreen extends StatefulWidget {
   State<BerandaPelangganScreen> createState() => _BerandaPelangganScreenState();
 }
 
-class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
+class _BerandaPelangganScreenState extends State<BerandaPelangganScreen>
+    with SaatPulih {
   final _peta = MapController();
   LatLng? _posisiDiPeta;
   LatLng? _mitraDemoDipindahKe;
@@ -70,6 +72,9 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
       (_) => null,
     );
   }
+
+  @override
+  void saatPulih() => _segarkan();
 
   /// Dipanggil setelah kembali dari layar lain (pesanan bisa berubah).
   void _segarkan() {

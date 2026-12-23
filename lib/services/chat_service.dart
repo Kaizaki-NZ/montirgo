@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/uuid.dart';
+import '../core/aliran.dart';
 import '../models/pesan.dart';
 
 /// Chat per order (tabel messages). Aplikasi hanya membaca tabelnya; mengirim
@@ -16,11 +16,13 @@ class ChatService {
   static const _bucketFoto = 'order-photos';
 
   /// Semua pesan pada order ini, realtime.
-  Stream<List<Pesan>> pantau(String orderId) => _client
-      .from('messages')
-      .stream(primaryKey: ['id'])
-      .eq('order_id', orderId)
-      .map((baris) => baris.map(Pesan.fromMap).toList());
+  Stream<List<Pesan>> pantau(String orderId) => aliranAwet(
+    () => _client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('order_id', orderId)
+        .map((baris) => baris.map(Pesan.fromMap).toList()),
+  );
 
   /// RPC send_message. [id] dibuat aplikasi: kirim ulang dengan id yang sama
   /// tidak membuat pesan ganda.
@@ -77,26 +79,5 @@ class ChatService {
 
   /// Memberi tahu setiap kali ada pesan baru atau pesan dibaca. RLS menyaring
   /// supaya hanya percakapan sendiri yang sampai.
-  Stream<void> perubahan() {
-    late final StreamController<void> aliran;
-    RealtimeChannel? kanal;
-    aliran = StreamController<void>(
-      onListen: () {
-        kanal = _client
-            .channel('messages-${uuidV4()}')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.all,
-              schema: 'public',
-              table: 'messages',
-              callback: (_) => aliran.add(null),
-            )
-            .subscribe();
-      },
-      onCancel: () async {
-        final k = kanal;
-        if (k != null) await _client.removeChannel(k);
-      },
-    );
-    return aliran.stream;
-  }
+  Stream<void> perubahan() => perubahanTabel(_client, 'messages');
 }

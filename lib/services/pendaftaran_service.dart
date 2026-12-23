@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/aliran.dart';
 import '../core/uuid.dart';
 import '../models/pengajuan_mitra.dart';
 import '../models/profile.dart';
@@ -85,33 +86,16 @@ class PendaftaranService {
   }
 
   /// Memberi tahu saat pengajuan [userId] berubah (keputusan admin).
-  Stream<void> perubahan(String userId) {
-    late final StreamController<void> aliran;
-    RealtimeChannel? kanal;
-    aliran = StreamController<void>(
-      onListen: () {
-        kanal = _client
-            .channel('pengajuan-${uuidV4()}')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.update,
-              schema: 'public',
-              table: 'partner_applications',
-              filter: PostgresChangeFilter(
-                type: PostgresChangeFilterType.eq,
-                column: 'user_id',
-                value: userId,
-              ),
-              callback: (_) => aliran.add(null),
-            )
-            .subscribe();
-      },
-      onCancel: () async {
-        final k = kanal;
-        if (k != null) await _client.removeChannel(k);
-      },
-    );
-    return aliran.stream;
-  }
+  Stream<void> perubahan(String userId) => perubahanTabel(
+    _client,
+    'partner_applications',
+    peristiwa: PostgresChangeEvent.update,
+    filter: PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'user_id',
+      value: userId,
+    ),
+  );
 
   // ---- Admin ----
 

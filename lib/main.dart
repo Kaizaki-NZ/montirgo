@@ -11,6 +11,7 @@ import 'providers/auth_provider.dart';
 import 'providers/data_pribadi_provider.dart';
 import 'providers/favorit_provider.dart';
 import 'providers/kabar_chat_provider.dart';
+import 'providers/koneksi_provider.dart';
 import 'providers/lokasi_provider.dart';
 import 'providers/onboarding_provider.dart';
 import 'providers/pendaftaran_provider.dart';
@@ -33,6 +34,7 @@ import 'services/order_service.dart';
 import 'services/pendaftaran_service.dart';
 import 'services/profile_service.dart';
 import 'services/vehicle_service.dart';
+import 'widgets/banner_koneksi.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,7 +71,13 @@ Future<void> main() async {
   }
 
   runApp(
-    MontirGoApp(prefs: prefs, auth: auth, profil: profil, layanan: layanan),
+    MontirGoApp(
+      prefs: prefs,
+      auth: auth,
+      profil: profil,
+      layanan: layanan,
+      cekKoneksi: () => cekServer(Uri.parse(Env.supabaseUrl)),
+    ),
   );
 }
 
@@ -109,6 +117,7 @@ class MontirGoApp extends StatelessWidget {
     this.layanan,
     this.lokasi,
     this.bagikan,
+    this.cekKoneksi,
   });
 
   final SharedPreferences prefs;
@@ -124,6 +133,9 @@ class MontirGoApp extends StatelessWidget {
   /// Null = menu Bagikan, WhatsApp, dan telepon HP sungguhan.
   final BagikanService? bagikan;
 
+  /// Null = koneksi internet tidak diperiksa (tes).
+  final Future<bool> Function()? cekKoneksi;
+
   @override
   Widget build(BuildContext context) {
     final auth = this.auth;
@@ -135,6 +147,7 @@ class MontirGoApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider(prefs)),
         ChangeNotifierProvider(create: (_) => OnboardingProvider(prefs)),
+        ChangeNotifierProvider(create: (_) => KoneksiProvider(cekKoneksi)),
         Provider<LocationService>(create: (_) => lokasi ?? LocationService()),
         Provider<BagikanService>(create: (_) => bagikan ?? BagikanService()),
         if (supabaseSiap) ...[
@@ -209,7 +222,7 @@ class MontirGoApp extends StatelessWidget {
             value: Theme.of(context).brightness == Brightness.dark
                 ? SystemUiOverlayStyle.light
                 : SystemUiOverlayStyle.dark,
-            child: child!,
+            child: BannerKoneksi(child: child!),
           ),
           home: supabaseSiap ? const AuthGate() : const SetupSupabaseScreen(),
         ),

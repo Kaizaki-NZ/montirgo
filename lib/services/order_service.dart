@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/aliran.dart';
 import '../core/uuid.dart';
 import '../models/mitra_terdekat.dart';
 import '../models/order.dart';
@@ -179,14 +180,14 @@ class OrderService {
   }
 
   /// Perubahan satu pesanan secara realtime (mis. diterima mitra).
-  Stream<Order> pantau(String orderId) {
-    return _client
+  Stream<Order> pantau(String orderId) => aliranAwet(
+    () => _client
         .from('orders')
         .stream(primaryKey: ['id'])
         .eq('id', orderId)
         .where((baris) => baris.isNotEmpty)
-        .map((baris) => Order.fromMap(baris.first));
-  }
+        .map((baris) => Order.fromMap(baris.first)),
+  );
 
   Future<Order> ambil(String orderId) async {
     final baris = await _client
@@ -290,28 +291,7 @@ class OrderService {
 
   /// Memberi tahu setiap kali tabel orders berubah (realtime). Mitra lalu
   /// memuat ulang daftar order masuk; RLS tetap menyaring isinya.
-  Stream<void> perubahanOrder() {
-    late final StreamController<void> aliran;
-    RealtimeChannel? kanal;
-    aliran = StreamController<void>(
-      onListen: () {
-        kanal = _client
-            .channel('orders-${uuidV4()}')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.all,
-              schema: 'public',
-              table: 'orders',
-              callback: (_) => aliran.add(null),
-            )
-            .subscribe();
-      },
-      onCancel: () async {
-        final k = kanal;
-        if (k != null) await _client.removeChannel(k);
-      },
-    );
-    return aliran.stream;
-  }
+  Stream<void> perubahanOrder() => perubahanTabel(_client, 'orders');
 
   /// Order yang sudah diterima mitra ini dan belum selesai, terbaru dulu.
   /// Servis Berkala terjadwal ikut di sini.
@@ -441,8 +421,8 @@ class OrderService {
   }
 
   /// Posisi mitra untuk satu order, realtime. Null sebelum mitra berangkat.
-  Stream<LatLng?> pantauPosisiMitra(String orderId) {
-    return _client
+  Stream<LatLng?> pantauPosisiMitra(String orderId) => aliranAwet(
+    () => _client
         .from('partner_locations')
         .stream(primaryKey: ['order_id'])
         .eq('order_id', orderId)
@@ -453,8 +433,8 @@ class OrderService {
                   (baris.first['lat'] as num).toDouble(),
                   (baris.first['lng'] as num).toDouble(),
                 ),
-        );
-  }
+        ),
+  );
 
   // ---------------------------------------------------------------------------
   // Selesai: bayar (simulasi) & ulasan

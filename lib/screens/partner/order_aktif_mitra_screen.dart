@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,14 +13,13 @@ import '../../core/teks_bayar.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
+import '../../providers/mitra_provider.dart';
 import '../../providers/order_aktif_mitra_provider.dart';
-import '../../services/location_service.dart';
-import '../../services/notification_service.dart';
-import '../../services/order_service.dart';
 import '../../widgets/ambil_foto.dart';
 import '../../widgets/baris_bayar_mitra.dart';
 import '../../widgets/dialog_batal.dart';
 import '../../widgets/error_banner.dart';
+import '../../widgets/foto_order.dart';
 import '../../widgets/icon_tile.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/primary_button.dart';
@@ -32,31 +30,28 @@ import 'sheet_butuh_derek.dart';
 /// Order Aktif mitra (layar 9): peta pelanggan, info order, satu tombol
 /// status besar yang labelnya selalu menyebut langkah berikutnya.
 class OrderAktifMitraScreen extends StatelessWidget {
-  const OrderAktifMitraScreen({
-    super.key,
-    required this.order,
-    required this.partnerId,
-    this.posisiAwal,
-  });
+  const OrderAktifMitraScreen({super.key, required this.pengurus});
 
-  final Order order;
-  final String partnerId;
-  final LatLng? posisiAwal;
+  /// Milik MitraProvider: tetap bekerja setelah layar ini ditutup.
+  final OrderAktifMitraProvider pengurus;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => OrderAktifMitraProvider(
-        pesanan: context.read<OrderService>(),
-        lokasi: context.read<LocationService>(),
-        notifikasi: context.read<NotificationService>(),
-        order: order,
-        partnerId: partnerId,
-        posisiAwal: posisiAwal,
-      ),
-      child: const _Isi(),
-    );
+    return ChangeNotifierProvider.value(value: pengurus, child: const _Isi());
   }
+}
+
+/// Membuka layar Order Aktif dan memuat ulang Beranda setelah ditutup.
+Future<void> bukaOrderAktif(BuildContext context, Order order) async {
+  final mitra = context.read<MitraProvider>();
+  final pengurus = mitra.bukaOrder(order);
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => OrderAktifMitraScreen(pengurus: pengurus),
+    ),
+  );
+  mitra.tutupOrder(order.id);
+  await mitra.segarkanAktif();
 }
 
 class _Isi extends StatefulWidget {
@@ -69,6 +64,12 @@ class _Isi extends StatefulWidget {
 class _IsiState extends State<_Isi> {
   final _peta = MapController();
   late final _kamera = PemaskanKamera(_peta);
+
+  @override
+  void dispose() {
+    _peta.dispose();
+    super.dispose();
+  }
 
   Future<void> _tekanTombolUtama(OrderAktifMitraProvider om) async {
     if (om.order.status == OrderStatus.inProgress) {
@@ -514,6 +515,13 @@ class _KartuPelanggan extends StatelessWidget {
               order.issueDescription!,
               style: text.bodyMedium?.copyWith(color: p.textSecondary),
             ),
+          if (order.issuePhotoPath != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            FotoOrder(
+              path: order.issuePhotoPath!,
+              label: 'Foto kerusakan dari pelanggan',
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -712,7 +720,10 @@ class _FormSelesaiState extends State<_FormSelesai> {
               TextField(
                 controller: _harga,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(8), // < Rp100 juta
+                ],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: 'Harga final (Rp)',
@@ -729,7 +740,10 @@ class _FormSelesaiState extends State<_FormSelesai> {
               TextField(
                 controller: _odometer,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: _wajibOdometer

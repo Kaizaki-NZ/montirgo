@@ -117,7 +117,10 @@ Beranda Mitra: toggle "Siap Terima Order" (trigger DB menolak bila belum verifie
      → Kartu order masuk: jenis layanan, jarak, estimasi pendapatan, Terima/Tolak + hitung mundur 30 detik
      → Terima = RPC accept_order(order_id)  (atomik, yang pertama menang)
          ├─ berhasil → Order Aktif                                            [layar 9]
-         └─ gagal (sudah diambil) → SnackBar "Order sudah diambil mitra lain"
+         ├─ ditolak database (sudah diambil) → SnackBar "Order sudah diambil mitra lain", kartu hilang
+         └─ internet putus → SnackBar, kartu tetap ada dengan 30 detik baru
+     → selama menangani Darurat/Derek tidak ditawari order lain (satu order langsung per mitra)
+     → izin lokasi/GPS belum siap → kartu "Izin lokasi belum ada" + tombol; order belum ditampilkan
   Order Aktif: satu tombol besar yang labelnya berganti:
      "Berangkat"  → on_the_way   (mulai kirim partner_locations tiap 5 detik)
      "Sudah Sampai, Mulai Kerjakan" → in_progress
@@ -285,13 +288,13 @@ Perbedaan dari riset: status verifikasi **tidak** disimpan di `partner_applicati
 | `is_verified_partner()` | fungsi `security definer` | mitra dengan `verification_status = 'verified'` |
 | `handle_new_user()` | trigger `after insert on auth.users` | buat baris `profiles`; role `admin` **tidak bisa** dipilih dari metadata (dipaksa `customer` bila bukan customer/partner) |
 | `guard_profile_update()` | trigger `before update on profiles` | tolak `is_online = true` bila belum verified; klien tidak boleh mengubah `role`, `verification_status`, `is_probation`, `rating_*` (kecuali admin) |
-| `accept_order(order_id)` | RPC `security definer` | `update orders set partner_id = auth.uid(), status = 'accepted', accepted_at = now() where id = $1 and status = 'searching' and (partner_id is null or partner_id = auth.uid()) and search_expires_at > now() returning *` — cek verified, tipe mitra cocok, batas 3 order/hari saat probation |
+| `accept_order(order_id)` | RPC `security definer` | `update orders set partner_id = auth.uid(), status = 'accepted', accepted_at = now() where id = $1 and status = 'searching' and (partner_id is null or partner_id = auth.uid()) and search_expires_at > now() returning *` — cek verified, tipe mitra cocok, batas 3 order/hari saat probation, dan satu order langsung (Darurat/Derek) pada satu waktu |
 | `request_towing(order_id, reason, lat, lng, address)` | RPC | mitra menyarankan derek saat `in_progress` (bukan order derek) |
 | `respond_towing(order_id, agree)` | RPC | pelanggan setuju/menolak saran derek; mitra hanya bisa menariknya (`agree = false`) |
-| `update_order_status(order_id, new_status, ...)` | RPC | hanya transisi sah: `accepted→on_the_way→in_progress→completed`; `completed` wajib `proof_photo_path` & `final_price` (bila `needs_towing = true`, `final_price` dipaksa biaya diagnosa, lihat 2.4) |
+| `update_order_status(order_id, new_status, ...)` | RPC | hanya transisi sah: `accepted→on_the_way→in_progress→completed`; `completed` wajib `proof_photo_path` & `final_price` (bila `needs_towing = true`, `final_price` dipaksa biaya diagnosa, lihat 2.4). Harga final < Rp100 juta, odometer 0–2.000.000 km |
 | `cancel_order(order_id, reason)` | RPC | pelanggan sebelum `in_progress` → `cancelled`. Mitra sebelum `in_progress`, wajib alasan: order `emergency`/`towing` kembali `searching`, `partner_id = null`, `search_expires_at = now() + 3 menit`; order `routine` langsung `cancelled` (`partner_declined`). Juga dipakai mitra pilihan untuk **menolak** order `routine` yang masih `searching` |
 | `pay_order(order_id, method)` | RPC | simulasi pelunasan order `completed` milik pemanggil yang belum lunas: kekurangan dana digital, atau order lama tanpa metode |
-| `nearby_partners(lat, lng, vehicle_type, catalog_id?)` | RPC `security definer` | mitra verified & online dalam `service_radius_km`-nya, dengan `id`, nama, avatar, rating, `distance_km` (Haversine × 1,3, dibulatkan 0,1 km). **Tidak mengembalikan koordinat.** Dipakai layar 14 Pilih Mitra |
+| `nearby_partners(lat, lng, vehicle_type, catalog_id?)` | RPC `security definer` | mitra verified & online dalam `service_radius_km`-nya, dengan `id`, nama, avatar, rating, `distance_km` (Haversine × 1,3, dibulatkan 0,1 km). Mitra yang posisinya lebih lama dari 15 menit (aplikasi ditutup) tidak ikut, kecuali mitra contoh. **Tidak mengembalikan koordinat.** Dipakai layar 14 Pilih Mitra |
 | `demo_place_near_me(lat, lng)` | RPC `security definer` (alat demo) | hanya untuk pemanggil `profiles.is_demo = true`; memindahkan `partner_presence` mitra `is_demo` dan koordinat `dealers` ke sebaran acak 0,5–3 km dari titik itu |
 | `on_review_insert()` | trigger | hitung ulang `rating_avg`, `rating_count`; tambah `probation_jobs_done`; bila mitra probation sudah ≥ 10 order dan `rating_avg ≥ 4,0` → `is_probation = false` (2.3) |
 | `start_quiz()` / `submit_quiz(answers)` | RPC | ambil 15 soal acak tanpa kunci; nilai di server, maks 3 percobaan, jeda 24 jam |
@@ -463,7 +466,6 @@ jadi tidak punya kuota. Lisensi di bawah perlu dicek ulang di pub.dev sebelum di
 | `intl` | Format Rupiah & tanggal | BSD-3 |
 | Ikon Phosphor (font dibundel) | Ikon. Paket `phosphor_flutter` 2.1.0 belum bisa dikompilasi di Flutter 3.47 (`IconData` kini final), jadi font Regular/Fill disalin ke `assets/fonts/phosphor/` dan dipakai lewat `lib/core/app_icons.dart` (dibuat oleh `tool/generate_app_icons.py`) | MIT |
 | `url_launcher` | Telepon/WhatsApp mitra, Buka Navigasi | BSD-3 |
-| `connectivity_plus` | Banner "Tidak ada koneksi internet" | BSD-3 |
 | `skeletonizer` | Skeleton saat memuat (MASTER.md bagian 5) | MIT |
 | `cached_network_image` | Cache foto profil & foto order | MIT |
 | `fl_chart` | Grafik pendapatan harian (layar 10) | MIT |
@@ -551,7 +553,8 @@ belakang (chat dan pendaftaran mitra bisa ditunjukkan sebagai layar + alur admin
 |---|---|
 | GPS di dalam ruangan meleset / tidak dapat sinyal | Tombol simulasi perjalanan; bila GPS gagal > 10 detik tampil banner "Lokasi belum ditemukan" + **Pilih di Peta / Masukkan Alamat Manual** (layar 26), tanpa lokasi default tetap |
 | Supabase ter-pause atau jaringan tempat presentasi jelek | Cron mingguan GitHub Actions memanggil Supabase; cek H-1, hotspot HP cadangan, rekaman video demo |
-| Realtime terputus | Saat app kembali ke foreground, provider memuat ulang order aktif dari DB |
+| Realtime terputus | `aliranAwet` (`core/aliran.dart`) menyambung ulang sendiri; Beranda mitra juga memuat ulang tiap 15 detik dan saat app kembali ke foreground |
+| Internet putus | `KoneksiProvider` mencoba menyambung ke server tiap 8 detik; dua kali gagal → banner "Tidak ada koneksi internet" di semua layar, data terakhir tetap tampil, dan layar (mixin `SaatPulih`) memuat ulang saat pulih |
 | Tile OSM lambat / diblokir | Set `userAgentPackageName` + atribusi OSM, zoom awal dekat agar tile sedikit |
 | Waktu tidak cukup | Urutan lapis + titik aman M5 |
 | Kunci atau kata sandi bocor di repo publik | `--dart-define` + `.env` & `seed.local.sql` di `.gitignore`; hanya anon key di aplikasi (aman karena RLS); `service_role` key tidak pernah dipakai di aplikasi maupun repo; cek `git diff --staged` sebelum commit |

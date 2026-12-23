@@ -10,6 +10,7 @@ import '../../models/order.dart';
 import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/mitra_provider.dart';
+import '../../services/location_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/baris_bayar_mitra.dart';
 import '../../widgets/chip_layanan.dart';
@@ -72,6 +73,10 @@ class BerandaMitraScreen extends StatelessWidget {
                 const SizedBox(height: AppSpace.sm),
                 ErrorBanner(pesan: mitra.galat!),
               ],
+              if (mitra.butuhLokasi && (mitra.online || aktif != null)) ...[
+                const SizedBox(height: AppSpace.sm),
+                _KartuLokasi(mitra: mitra),
+              ],
               const SizedBox(height: AppSpace.lg),
               if (permintaan.isNotEmpty) ...[
                 Text('Permintaan Servis Berkala', style: text.titleMedium),
@@ -88,6 +93,8 @@ class BerandaMitraScreen extends StatelessWidget {
                 _KartuOrderAktif(order: aktif)
               else if (!mitra.online)
                 _Offline(mitra: mitra)
+              else if (mitra.butuhLokasi)
+                const SizedBox.shrink() // kartu lokasi sudah menjelaskan
               else if (masuk.isEmpty)
                 const _MenungguOrder()
               else ...[
@@ -113,20 +120,6 @@ class BerandaMitraScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-Future<void> _bukaOrderAktif(BuildContext context, Order order) async {
-  final mitra = context.read<MitraProvider>();
-  await Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => OrderAktifMitraScreen(
-        order: order,
-        partnerId: mitra.profil.id,
-        posisiAwal: mitra.posisi,
-      ),
-    ),
-  );
-  await mitra.segarkanAktif();
 }
 
 class _KartuToggle extends StatelessWidget {
@@ -170,6 +163,63 @@ class _KartuToggle extends StatelessWidget {
               activeTrackColor: p.brand,
               onChanged: mitra.aturOnline,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tanpa lokasi, order tidak bisa dicocokkan dengan radius kerja dan
+/// pelanggan tidak melihat posisi mitra. Jadi diminta di sini, bukan didiamkan.
+class _KartuLokasi extends StatelessWidget {
+  const _KartuLokasi({required this.mitra});
+
+  final MitraProvider mitra;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final gpsMati = mitra.izinLokasi == IzinLokasi.gpsMati;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(AppIcons.mapPin, color: p.danger),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      gpsMati
+                          ? 'GPS kamu sedang mati'
+                          : 'Izin lokasi belum ada',
+                      style: text.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Order di sekitarmu baru muncul setelah lokasimu aktif, '
+                      'dan pelanggan bisa melihatmu di jalan.',
+                      style: text.bodyMedium?.copyWith(color: p.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          PrimaryButton(
+            label: switch (mitra.izinLokasi) {
+              IzinLokasi.gpsMati => 'Nyalakan GPS',
+              IzinLokasi.ditolakPermanen => 'Buka Pengaturan',
+              _ => 'Izinkan Akses Lokasi',
+            },
+            onPressed: mitra.aturLokasi,
+          ),
         ],
       ),
     );
@@ -277,7 +327,7 @@ class _KartuOrderAktif extends StatelessWidget {
           PrimaryButton(
             label: 'Buka Order Aktif',
             icon: AppIcons.arrowRight,
-            onPressed: () => _bukaOrderAktif(context, order),
+            onPressed: () => bukaOrderAktif(context, order),
           ),
         ],
       ),
@@ -297,7 +347,7 @@ class _KartuTerjadwal extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final o = order;
     return AppCard(
-      onTap: () => _bukaOrderAktif(context, o),
+      onTap: () => bukaOrderAktif(context, o),
       child: Row(
         children: [
           Icon(AppIcons.calendarCheck, size: 24, color: p.primary),
@@ -508,7 +558,7 @@ class _KartuOrderMasuk extends StatelessWidget {
       return;
     }
     final aktif = mitra.aktif;
-    if (aktif != null) await _bukaOrderAktif(context, aktif);
+    if (aktif != null) await bukaOrderAktif(context, aktif);
   }
 
   @override

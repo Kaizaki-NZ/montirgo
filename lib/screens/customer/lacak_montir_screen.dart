@@ -9,6 +9,7 @@ import '../../core/teks_bayar.dart';
 import '../../core/theme.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
+import '../../providers/koneksi_provider.dart';
 import '../../providers/lacak_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
 import '../../services/order_service.dart';
@@ -54,7 +55,10 @@ class _Isi extends StatefulWidget {
   State<_Isi> createState() => _IsiState();
 }
 
-class _IsiState extends State<_Isi> {
+class _IsiState extends State<_Isi> with SaatPulih {
+  @override
+  void saatPulih() => context.read<LacakProvider>().muatUlang();
+
   final _peta = MapController();
   late final _kamera = PemaskanKamera(_peta);
   bool _pindah = false;
