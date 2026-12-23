@@ -496,12 +496,34 @@ select pg_temp.buat_order('ringan3', 'Ban bocor (motor)');
 select pg_temp.buat_order('ringan4', 'Ban bocor (motor)');
 
 select pg_temp.masuk('slamet');
+-- Slamet sudah menerima 'darurat2' hari ini (bagian 7) dan belum selesai.
+select pg_temp.harus_gagal(
+  format('select public.accept_order(%L)', pg_temp.id('ringan2')),
+  'Selesaikan dulu order', 'mitra tidak bisa menerima dua order langsung sekaligus');
+select public.update_order_status(pg_temp.id('darurat2'), 'on_the_way');
+select public.update_order_status(pg_temp.id('darurat2'), 'in_progress');
+select pg_temp.harus_gagal(
+  format('select public.accept_order(%L)', pg_temp.id('ringan2')),
+  'Selesaikan dulu order', 'juga tidak bisa selagi mengerjakan');
+select pg_temp.harus_gagal(
+  format($$select public.update_order_status(%L, 'completed', 100000000, 'x/bukti.jpg')$$, pg_temp.id('darurat2')),
+  'terlalu besar', 'harga final dibatasi di bawah Rp100 juta');
+select pg_temp.harus_gagal(
+  format($$select public.update_order_status(%L, 'completed', 90000, 'x/bukti.jpg', 2000001)$$, pg_temp.id('darurat2')),
+  'tidak masuk akal', 'odometer dibatasi 2 juta km');
+select public.update_order_status(pg_temp.id('darurat2'), 'completed', 90000, 'x/bukti.jpg');
 select pg_temp.harus_gagal(
   format('select public.accept_order(%L)', pg_temp.id('berat')),
   'layanan ringan', 'masa percobaan: tidak bisa menerima layanan berat');
--- Slamet sudah menerima 'darurat2' hari ini (bagian 7), jadi ini order ke-2 dan ke-3.
+-- Order ke-2 dan ke-3 hari ini.
 select public.accept_order(pg_temp.id('ringan2'));
+select public.update_order_status(pg_temp.id('ringan2'), 'on_the_way');
+select public.update_order_status(pg_temp.id('ringan2'), 'in_progress');
+select public.update_order_status(pg_temp.id('ringan2'), 'completed', 30000, 'x/bukti.jpg');
 select public.accept_order(pg_temp.id('ringan3'));
+select public.update_order_status(pg_temp.id('ringan3'), 'on_the_way');
+select public.update_order_status(pg_temp.id('ringan3'), 'in_progress');
+select public.update_order_status(pg_temp.id('ringan3'), 'completed', 30000, 'x/bukti.jpg');
 select pg_temp.harus_gagal(
   format('select public.accept_order(%L)', pg_temp.id('ringan4')),
   'Batas 3 order', 'masa percobaan: maksimal 3 order per hari');
@@ -520,6 +542,27 @@ select pg_temp.cek(
   (select not (proargnames && array['lat', 'lng'])
    from pg_proc where oid = 'public.nearby_partners'::regproc),
   'nearby_partners tidak mengembalikan koordinat mitra');
+
+-- Mitra bukan contoh yang aplikasinya sudah ditutup tidak ditawarkan.
+select pg_temp.keluar();
+update public.profiles set is_demo = false where id = pg_temp.u('budi');
+update public.partner_presence set updated_at = now() - interval '20 minutes'
+where partner_id = pg_temp.u('budi');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select not coalesce(bool_or(id = pg_temp.u('budi')), false)
+   from public.nearby_partners(-7.7830, 110.3700, 'motor')),
+  'nearby_partners: mitra yang posisinya basi tidak ditawarkan');
+select pg_temp.keluar();
+update public.partner_presence set updated_at = now() where partner_id = pg_temp.u('budi');
+select pg_temp.masuk('rina');
+select pg_temp.cek(
+  (select bool_or(id = pg_temp.u('budi'))
+   from public.nearby_partners(-7.7830, 110.3700, 'motor')),
+  'nearby_partners: muncul lagi begitu posisinya terkirim');
+select pg_temp.keluar();
+update public.profiles set is_demo = true where id = pg_temp.u('budi');
+select pg_temp.masuk('rina');
 
 select pg_temp.cek(
   public.demo_place_near_me(-6.2000, 106.8166) >= 5,

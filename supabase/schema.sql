@@ -570,7 +570,9 @@ declare
   v_ringan   boolean;
   v_hari_ini integer;
 begin
-  select * into v_mitra from public.profiles where id = auth.uid();
+  -- Baris profil dikunci supaya dua "Terima" beruntun dari mitra yang sama
+  -- tidak lolos bersamaan dari pengecekan order berjalan di bawah.
+  select * into v_mitra from public.profiles where id = auth.uid() for no key update;
   if not found or v_mitra.role <> 'partner' or v_mitra.verification_status <> 'verified' then
     raise exception 'Akun mitra belum terverifikasi.' using errcode = '42501';
   end if;
@@ -583,6 +585,17 @@ begin
   -- Tipe mitra harus cocok dengan jenis layanan.
   if (v_order.service_type = 'towing') <> (v_mitra.partner_type = 'towing') then
     raise exception 'Order ini bukan untuk tipe mitra kamu.' using errcode = '42501';
+  end if;
+
+  -- Satu order langsung (Darurat/Derek) pada satu waktu. Servis Berkala yang
+  -- baru terjadwal tidak dihitung, dan menerima jadwal servis selalu boleh.
+  if v_order.service_type <> 'routine' and exists (
+    select 1 from public.orders
+    where partner_id = auth.uid()
+      and (status in ('on_the_way', 'in_progress')
+           or (status = 'accepted' and service_type <> 'routine'))
+  ) then
+    raise exception 'Selesaikan dulu order yang sedang kamu tangani.' using errcode = '22023';
   end if;
 
   -- Masa percobaan: maksimal 3 order per hari, dan hanya layanan ringan.
@@ -670,6 +683,9 @@ begin
   if v_order.service_type = 'routine' and not v_order.needs_towing and p_odometer_km is null then
     raise exception 'Isi odometer (km) untuk Servis Berkala.' using errcode = '22023';
   end if;
+  if p_odometer_km not between 0 and 2000000 then
+    raise exception 'Odometer tidak masuk akal. Periksa lagi angkanya.' using errcode = '22023';
+  end if;
 
   if v_order.needs_towing then
     -- Order montir yang dieskalasi ke derek: harga = biaya diagnosa
@@ -678,6 +694,9 @@ begin
   else
     if p_final_price is null or p_final_price <= 0 then
       raise exception 'Isi harga final.' using errcode = '22023';
+    end if;
+    if p_final_price >= 100000000 then
+      raise exception 'Harga final terlalu besar. Periksa lagi angkanya.' using errcode = '22023';
     end if;
     v_harga := p_final_price;
   end if;
@@ -965,6 +984,9 @@ $$;
 
 -- 8.1 Mitra terdekat untuk layar Pilih Mitra (Servis Berkala). Hanya
 --     mengembalikan jarak, BUKAN koordinat mitra (UU PDP: data minimal).
+--     Mitra yang posisinya lebih lama dari 15 menit dianggap sudah menutup
+--     aplikasi (posisi dikirim tiap 30 detik). Mitra contoh dikecualikan:
+--     posisinya hanya diperbarui oleh alat demo.
 create function public.nearby_partners(
   p_lat          double precision,
   p_lng          double precision,
@@ -990,6 +1012,7 @@ as $$
     and p.role = 'partner'
     and p.verification_status = 'verified'
     and p.is_online
+    and (p.is_demo or pp.updated_at > now() - interval '15 minutes')
     and p.partner_type <> 'towing'
     and p_vehicle_type = any (p.vehicle_types)
     and (p_catalog_id is null or exists (
@@ -2613,8 +2636,11 @@ language sql stable security definer set search_path = ''
 as $$
   select p.id, p.full_name, p.partner_type, p.rating_avg, p.rating_count,
          p.is_online and p.verification_status = 'verified'
+           -- sama dengan nearby_partners: aplikasinya masih terbuka
+           and (p.is_demo or coalesce(pp.updated_at > now() - interval '15 minutes', false))
   from public.favorites f
   join public.profiles p on p.id = f.partner_id
+  left join public.partner_presence pp on pp.partner_id = p.id
   where f.customer_id = auth.uid()
   order by f.created_at desc, p.full_name;
 $$;
