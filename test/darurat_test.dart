@@ -57,6 +57,7 @@ Future<UjiDarurat> bukaBeranda(
         chat: FakeChatService(),
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
+        favorit: FakeFavoritService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,

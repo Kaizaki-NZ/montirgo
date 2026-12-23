@@ -10,6 +10,7 @@ import '../../models/order.dart';
 import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/favorit_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
 import '../../providers/tiket_dealer_provider.dart';
@@ -19,6 +20,7 @@ import '../../widgets/chip_layanan.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
+import '../../widgets/tombol_favorit.dart';
 import 'darurat/darurat_form_screen.dart';
 import 'dealer/kartu_tiket_dealer.dart';
 import 'dealer/tiket_dealer_screen.dart';
@@ -65,6 +67,8 @@ class _PesananScreenState extends State<PesananScreen> {
   void initState() {
     super.initState();
     _muat();
+    // Microtask: muat() bisa memberi tahu pendengar, dan ini di tengah build.
+    Future.microtask(context.read<FavoritProvider>().muat);
   }
 
   void _muat() {
@@ -425,6 +429,8 @@ class _KartuRiwayat extends StatelessWidget {
     final o = order;
     final selesai = o.status == OrderStatus.completed;
     final perluUlasan = o.perluUlasan;
+    final mitraId = o.partnerId;
+    final namaMitra = o.relasi.namaMitra;
     final harga = selesai ? o.finalPrice : null;
     final tanggal = formatTanggal((o.completedAt ?? o.createdAt).toLocal());
 
@@ -460,13 +466,26 @@ class _KartuRiwayat extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
+                child: Text(_judulKartu(o), style: text.titleMedium),
+              ),
+              if (harga != null)
+                Text(
+                  formatRupiah(harga),
+                  style: text.titleMedium?.copyWith(
+                    color: p.navy,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_judulKartu(o), style: text.titleMedium),
                     Text(
-                      o.relasi.namaMitra ??
-                          (selesai ? '-' : 'Tidak jadi dikerjakan'),
+                      namaMitra ?? (selesai ? '-' : 'Tidak jadi dikerjakan'),
                       style: text.bodySmall,
                     ),
                     if (selesai && o.paymentMethod != null || o.danaKembali > 0)
@@ -483,14 +502,8 @@ class _KartuRiwayat extends StatelessWidget {
                   ],
                 ),
               ),
-              if (harga != null)
-                Text(
-                  formatRupiah(harga),
-                  style: text.titleMedium?.copyWith(
-                    color: p.navy,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+              if (selesai && mitraId != null && namaMitra != null)
+                TombolFavorit(mitraId: mitraId, nama: namaMitra),
             ],
           ),
           const SizedBox(height: AppSpace.sm),

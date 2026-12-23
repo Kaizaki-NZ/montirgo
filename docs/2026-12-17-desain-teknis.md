@@ -264,7 +264,7 @@ Keputusan: `pending` di rancangan awal **diganti** `searching` supaya sama denga
 | `partner_documents` | `id`, `application_id`, `doc_type`, `storage_path`, `is_verified`, `expires_on` |
 | `quiz_questions` | `id`, `category`, `question`, `options jsonb`, `correct_index`, `active` — **tanpa policy SELECT untuk klien** |
 | `quiz_attempts` | `id`, `user_id`, `question_ids int[]`, `answers int[]`, `score`, `total`, `passed`, `started_at`, `finished_at` |
-| `favorites` | `customer_id`, `partner_id` (PK gabungan) |
+| `favorites` | `customer_id`, `partner_id` (PK gabungan), `created_at`. Hanya penanda langganan; tidak memengaruhi pencarian Darurat/Derek |
 | `saved_addresses` | `id`, `user_id`, `label`, `address`, `lat`, `lng` |
 | `emergency_contacts` | `id`, `user_id`, `name`, `phone` |
 | `maintenance_reminders` | `id`, `vehicle_id`, `catalog_id` (unik per kendaraan), `last_service_km`, `last_service_date` (boleh kosong), `is_manual` (diisi pelanggan) — target km = `last_service_km + interval_km`, dihitung di Dart |
@@ -302,6 +302,8 @@ Perbedaan dari riset: status verifikasi **tidak** disimpan di `partner_applicati
 | `create_dealer_booking(dealer_id, vehicle_id, mode, is_free_service, scheduled_at, notes, visit_lat, visit_lng, visit_address)` | RPC | minimal 1 jam dan maksimal 14 hari ke depan; cek kendaraan milik pemanggil, merek cocok, slot belum penuh, jatah gratis masih ada; hitung biaya; buat `booking_code`; status `confirmed` |
 | `advance_dealer_booking(booking_id, odometer_km?)` | RPC simulasi | majukan status satu langkah; saat `completed` dengan paket gratis → `free_service_used + 1`; `odometer_km` wajib. Trigger mencatat semua paket berkala kendaraan itu ke `maintenance_reminders` |
 | `set_last_service(vehicle_id, km, date?, catalog_id?)` | RPC | pelanggan mengisi km servis terakhir di luar MontirGo; `km` null = hapus, `catalog_id` null = semua paket. Tidak menimpa catatan dari servis selesai |
+| `set_favorite(partner_id, favorite)` | RPC | pelanggan menyimpan/melepas mitra favorit; hanya mitra terverifikasi yang bisa disimpan |
+| `my_favorites()` | RPC | mitra favorit pemanggil: nama, tipe, rating, `is_available` (online & terverifikasi). Tanpa nomor HP dan lokasi |
 | `reschedule_dealer_booking(booking_id, scheduled_at)` / `cancel_dealer_booking(booking_id, reason)` | RPC | hanya pemilik, hanya saat `confirmed` |
 
 Semua perubahan status order **lewat RPC**, bukan `update` langsung dari klien. Ini membuat aturan transisi
@@ -322,6 +324,7 @@ mudah dijelaskan ("lihat fungsi ini") dan aman dari klien yang dimodifikasi.
 | `quiz_questions` | — | — (hanya via RPC) | CRUD |
 | `dealers` | baca | baca | CRUD |
 | `dealer_bookings` | baca miliknya (tulis hanya via RPC) | — | baca |
+| `favorites` | baca miliknya (tulis hanya via RPC) | — | baca |
 
 `update` pada `orders` dari klien tidak diizinkan sama sekali; semuanya lewat RPC di 3.4.
 

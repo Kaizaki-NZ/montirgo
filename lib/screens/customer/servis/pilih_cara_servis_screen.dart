@@ -6,6 +6,7 @@ import '../../../core/app_icons.dart';
 import '../../../core/colors.dart';
 import '../../../core/format.dart';
 import '../../../core/theme.dart';
+import '../../../models/mitra_favorit.dart';
 import '../../../models/order.dart';
 import '../../../models/vehicle.dart';
 import '../../../providers/servis_provider.dart';
@@ -71,6 +72,36 @@ class UlangiServisScreen extends StatelessWidget {
         kendaraan: context.read<VehicleService>(),
         pesanan: context.read<OrderService>(),
         lama: lama,
+      )..muat(),
+      child: const BookingServisScreen(),
+    );
+  }
+}
+
+/// Membuka form Booking dari daftar Mitra Favorit. Mitranya sudah jelas, jadi
+/// layar 45 dilewati.
+class PesanMitraFavoritScreen extends StatelessWidget {
+  const PesanMitraFavoritScreen({
+    super.key,
+    required this.lokasi,
+    required this.mitra,
+    this.alamat,
+  });
+
+  final LatLng lokasi;
+  final String? alamat;
+  final MitraFavorit mitra;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) => ServisProvider(
+        katalog: context.read<CatalogService>(),
+        kendaraan: context.read<VehicleService>(),
+        pesanan: context.read<OrderService>(),
+        lokasi: lokasi,
+        alamat: alamat,
+        mitraDiminta: mitra,
       )..muat(),
       child: const BookingServisScreen(),
     );

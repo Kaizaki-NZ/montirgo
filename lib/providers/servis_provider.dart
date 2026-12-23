@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../core/estimasi.dart';
 import '../core/pesan_error.dart';
+import '../models/mitra_favorit.dart';
 import '../models/mitra_terdekat.dart';
 import '../models/order.dart';
 import '../models/permintaan_servis.dart';
@@ -27,6 +28,7 @@ class ServisProvider extends ChangeNotifier {
     String? alamat,
     String? idKendaraan,
     String? idPaket,
+    this.mitraDiminta,
   }) : _katalog = katalog,
        _layananKendaraan = kendaraan,
        _pesanan = pesanan,
@@ -50,6 +52,7 @@ class ServisProvider extends ChangeNotifier {
        _idKendaraanAwal = lama.vehicleId,
        _idPaketAwal = lama.packageId,
        _jadwalAwal = lama.scheduledAt,
+       mitraDiminta = null,
        _mitraDilewati =
            lama.cancelReason == CancelReason.partnerDeclined ||
                lama.cancelReason == CancelReason.noPartner
@@ -72,6 +75,9 @@ class ServisProvider extends ChangeNotifier {
   final String? _idPaketAwal;
   DateTime? _jadwalAwal;
   String? _mitraDilewati;
+
+  /// Mitra yang dipilih dari daftar Mitra Favorit; tampil teratas di layar 14.
+  final MitraFavorit? mitraDiminta;
 
   bool _memuat = true;
   String? _galatMuat;

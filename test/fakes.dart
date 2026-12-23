@@ -7,6 +7,7 @@ import 'package:clock/clock.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:montirgo/models/catatan_servis.dart';
 import 'package:montirgo/models/dealer.dart';
+import 'package:montirgo/models/mitra_favorit.dart';
 import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/pengajuan_mitra.dart';
@@ -19,6 +20,7 @@ import 'package:montirgo/models/vehicle.dart';
 import 'package:montirgo/services/catalog_service.dart';
 import 'package:montirgo/services/chat_service.dart';
 import 'package:montirgo/services/dealer_service.dart';
+import 'package:montirgo/services/favorit_service.dart';
 import 'package:montirgo/services/mitra_service.dart';
 import 'package:montirgo/services/notification_service.dart';
 import 'package:montirgo/services/order_service.dart';
@@ -1695,4 +1697,50 @@ class FakeDealerService implements DealerService {
   Future<List<BookingDealer>> berjalan() async =>
       booking.where((b) => b.status.berjalan).toList()
         ..sort((a, b) => a.jadwal.compareTo(b.jadwal));
+}
+
+const budiFavorit = MitraFavorit(
+  id: 'u-budi',
+  nama: 'Budi Santoso',
+  tipe: PartnerType.montir,
+  rating: 4.67,
+  jumlahUlasan: 3,
+  tersedia: true,
+);
+const agusFavorit = MitraFavorit(
+  id: 'u-agus',
+  nama: 'Agus Derek',
+  tipe: PartnerType.towing,
+  tersedia: true,
+);
+
+/// Favorit di memori. [kenal] = semua mitra yang bisa disimpan.
+class FakeFavoritService implements FavoritService {
+  FakeFavoritService([List<MitraFavorit> awal = const []])
+    : favorit = [for (final m in awal) m.id],
+      kenal = {
+        for (final m in [budiFavorit, agusFavorit, ...awal]) m.id: m,
+      };
+
+  final List<String> favorit;
+  final Map<String, MitraFavorit> kenal;
+  Object? galat;
+
+  /// Diisi untuk menahan jawaban daftar() sampai selesai.
+  Completer<void>? tahanDaftar;
+
+  @override
+  Future<List<MitraFavorit>> daftar() async {
+    if (galat != null) throw galat!;
+    final hasil = [for (final id in favorit) ?kenal[id]];
+    await tahanDaftar?.future;
+    return hasil;
+  }
+
+  @override
+  Future<void> ubah(String mitraId, {required bool favorit}) async {
+    if (galat != null) throw galat!;
+    this.favorit.remove(mitraId);
+    if (favorit) this.favorit.insert(0, mitraId);
+  }
 }

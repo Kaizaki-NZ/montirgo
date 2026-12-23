@@ -53,6 +53,7 @@ Future<void> bukaAplikasi(
         chat: uji.chat,
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
+        favorit: FakeFavoritService(),
         notifikasi: uji.notifikasi,
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

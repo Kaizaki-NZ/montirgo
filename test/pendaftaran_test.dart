@@ -93,6 +93,7 @@ Future<_Uji> _jalankan(
         chat: FakeChatService(),
         pendaftaran: uji.daftar,
         dealer: FakeDealerService(),
+        favorit: FakeFavoritService(),
         notifikasi: uji.notifikasi,
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),

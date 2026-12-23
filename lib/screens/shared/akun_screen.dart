@@ -15,6 +15,7 @@ import '../../widgets/konfirmasi_keluar.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import '../../widgets/ulangi_pendaftaran.dart';
+import '../customer/mitra_favorit_screen.dart';
 import '../partner/layanan_tarif_screen.dart';
 import 'pengaturan_screen.dart';
 
@@ -40,6 +41,15 @@ class AkunScreen extends StatelessWidget {
           KelompokMenu(
             judul: 'Layanan & Pembayaran',
             isi: [
+              BarisMenu(
+                ikon: AppIcons.heart,
+                judul: 'Mitra Favorit',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MitraFavoritScreen(),
+                  ),
+                ),
+              ),
               BarisMenu(
                 ikon: AppIcons.mapPin,
                 judul: 'Alamat Tersimpan',

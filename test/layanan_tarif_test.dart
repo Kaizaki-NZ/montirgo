@@ -79,6 +79,7 @@ Future<_Uji> _buka(
         chat: FakeChatService(),
         pendaftaran: FakePendaftaranService(),
         dealer: FakeDealerService(),
+        favorit: FakeFavoritService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(

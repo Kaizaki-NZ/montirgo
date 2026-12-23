@@ -10,6 +10,7 @@ import '../../../models/mitra_terdekat.dart';
 import '../../../models/order.dart';
 import '../../../models/permintaan_servis.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/favorit_provider.dart';
 import '../../../providers/pesanan_aktif_provider.dart';
 import '../../../providers/servis_provider.dart';
 import '../../../services/order_service.dart';
@@ -20,6 +21,7 @@ import '../../../widgets/icon_tile.dart';
 import '../../../widgets/pilih_metode_bayar.dart';
 import '../../../widgets/primary_button.dart';
 import '../../../widgets/status_chip.dart';
+import '../../../widgets/tombol_favorit.dart';
 import 'permintaan_terkirim_screen.dart';
 
 enum _Urutan {
@@ -43,12 +45,26 @@ class PilihMitraScreen extends StatefulWidget {
 class _PilihMitraScreenState extends State<PilihMitraScreen> {
   _Urutan _urutan = _Urutan.terdekat;
 
-  List<MitraTerdekat> _urutkan(List<MitraTerdekat> daftar) {
-    if (_urutan == _Urutan.terdekat) return daftar;
-    return [...daftar]..sort((a, b) {
-      final r = b.rating.compareTo(a.rating);
-      return r != 0 ? r : a.jarakKm.compareTo(b.jarakKm);
-    });
+  @override
+  void initState() {
+    super.initState();
+    // Microtask: muat() bisa memberi tahu pendengar, dan ini di tengah build.
+    Future.microtask(context.read<FavoritProvider>().muat);
+  }
+
+  /// [diminta] (dari Mitra Favorit) selalu teratas.
+  List<MitraTerdekat> _urutkan(List<MitraTerdekat> daftar, String? diminta) {
+    final hasil = [...daftar];
+    if (_urutan == _Urutan.rating) {
+      hasil.sort((a, b) {
+        final r = b.rating.compareTo(a.rating);
+        return r != 0 ? r : a.jarakKm.compareTo(b.jarakKm);
+      });
+    }
+    return [
+      ...hasil.where((m) => m.id == diminta),
+      ...hasil.where((m) => m.id != diminta),
+    ];
   }
 
   Future<void> _pilih(MitraTerdekat mitra) async {
@@ -77,7 +93,9 @@ class _PilihMitraScreenState extends State<PilihMitraScreen> {
     final servis = context.watch<ServisProvider>();
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    final daftar = _urutkan(servis.mitra);
+    final diminta = servis.mitraDiminta;
+    final daftar = _urutkan(servis.mitra, diminta?.id);
+    final dimintaAda = daftar.any((m) => m.id == diminta?.id);
     final jadwal = servis.jadwal;
 
     return Scaffold(
@@ -133,6 +151,14 @@ class _PilihMitraScreenState extends State<PilihMitraScreen> {
             ] else if (daftar.isEmpty)
               _Kosong(onMuatUlang: servis.muatMitra)
             else ...[
+              if (diminta != null && !dimintaAda) ...[
+                Text(
+                  '${diminta.nama} sedang tidak bisa mengerjakan servis ini di '
+                  'lokasimu. Pilih mitra lain, atau coba lagi nanti.',
+                  style: text.bodyMedium,
+                ),
+                const SizedBox(height: AppSpace.md),
+              ],
               Wrap(
                 spacing: AppSpace.xs,
                 runSpacing: AppSpace.xs,
@@ -152,7 +178,11 @@ class _PilihMitraScreenState extends State<PilihMitraScreen> {
               ),
               const SizedBox(height: AppSpace.sm),
               for (final m in daftar) ...[
-                _KartuMitra(mitra: m, onPilih: () => _pilih(m)),
+                _KartuMitra(
+                  mitra: m,
+                  diminta: m.id == diminta?.id,
+                  onPilih: () => _pilih(m),
+                ),
                 const SizedBox(height: AppSpace.sm),
               ],
             ],
@@ -164,9 +194,16 @@ class _PilihMitraScreenState extends State<PilihMitraScreen> {
 }
 
 class _KartuMitra extends StatelessWidget {
-  const _KartuMitra({required this.mitra, required this.onPilih});
+  const _KartuMitra({
+    required this.mitra,
+    required this.diminta,
+    required this.onPilih,
+  });
 
   final MitraTerdekat mitra;
+
+  /// Dipilih dari daftar Mitra Favorit: kartunya ditonjolkan.
+  final bool diminta;
   final VoidCallback onPilih;
 
   @override
@@ -175,26 +212,38 @@ class _KartuMitra extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final m = mitra;
     return AppCard(
-      child: Row(
+      isActive: diminta,
+      child: Column(
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: p.navyTint,
-            child: Text(
-              m.nama.isEmpty ? '?' : m.nama[0].toUpperCase(),
-              style: text.titleMedium?.copyWith(color: p.navy),
-            ),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: p.navyTint,
+                child: Text(
+                  m.nama.isEmpty ? '?' : m.nama[0].toUpperCase(),
+                  style: text.titleMedium?.copyWith(color: p.navy),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(m.nama, style: text.titleMedium),
+                    const SizedBox(height: AppSpace.xxs),
+                    StatusChip(label: m.tipe.label, tone: ChipTone.navy),
+                  ],
+                ),
+              ),
+              TombolFavorit(mitraId: m.id, nama: m.nama),
+            ],
           ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(m.nama, style: text.titleMedium),
-                const SizedBox(height: AppSpace.xxs),
-                StatusChip(label: m.tipe.label, tone: ChipTone.navy),
-                const SizedBox(height: AppSpace.xxs),
-                Text.rich(
+          const SizedBox(height: AppSpace.xs),
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
                   TextSpan(
                     children: [
                       if (m.jumlahUlasan > 0) ...[
@@ -220,16 +269,16 @@ class _KartuMitra extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpace.xs),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(72, AppSpace.touchTarget),
-            ),
-            onPressed: onPilih,
-            child: Text('Pilih', semanticsLabel: 'Pilih ${m.nama}'),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(72, AppSpace.touchTarget),
+                ),
+                onPressed: onPilih,
+                child: Text('Pilih', semanticsLabel: 'Pilih ${m.nama}'),
+              ),
+            ],
           ),
         ],
       ),

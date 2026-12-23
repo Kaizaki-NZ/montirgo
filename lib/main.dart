@@ -8,6 +8,7 @@ import 'core/env.dart';
 import 'core/theme.dart';
 import 'models/profile.dart';
 import 'providers/auth_provider.dart';
+import 'providers/favorit_provider.dart';
 import 'providers/kabar_chat_provider.dart';
 import 'providers/lokasi_provider.dart';
 import 'providers/onboarding_provider.dart';
@@ -21,6 +22,7 @@ import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
 import 'services/chat_service.dart';
 import 'services/dealer_service.dart';
+import 'services/favorit_service.dart';
 import 'services/location_service.dart';
 import 'services/mitra_service.dart';
 import 'services/notification_service.dart';
@@ -57,6 +59,7 @@ Future<void> main() async {
       chat: ChatService(client),
       pendaftaran: PendaftaranService(client),
       dealer: DealerService(client),
+      favorit: FavoritService(client),
       notifikasi: notifikasi,
     );
   }
@@ -76,6 +79,7 @@ class Layanan {
     required this.chat,
     required this.pendaftaran,
     required this.dealer,
+    required this.favorit,
     required this.notifikasi,
   });
 
@@ -86,6 +90,7 @@ class Layanan {
   final ChatService chat;
   final PendaftaranService pendaftaran;
   final DealerService dealer;
+  final FavoritService favorit;
   final NotificationService notifikasi;
 }
 
@@ -146,6 +151,10 @@ class MontirGoApp extends StatelessWidget {
           ChangeNotifierProxyProvider<AuthProvider, TiketDealerProvider>(
             create: (_) => TiketDealerProvider(layanan.dealer),
             update: (_, auth, tiket) => tiket!..gantiAkun(auth.profile?.id),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, FavoritProvider>(
+            create: (_) => FavoritProvider(layanan.favorit),
+            update: (_, auth, favorit) => favorit!..gantiAkun(auth.profile?.id),
           ),
           // Sejak awal (bukan lazy): notifikasi chat harus muncul walau layar
           // pesanan belum pernah dibuka. Admin tidak ikut dalam chat.

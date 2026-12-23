@@ -196,6 +196,10 @@ Catatan layar baru (17 Des 2026):
   Beda dari Stitch: hanya paket yang ada di katalog (tanpa Ganti Kampas Rem), tombolnya di bawah keterangan supaya muat
   di layar sempit, ada "Isi Km"/"Ubah Km" untuk paket yang belum tercatat servis, dan chip merah "Sudah waktunya".
 - 14 Pilih Mitra: satu kartu berlabel "Mitra Baru" (masa percobaan).
+- Mitra favorit: ikon hati di 14 (kanan atas kartu) dan 16 Riwayat (di samping nama mitra, hanya pesanan selesai).
+  Kosong = garis `textSecondary`, favorit = terisi `danger`; area sentuh 48. Layar **Mitra Favorit** (tidak ada di
+  Stitch) dibuka dari 11 Akun: tombol "Pesan Servis Berkala" membuka 40, lalu mitranya teratas dan ditonjolkan di 14.
+  Mitra derek hanya bisa disimpan, karena Derek dan Darurat selalu dikirim ke mitra terdekat.
 
 Pendaftaran mitra (stepper 4 langkah: Akun → Dokumen → Keahlian → Kuis): 2b Daftar (Langkah 1) ·
 29 Dokumen Identitas · 30 Bukti Keahlian · 31 Kuis (intro) · 32 Soal Kuis · 33 Hasil Kuis (Lulus) ·

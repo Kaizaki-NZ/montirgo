@@ -50,6 +50,7 @@ Future<(FakeAuthService, FakeLocationService)> jalankan(
         pendaftaran: FakePendaftaranService(profilService)
           ..tambahContoh(dedi),
         dealer: FakeDealerService(),
+        favorit: FakeFavoritService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,
