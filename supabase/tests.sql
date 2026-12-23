@@ -465,6 +465,11 @@ select pg_temp.cek(pg_temp.terlihat('berkala') = 0, 'servis berkala yang ditolak
 
 select pg_temp.masuk('rina');
 select pg_temp.buat_order('berkala2', 'Ganti oli (motor)', pg_temp.u('budi'));
+-- Dengan kendaraan, supaya pengingat servisnya ikut tercatat (bagian 16).
+select pg_temp.keluar();
+insert into public.vehicles (id, user_id, type, brand, model, plate_number)
+values ('00000000-0000-4000-b000-000000000094', pg_temp.u('rina'), 'motor', 'Honda', 'Supra', 'AB 94 T');
+update public.orders set vehicle_id = '00000000-0000-4000-b000-000000000094' where id = pg_temp.id('berkala2');
 select pg_temp.masuk('budi');
 select public.accept_order(pg_temp.id('berkala2'));
 select public.update_order_status(pg_temp.id('berkala2'), 'on_the_way');
@@ -1256,6 +1261,72 @@ select pg_temp.cek((select bool_and(public.haversine_km(1.0, 100.0, lat, lng) be
 select pg_temp.masuk('admin');
 select pg_temp.cek((select count(*) = 3 from public.dealer_bookings where id in (pg_temp.id('dealer1'), pg_temp.id('dealer2'), pg_temp.id('dealer3'))),
   'admin melihat semua booking dealer');
+
+-- 16. Pengingat servis --------------------------------------------------------------
+-- Vario (91) milik Rina: servis dealer di 3.900 km (dealer1) mengisi semua paket.
+create function pg_temp.km_servis(p_kendaraan uuid, p_paket text) returns integer language sql stable as $$
+  select last_service_km from public.maintenance_reminders
+  where vehicle_id = p_kendaraan and catalog_id = pg_temp.paket(p_paket) $$;
+
+select pg_temp.masuk('rina');
+select pg_temp.cek((select count(*) = 2 and bool_and(last_service_km = 3900 and not is_manual and last_service_date is not null)
+                    from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000091'),
+  'servis dealer selesai mencatat semua paket berkala');
+select pg_temp.cek((select count(*) = 1 and bool_and(last_service_km = 14450 and catalog_id = pg_temp.paket('Ganti oli (motor)'))
+                    from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000094'),
+  'servis berkala oleh mitra hanya mencatat paket yang dikerjakan');
+select pg_temp.cek((select count(*) = 0 from public.maintenance_reminders r join public.service_catalog c on c.id = r.catalog_id
+                    where c.interval_km is null or c.service_type <> 'routine'),
+  'darurat dan derek tidak masuk pengingat');
+
+-- Isian pelanggan: semua paket sekaligus, lalu satu paket saja.
+select public.set_last_service('00000000-0000-4000-b000-000000000093', 5000);
+select pg_temp.cek((select count(*) = 2 and bool_and(last_service_km = 5000 and is_manual and last_service_date is null)
+                    from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000093'),
+  'pelanggan mengisi km servis terakhir untuk semua paket');
+select public.set_last_service('00000000-0000-4000-b000-000000000093', 6000, current_date - 30, pg_temp.paket('Ganti oli (motor)'));
+select pg_temp.cek(pg_temp.km_servis('00000000-0000-4000-b000-000000000093', 'Ganti oli (motor)') = 6000
+               and pg_temp.km_servis('00000000-0000-4000-b000-000000000093', 'Servis berkala (motor)') = 5000,
+  'isian satu paket tidak mengubah paket lain');
+select public.set_last_service('00000000-0000-4000-b000-000000000091', 99);
+select pg_temp.cek(pg_temp.km_servis('00000000-0000-4000-b000-000000000091', 'Ganti oli (motor)') = 3900,
+  'isian pelanggan tidak menimpa catatan servis selesai');
+select public.set_last_service('00000000-0000-4000-b000-000000000093', null, null, pg_temp.paket('Ganti oli (motor)'));
+select pg_temp.cek(pg_temp.km_servis('00000000-0000-4000-b000-000000000093', 'Ganti oli (motor)') is null
+               and pg_temp.km_servis('00000000-0000-4000-b000-000000000093', 'Servis berkala (motor)') = 5000,
+  'isian pelanggan bisa dihapus per paket');
+select public.set_last_service('00000000-0000-4000-b000-000000000091', null);
+select pg_temp.cek((select count(*) = 2 from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000091'),
+  'menghapus isian tidak menghapus catatan servis selesai');
+
+select pg_temp.harus_gagal($$select public.set_last_service('00000000-0000-4000-b000-000000000093', -1)$$, 'Isi km', 'km negatif ditolak');
+select pg_temp.harus_gagal($$select public.set_last_service('00000000-0000-4000-b000-000000000093', 100, current_date + 5)$$,
+  'tidak boleh lewat', 'tanggal servis di masa depan ditolak');
+select pg_temp.harus_gagal($$select public.set_last_service('00000000-0000-4000-b000-000000000092', 100)$$,
+  'tidak ditemukan', 'kendaraan orang lain tidak bisa diisi');
+select pg_temp.harus_gagal($$update public.maintenance_reminders set last_service_km = 1$$, 'permission denied', 'pengingat tidak bisa diubah langsung');
+select pg_temp.harus_gagal($$select public.record_service('00000000-0000-4000-b000-000000000093', null, 1, current_date)$$,
+  'permission denied', 'pencatat otomatis tidak bisa dipanggil aplikasi');
+
+-- Odometer yang diisi pelanggan ikut menentukan batas jatah gratis.
+select pg_temp.keluar();
+select pg_temp.cek(public.last_odometer('00000000-0000-4000-b000-000000000093') = 5000, 'isian pelanggan dihitung sebagai odometer terakhir');
+-- Catatan lama tidak menimpa yang lebih baru; servis baru menimpa isian pelanggan.
+select public.record_service('00000000-0000-4000-b000-000000000091', null, 1000, current_date - 90);
+select pg_temp.cek(pg_temp.km_servis('00000000-0000-4000-b000-000000000091', 'Ganti oli (motor)') = 3900, 'catatan lama tidak menimpa yang baru');
+select public.record_service('00000000-0000-4000-b000-000000000093', pg_temp.paket('Servis berkala (motor)'), 9000, current_date);
+select pg_temp.cek((select last_service_km = 9000 and not is_manual from public.maintenance_reminders
+                    where vehicle_id = '00000000-0000-4000-b000-000000000093' and catalog_id = pg_temp.paket('Servis berkala (motor)')),
+  'servis selesai menggantikan isian pelanggan');
+
+select pg_temp.masuk('sari');
+select pg_temp.cek((select count(*) = 0 from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000091'),
+  'pengingat kendaraan orang lain tidak terlihat');
+
+select pg_temp.keluar();
+delete from public.vehicles where id = '00000000-0000-4000-b000-000000000093';
+select pg_temp.cek((select count(*) = 0 from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000093'),
+  'pengingat ikut terhapus bersama kendaraannya');
 
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
