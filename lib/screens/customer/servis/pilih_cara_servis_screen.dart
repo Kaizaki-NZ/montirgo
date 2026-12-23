@@ -105,7 +105,7 @@ class _PilihCara extends StatelessWidget {
     final tiket = context.watch<TiketDealerProvider>();
     final text = Theme.of(context).textTheme;
     final kendaraan = servis.kendaraan;
-    final punyaJatah = (kendaraan?.sisaServisGratis ?? 0) > 0;
+    final bisaGratis = kendaraan?.bisaServisGratis ?? false;
 
     final dealer = _KartuDealer(
       kendaraan: kendaraan,
@@ -138,8 +138,8 @@ class _PilihCara extends StatelessWidget {
                 const SizedBox(height: AppSpace.lg),
                 Text('Mau diservis oleh siapa?', style: text.titleLarge),
                 const SizedBox(height: AppSpace.sm),
-                // Punya jatah servis gratis → Dealer Resmi lebih dulu.
-                if (punyaJatah) ...[
+                // Jatah servis gratis bisa dipakai → Dealer Resmi lebih dulu.
+                if (bisaGratis) ...[
                   dealer,
                   const SizedBox(height: AppSpace.sm),
                   montir,
@@ -222,7 +222,8 @@ class _KartuDealer extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    final sisa = kendaraan?.sisaServisGratis ?? 0;
+    final v = kendaraan;
+    final bisaGratis = v?.bisaServisGratis ?? false;
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -240,7 +241,7 @@ class _KartuDealer extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Dealer Resmi', style: text.titleMedium),
-                      if (sudahBooking || sisa > 0) ...[
+                      if (sudahBooking || bisaGratis) ...[
                         const SizedBox(height: AppSpace.xxs),
                         StatusChip(
                           label: sudahBooking
@@ -266,10 +267,10 @@ class _KartuDealer extends StatelessWidget {
             ),
             if (!sudahBooking) ...[
               const SizedBox(height: AppSpace.sm),
-              if (sisa > 0)
+              if (v != null && bisaGratis)
                 _Poin(
-                  'Jatah servis gratis: sisa $sisa dari '
-                  '${kendaraan!.freeServiceTotal}',
+                  'Jatah servis gratis: sisa ${v.sisaServisGratis} dari '
+                  '${v.freeServiceTotal}',
                 ),
               const _Poin('Datang ke dealer atau servis ke rumah'),
               const _Poin('Biaya dibayar langsung di dealer'),

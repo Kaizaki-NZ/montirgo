@@ -76,7 +76,7 @@ class _Isi extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpace.pageMargin),
           children: [
             _KartuKendaraan(booking.kendaraan),
-            if (booking.punyaJatah) ...[
+            if (booking.kendaraan.sisaServisGratis > 0) ...[
               const SizedBox(height: AppSpace.xs),
               _InfoJatah(booking.kendaraan),
             ],
@@ -195,6 +195,7 @@ class _KartuKendaraan extends StatelessWidget {
   }
 }
 
+/// Jatah servis gratis yang bisa dipakai, atau alasan tidak berlaku lagi.
 class _InfoJatah extends StatelessWidget {
   const _InfoJatah(this.kendaraan);
 
@@ -204,36 +205,57 @@ class _InfoJatah extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
-    final batas = kendaraan.freeServiceMaxKm;
+    final v = kendaraan;
+    final batas = v.freeServiceMaxKm;
+    final lewat = v.jatahLewatBatasKm;
+    const tebal = TextStyle(fontWeight: FontWeight.w700);
     return Container(
       padding: const EdgeInsets.all(AppSpace.sm),
       decoration: BoxDecoration(
-        color: p.brandTint,
+        color: lewat ? p.navyTint : p.brandTint,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: p.brandBorder),
+        border: Border.all(color: lewat ? p.border : p.brandBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(AppIcons.ticket, size: 20, color: p.primary),
+          Icon(
+            lewat ? AppIcons.info : AppIcons.ticket,
+            size: 20,
+            color: lewat ? p.navy : p.primary,
+          ),
           const SizedBox(width: AppSpace.xs),
           Expanded(
             child: Text.rich(
               TextSpan(
-                children: [
-                  const TextSpan(text: 'Jatah servis gratis: '),
-                  TextSpan(
-                    text:
-                        'servis ke-${kendaraan.freeServiceUsed + 1} dari '
-                        '${kendaraan.freeServiceTotal}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(
-                    text: batas == null
-                        ? ', gratis jasa.'
-                        : ', gratis jasa sampai ${formatKm(batas)}.',
-                  ),
-                ],
+                children: lewat
+                    ? [
+                        const TextSpan(
+                          text: 'Jatah servis gratis tidak berlaku lagi. ',
+                          style: tebal,
+                        ),
+                        TextSpan(
+                          text:
+                              'Batasnya ${formatKm(batas!)}, sedangkan servis '
+                              'terakhir tercatat di '
+                              '${formatKm(v.odometerTerakhir!)}. Kamu tetap '
+                              'bisa memesan paket Reguler.',
+                        ),
+                      ]
+                    : [
+                        const TextSpan(text: 'Jatah servis gratis: '),
+                        TextSpan(
+                          text:
+                              'servis ke-${v.freeServiceUsed + 1} dari '
+                              '${v.freeServiceTotal}',
+                          style: tebal,
+                        ),
+                        TextSpan(
+                          text: batas == null
+                              ? ', gratis jasa.'
+                              : ', gratis jasa sampai ${formatKm(batas)}.',
+                        ),
+                      ],
               ),
               style: text.bodyMedium,
             ),

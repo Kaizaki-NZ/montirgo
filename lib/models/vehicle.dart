@@ -27,6 +27,7 @@ class Vehicle {
     this.freeServiceTotal,
     this.freeServiceUsed = 0,
     this.freeServiceMaxKm,
+    this.odometerTerakhir,
   });
 
   final String id;
@@ -42,6 +43,10 @@ class Vehicle {
   final int freeServiceUsed;
   final int? freeServiceMaxKm;
 
+  /// Odometer servis terakhir (km), dari pesanan dan servis dealer selesai.
+  /// null = belum pernah dicatat.
+  final int? odometerTerakhir;
+
   /// "Honda Beat".
   String get nama => '$brand $model';
 
@@ -55,7 +60,18 @@ class Vehicle {
     return sisa < 0 ? 0 : sisa;
   }
 
-  factory Vehicle.fromMap(Map<String, dynamic> map) {
+  /// Masih ada jatah, tetapi odometernya sudah melewati batas km dealer.
+  /// Tepat di batas masih boleh (sama dengan RPC create_dealer_booking).
+  bool get jatahLewatBatasKm {
+    final batas = freeServiceMaxKm, km = odometerTerakhir;
+    return sisaServisGratis > 0 && batas != null && km != null && km > batas;
+  }
+
+  /// Jatah servis gratis bisa dipakai sekarang.
+  bool get bisaServisGratis => sisaServisGratis > 0 && !jatahLewatBatasKm;
+
+  /// [odometerTerakhir] tidak ada di tabel vehicles, jadi diberikan terpisah.
+  factory Vehicle.fromMap(Map<String, dynamic> map, {int? odometerTerakhir}) {
     return Vehicle(
       id: map['id'] as String,
       type: VehicleType.dari(map['type'] as String),
@@ -67,6 +83,7 @@ class Vehicle {
       freeServiceTotal: map['free_service_total'] as int?,
       freeServiceUsed: (map['free_service_used'] as int?) ?? 0,
       freeServiceMaxKm: map['free_service_max_km'] as int?,
+      odometerTerakhir: odometerTerakhir,
     );
   }
 }

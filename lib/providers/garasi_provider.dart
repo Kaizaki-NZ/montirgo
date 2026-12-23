@@ -25,7 +25,6 @@ class GarasiProvider extends ChangeNotifier {
   final VehicleService _layanan;
 
   List<Vehicle> _daftar = const [];
-  Map<String, int> _servisTerakhir = const {};
   bool _memuat = false;
   bool _sudahDimuat = false;
   String? _galat;
@@ -43,9 +42,6 @@ class GarasiProvider extends ChangeNotifier {
     return _daftar.firstWhere((v) => v.isPrimary, orElse: () => _daftar.first);
   }
 
-  /// Odometer servis terakhir kendaraan ini (km), bila pernah dicatat.
-  int? servisTerakhir(String vehicleId) => _servisTerakhir[vehicleId];
-
   Future<void> muat() async {
     _memuat = true;
     _galat = null;
@@ -54,9 +50,6 @@ class GarasiProvider extends ChangeNotifier {
       final hasil = await _layanan.milikSaya();
       // Kendaraan yang sedang menunggu dihapus jangan muncul lagi.
       _daftar = hasil.where((v) => !_tertunda.containsKey(v.id)).toList();
-      _servisTerakhir = await _layanan.servisTerakhir().catchError(
-        (_) => <String, int>{},
-      );
       _sudahDimuat = true;
     } catch (_) {
       _galat = 'Garasi belum bisa dimuat. Periksa koneksi lalu coba lagi.';

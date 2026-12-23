@@ -140,7 +140,6 @@ class GarasiScreen extends StatelessWidget {
               background: const _LatarHapus(),
               child: _KartuKendaraan(
                 kendaraan: v,
-                servisTerakhirKm: garasi.servisTerakhir(v.id),
                 onTap: () => _bukaForm(context, awal: v),
               ),
             ),
@@ -208,14 +207,9 @@ class _LatarHapus extends StatelessWidget {
 }
 
 class _KartuKendaraan extends StatelessWidget {
-  const _KartuKendaraan({
-    required this.kendaraan,
-    required this.servisTerakhirKm,
-    required this.onTap,
-  });
+  const _KartuKendaraan({required this.kendaraan, required this.onTap});
 
   final Vehicle kendaraan;
-  final int? servisTerakhirKm;
   final VoidCallback onTap;
 
   @override
@@ -223,7 +217,7 @@ class _KartuKendaraan extends StatelessWidget {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final v = kendaraan;
-    final km = servisTerakhirKm;
+    final km = v.odometerTerakhir;
     const angkaTabular = [FontFeature.tabularFigures()];
 
     return Material(
@@ -297,8 +291,10 @@ class _KartuKendaraan extends StatelessWidget {
                           ),
                         if (v.punyaJatahGratis)
                           StatusChip(
-                            label: 'Servis gratis: sisa ${v.sisaServisGratis}',
-                            tone: v.sisaServisGratis > 0
+                            label: v.jatahLewatBatasKm
+                                ? 'Servis gratis: lewat batas km'
+                                : 'Servis gratis: sisa ${v.sisaServisGratis}',
+                            tone: v.bisaServisGratis
                                 ? ChipTone.success
                                 : ChipTone.navy,
                           ),

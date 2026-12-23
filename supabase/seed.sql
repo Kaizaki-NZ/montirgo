@@ -206,14 +206,14 @@ insert into public.partner_presence (partner_id, lat, lng) values
 -- -----------------------------------------------------------------------------
 -- 6. Garasi Demo Pelanggan
 -- -----------------------------------------------------------------------------
--- Honda Beat punya jatah servis gratis dealer 4×, terpakai 1, batas 4.000 km
--- (dipakai fitur Dealer Resmi di Lapis 3).
+-- Honda Beat punya jatah servis gratis dealer 4×, terpakai 1, batas 16.000 km
+-- (odometer terakhirnya 12.450 km, jadi jatahnya masih berlaku). Dipakai Dealer Resmi.
 insert into public.vehicles
   (id, user_id, type, brand, model, plate_number, year, is_primary,
    free_service_total, free_service_used, free_service_max_km)
 values
   ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001',
-   'motor', 'Honda', 'Beat', 'AB 1234 XY', 2024, true, 4, 1, 4000),
+   'motor', 'Honda', 'Beat', 'AB 1234 XY', 2024, true, 4, 1, 16000),
   ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000001',
    'mobil', 'Toyota', 'Avanza', 'AB 5678 ZZ', 2019, false, null, 0, null);
 

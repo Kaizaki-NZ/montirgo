@@ -326,6 +326,54 @@ void main() {
     expect(find.text('DLR-2612-0457'), findsOneWidget);
   });
 
+  group('batas km jatah gratis', () {
+    Vehicle beat(int? km, {int? batas = 4000}) => Vehicle(
+      id: 'v',
+      type: VehicleType.motor,
+      brand: 'Honda',
+      model: 'Beat',
+      plateNumber: 'AB 1 X',
+      freeServiceTotal: 4,
+      freeServiceUsed: 1,
+      freeServiceMaxKm: batas,
+      odometerTerakhir: km,
+    );
+
+    test('tepat di batas masih boleh, lewat satu km tidak', () {
+      expect(beat(4000).bisaServisGratis, isTrue);
+      expect(beat(4001).bisaServisGratis, isFalse);
+      expect(beat(4001).jatahLewatBatasKm, isTrue);
+    });
+
+    test('tanpa batas atau tanpa catatan odometer tetap berlaku', () {
+      expect(beat(90000, batas: null).bisaServisGratis, isTrue);
+      expect(beat(null).bisaServisGratis, isTrue);
+    });
+
+    dengan('lewat batas: dijelaskan, hanya paket Reguler', (tester) async {
+      final uji = Uji()..kendaraan.odometer = {'v-beat': 12600};
+      await bukaAplikasi(tester, uji);
+      await tekan(tester, 'Garasi');
+      expect(find.text('Servis gratis: lewat batas km'), findsOneWidget);
+      await tekan(tester, 'Beranda');
+      await tekan(tester, 'Servis Berkala');
+      expect(find.text('Pakai jatah gratis'), findsNothing);
+      await tekan(tester, 'Dealer Resmi');
+      expect(
+        find.textContaining('Batasnya 4.000 km, sedangkan servis terakhir'),
+        findsOneWidget,
+      );
+      await tekanWidget(
+        tester,
+        find.widgetWithText(FilledButton, 'Pilih').first,
+      );
+      expect(find.textContaining('(Gratis Jasa)'), findsNothing);
+      await tekan(tester, '09.00');
+      await tekan(tester, 'Booking Sekarang');
+      expect(uji.dealer.permintaan.single.gratis, isFalse);
+    });
+  });
+
   dengan('merek tanpa dealer: diarahkan ke cara lain', (tester) async {
     final uji = Uji()..dealer.dealer = const [];
     await bukaAplikasi(tester, uji);

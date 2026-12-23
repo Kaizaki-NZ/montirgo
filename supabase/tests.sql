@@ -1228,6 +1228,27 @@ select pg_temp.cek((select free_service_used = 2 from public.vehicles where id =
 select pg_temp.cek((pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)).free_service_number = 3,
   'setelah batal, kendaraan bisa dibooking lagi dengan jatah berikutnya');
 
+-- Batas km jatah gratis: odometer terakhir Vario 3.900 km dari booking dealer1.
+select public.cancel_dealer_booking(id, 'tes') from public.dealer_bookings
+where vehicle_id = '00000000-0000-4000-b000-000000000091' and status = 'confirmed';
+update public.vehicles set free_service_max_km = 3899 where id = '00000000-0000-4000-b000-000000000091';
+select pg_temp.harus_gagal($$select pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)$$,
+  'sampai 3.899 km, sedangkan odometer terakhir 3.900 km', 'jatah gratis ditolak bila odometer melewati batas km');
+select pg_temp.simpan('dealer4', (pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9))).id);
+select pg_temp.cek((select service_fee = 75000 from public.dealer_bookings where id = pg_temp.id('dealer4')),
+  'paket reguler tetap bisa dipesan setelah lewat batas km');
+select public.cancel_dealer_booking(pg_temp.id('dealer4'), 'tes');
+update public.vehicles set free_service_max_km = 3900 where id = '00000000-0000-4000-b000-000000000091';
+select pg_temp.cek((pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)).free_service_number = 3,
+  'jatah gratis masih berlaku tepat di batas km');
+select public.cancel_dealer_booking(id, 'tes') from public.dealer_bookings
+where vehicle_id = '00000000-0000-4000-b000-000000000091' and status = 'confirmed';
+update public.vehicles set free_service_max_km = null where id = '00000000-0000-4000-b000-000000000091';
+select pg_temp.cek((pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)).free_service_number = 3,
+  'jatah gratis tanpa batas km selalu berlaku');
+select pg_temp.harus_gagal($$select public.last_odometer('00000000-0000-4000-b000-000000000091')$$,
+  'permission denied', 'odometer kendaraan lain tidak bisa diintip lewat fungsi bantu');
+
 select public.demo_place_near_me(1.0, 100.0);
 select pg_temp.cek((select bool_and(public.haversine_km(1.0, 100.0, lat, lng) between 0.4 and 3.1) from public.dealers),
   'alat demo ikut memindahkan dealer ke dekat pengguna');

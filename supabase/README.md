@@ -6,7 +6,7 @@
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
 | `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
-| `tests.sql` | Uji RLS & RPC (213 pengecekan), di-rollback di akhir | ya |
+| `tests.sql` | Uji RLS & RPC (218 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
@@ -41,6 +41,7 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | `2026-12-22_chat.sql` | Chat per order antara pelanggan dan mitranya |
 | `2026-12-22_pendaftaran_mitra.sql` | Pendaftaran mitra, 40 soal kuis, verifikasi admin, bucket `partner-docs`, pengajuan contoh Dedi |
 | `2026-12-23_dealer_resmi.sql` | Dealer Resmi (simulasi): 6 dealer contoh, slot jam, booking, jatah servis gratis |
+| `2026-12-23_batas_km_jatah.sql` | Jatah servis gratis ditolak bila odometer terakhir melewati batas km; batas Beat contoh menjadi 16.000 km |
 
 ## Akun demo
 
@@ -72,7 +73,8 @@ Semua mitra demo dan 6 dealer contoh dipindah ke 0,5–3 km dari posisi HP saat 
   atau semua foto (ditolak). Bila gagal, tombol "Hapus Sisa Foto" muncul di Detail Verifikasi.
 - Dealer Resmi: `dealers` hanya bisa dibaca; `dealer_bookings` hanya bisa dibaca pemilik dan admin. Perubahan lewat
   `create_dealer_booking`, `reschedule_dealer_booking`, `cancel_dealer_booking`, dan `advance_dealer_booking` (simulasi).
-  Jatah gratis baru berkurang saat servis selesai, jadi booking yang batal tidak menghabiskannya.
+  Jatah gratis baru berkurang saat servis selesai, jadi booking yang batal tidak menghabiskannya. Jatah ditolak bila
+  odometer terakhir sudah melewati `free_service_max_km`.
 - Kolom `role`, `verification_status`, `is_probation`, `rating_*` hanya bisa diubah admin atau fungsi server.
 
 Pesan error RPC sudah dalam Bahasa Indonesia, jadi bisa langsung ditampilkan di SnackBar.

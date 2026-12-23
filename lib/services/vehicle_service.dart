@@ -11,14 +11,19 @@ class VehicleService {
 
   String get _idSaya => _client.auth.currentUser!.id;
 
-  /// Kendaraan milik pengguna, kendaraan utama dulu.
+  /// Kendaraan milik pengguna beserta odometer servis terakhirnya, kendaraan
+  /// utama dulu. Odometer yang gagal dimuat tidak menggagalkan daftarnya.
   Future<List<Vehicle>> milikSaya() async {
+    final odometer = _odometerTerakhir().catchError((_) => <String, int>{});
     final baris = await _client
         .from('vehicles')
         .select()
         .order('is_primary', ascending: false)
         .order('created_at', ascending: true); // bawaan supabase-dart: menurun
-    return baris.map(Vehicle.fromMap).toList();
+    final km = await odometer;
+    return [
+      for (final b in baris) Vehicle.fromMap(b, odometerTerakhir: km[b['id']]),
+    ];
   }
 
   /// Menyimpan kendaraan baru. Kendaraan utama hanya boleh satu, jadi yang
@@ -60,8 +65,8 @@ class VehicleService {
   }
 
   /// Odometer servis terakhir per kendaraan (km), dari pesanan dan servis
-  /// dealer selesai yang mencatat odometer. Dipakai baris "Servis terakhir" di Garasi.
-  Future<Map<String, int>> servisTerakhir() async {
+  /// dealer selesai yang mencatat odometer.
+  Future<Map<String, int>> _odometerTerakhir() async {
     final baris = await Future.wait([
       for (final tabel in ['orders', 'dealer_bookings'])
         _client

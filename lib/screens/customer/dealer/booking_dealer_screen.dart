@@ -123,7 +123,7 @@ class _BookingDealerScreenState extends State<BookingDealerScreen> {
             ),
           ],
           const FieldLabel('Paket'),
-          if (booking.punyaJatah) ...[
+          if (booking.bisaGratis) ...[
             _Pilihan(
               judul:
                   'Servis Berkala ke-${booking.kendaraan.freeServiceUsed + 1} '
@@ -137,7 +137,7 @@ class _BookingDealerScreenState extends State<BookingDealerScreen> {
           ],
           _Pilihan(
             judul: 'Servis Berkala Reguler',
-            isi: booking.punyaJatah
+            isi: booking.bisaGratis
                 ? 'Jatah servis gratismu tidak terpakai.'
                 : 'Pemeriksaan dan servis rutin sesuai buku servis.',
             nilai: formatRupiah(d.hargaReguler),

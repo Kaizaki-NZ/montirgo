@@ -131,7 +131,7 @@ class DealerProvider extends JadwalDealerProvider {
   ModeDealer? _saringan;
   Dealer? _dipilihDealer;
   ModeDealer _mode = ModeDealer.diDealer;
-  late bool _gratis = kendaraan.sisaServisGratis > 0;
+  late bool _gratis = kendaraan.bisaServisGratis;
   String catatan = '';
 
   bool _mengirim = false;
@@ -146,7 +146,7 @@ class DealerProvider extends JadwalDealerProvider {
   Dealer? get dealer => _dipilihDealer;
   ModeDealer get mode => _mode;
   bool get gratis => _gratis;
-  bool get punyaJatah => kendaraan.sisaServisGratis > 0;
+  bool get bisaGratis => kendaraan.bisaServisGratis;
   bool get mengirim => _mengirim;
   String? get galatKirim => _galatKirim;
 

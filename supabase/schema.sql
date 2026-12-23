@@ -2172,6 +2172,21 @@ begin
 end;
 $$;
 
+-- Fungsi bantu internal: odometer servis terakhir (km), dari order dan booking
+-- dealer selesai. Null bila belum pernah dicatat.
+create function public.last_odometer(p_vehicle_id uuid)
+returns integer
+language sql stable security definer set search_path = ''
+as $$
+  select max(km)::integer from (
+    select odometer_km as km from public.orders
+    where vehicle_id = p_vehicle_id and status = 'completed'
+    union all
+    select odometer_km from public.dealer_bookings
+    where vehicle_id = p_vehicle_id and status = 'completed'
+  ) catatan;
+$$;
+
 create function public.create_dealer_booking(
   p_dealer_id       uuid,
   p_vehicle_id      uuid,
@@ -2192,6 +2207,7 @@ declare
   v_booking   public.dealer_bookings%rowtype;
   v_gratis    boolean := coalesce(p_is_free_service, false);
   v_rumah     boolean := p_mode = 'home_visit';
+  v_odometer  integer;
   v_kode      text;
 begin
   -- Kendaraan dikunci: jatah gratisnya tidak bisa dipakai dua booking sekaligus.
@@ -2217,6 +2233,13 @@ begin
   end if;
   if v_gratis and v_kendaraan.free_service_used >= coalesce(v_kendaraan.free_service_total, 0) then
     raise exception 'Jatah servis gratis kendaraan ini sudah habis.';
+  end if;
+  -- Batas km dari dealer; tepat di batas masih boleh. Kosong = tanpa batas.
+  v_odometer := public.last_odometer(v_kendaraan.id);
+  if v_gratis and v_odometer > v_kendaraan.free_service_max_km then
+    raise exception 'Jatah servis gratis hanya berlaku sampai % km, sedangkan odometer terakhir % km.',
+      replace(to_char(v_kendaraan.free_service_max_km, 'FM999,999,999'), ',', '.'),
+      replace(to_char(v_odometer, 'FM999,999,999'), ',', '.');
   end if;
   if v_rumah and not v_dealer.offers_home_service then
     raise exception 'Dealer ini tidak melayani servis ke rumah.';
@@ -2348,7 +2371,8 @@ grant all on public.dealers, public.dealer_bookings to service_role;
 
 revoke execute on function
   public.claim_dealer_slot(uuid, timestamptz, uuid),
-  public.own_dealer_booking(uuid)
+  public.own_dealer_booking(uuid),
+  public.last_odometer(uuid)
 from public, anon, authenticated;
 
 revoke execute on function

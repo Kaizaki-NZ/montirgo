@@ -296,8 +296,8 @@ class FakeVehicleService implements VehicleService {
 
   @override
   Future<List<Vehicle>> milikSaya() async => [
-    ...kendaraan.where((v) => v.isPrimary),
-    ...kendaraan.where((v) => !v.isPrimary),
+    ...kendaraan.where((v) => v.isPrimary).map(_lengkap),
+    ...kendaraan.where((v) => !v.isPrimary).map(_lengkap),
   ];
 
   @override
@@ -323,8 +323,19 @@ class FakeVehicleService implements VehicleService {
     kendaraan = kendaraan.where((v) => v.id != id).toList();
   }
 
-  @override
-  Future<Map<String, int>> servisTerakhir() async => odometer;
+  Vehicle _lengkap(Vehicle v) => Vehicle(
+    id: v.id,
+    type: v.type,
+    brand: v.brand,
+    model: v.model,
+    plateNumber: v.plateNumber,
+    year: v.year,
+    isPrimary: v.isPrimary,
+    freeServiceTotal: v.freeServiceTotal,
+    freeServiceUsed: v.freeServiceUsed,
+    freeServiceMaxKm: v.freeServiceMaxKm,
+    odometerTerakhir: odometer[v.id],
+  );
 
   Vehicle _dari(String id, DataKendaraan data) {
     dataTerakhir = data;

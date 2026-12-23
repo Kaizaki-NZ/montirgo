@@ -210,6 +210,8 @@ Servis Berkala (45) → "Dealer Resmi"
 - **Jatah servis gratis** melekat ke kendaraan: diisi opsional di Tambah Kendaraan (39) lewat switch
   "Kendaraan baru dengan servis gratis dari dealer" → total jatah & batas km. Saat booking `completed` dengan paket
   gratis, `free_service_used` bertambah 1. Bila jatah habis / tidak diisi, hanya paket Reguler yang tampil.
+  **Batas km dicek**: jatah tidak berlaku bila odometer servis terakhir (order atau booking dealer selesai) sudah melewati
+  `free_service_max_km`; tepat di batas masih boleh. Aplikasi menjelaskan alasannya, dan `create_dealer_booking` menolaknya.
 - **Biaya**: jasa Rp0 untuk paket gratis; suku cadang hanya **estimasi** dan "dibayar di dealer"; servis ke rumah
   menambah `home_service_fee` dealer. Tidak ada pembayaran di aplikasi untuk booking dealer, jadi **tidak kena potongan 10%**.
 - **Pesanan (16)** menampilkan order mitra dan booking dealer dalam satu daftar (urut tanggal), dengan tag "Dealer Resmi"
@@ -371,7 +373,7 @@ target_km = last_service_km + interval_km      (contoh: 12.450 + 2.000 = 14.450 
 - 40 soal kuis contoh (15 dari riset + tambahan), ditandai perlu ditinjau dosen.
 - 4–6 dealer pelesetan, ikut dipindahkan oleh `demo_place_near_me` (mis. "AHAZZ Sinar Jaya Motor", "AHAZZ Kaliurang", "Hondo Motor Magelang"
   untuk Honda; satu dealer mobil fiktif untuk Toyota). Honda Beat milik `demo.pelanggan` diisi jatah gratis 4×, terpakai 1,
-  batas 4.000 km, supaya kartu "Pakai jatah gratis" langsung tampil saat demo. Angka harga dealer adalah contoh.
+  batas 16.000 km (odometer terakhirnya 12.450 km), supaya kartu "Pakai jatah gratis" langsung tampil saat demo. Angka harga dealer adalah contoh.
 
 ### 3.9 Catatan implementasi M1 (20 Des)
 
