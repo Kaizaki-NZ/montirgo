@@ -1328,6 +1328,50 @@ delete from public.vehicles where id = '00000000-0000-4000-b000-000000000093';
 select pg_temp.cek((select count(*) = 0 from public.maintenance_reminders where vehicle_id = '00000000-0000-4000-b000-000000000093'),
   'pengingat ikut terhapus bersama kendaraannya');
 
+-- 17. Mitra favorit -----------------------------------------------------------------
+select pg_temp.keluar();
+delete from public.favorites;
+update public.profiles set is_online = true where id = pg_temp.u('joko');
+update public.profiles set verification_status = 'suspended', is_online = false where id = pg_temp.u('dedi');
+select pg_temp.masuk('sari');
+select public.set_favorite(pg_temp.u('joko'), true);
+select public.set_favorite(pg_temp.u('joko'), true);
+select pg_temp.cek((select count(*) = 1 and bool_and(id = pg_temp.u('joko') and partner_type = 'bengkel' and is_available)
+                    from public.my_favorites()),
+  'pelanggan menyimpan mitra favorit, dua kali tetap satu, walau belum pernah memesan ke mitra itu');
+select pg_temp.cek((select count(*) = 0 from public.profiles where id = pg_temp.u('joko')),
+  'menyimpan favorit tidak membuka profil (nomor HP) mitra');
+select pg_temp.harus_gagal($$select public.set_favorite(pg_temp.u('dedi'), true)$$, 'tidak bisa disimpan',
+  'mitra yang belum terverifikasi tidak bisa jadi favorit');
+select pg_temp.harus_gagal($$select public.set_favorite(pg_temp.u('rina'), true)$$, 'tidak bisa disimpan',
+  'sesama pelanggan tidak bisa jadi favorit');
+select pg_temp.harus_gagal($$insert into public.favorites (customer_id, partner_id) values (auth.uid(), pg_temp.u('budi'))$$,
+  'permission denied', 'tabel favorit tidak bisa diisi langsung');
+select pg_temp.harus_gagal($$delete from public.favorites$$, 'permission denied', 'tabel favorit tidak bisa dihapus langsung');
+
+select pg_temp.masuk('rina');
+select pg_temp.cek((select count(*) = 0 from public.my_favorites()) and (select count(*) = 0 from public.favorites),
+  'favorit pelanggan lain tidak terlihat');
+select public.set_favorite(pg_temp.u('joko'), false);
+select pg_temp.masuk('joko');
+select pg_temp.cek((select count(*) = 0 from public.favorites), 'mitra tidak melihat siapa yang memfavoritkannya');
+select pg_temp.harus_gagal($$select public.set_favorite(pg_temp.u('budi'), true)$$, 'Hanya pelanggan',
+  'mitra tidak bisa menyimpan favorit');
+
+select pg_temp.keluar();
+update public.profiles set is_online = false where id = pg_temp.u('joko');
+select pg_temp.masuk('sari');
+select pg_temp.cek((select count(*) = 1 and bool_and(not is_available) from public.my_favorites()),
+  'melepas favorit hanya milik sendiri; favorit yang offline tetap tampil sebagai tidak tersedia');
+select public.set_favorite(pg_temp.u('joko'), false);
+select pg_temp.cek((select count(*) = 0 from public.my_favorites()), 'favorit bisa dilepas');
+select public.set_favorite(pg_temp.u('joko'), true);
+select pg_temp.keluar();
+delete from public.dealer_bookings where customer_id = pg_temp.u('sari');
+delete from public.orders where customer_id = pg_temp.u('sari');
+delete from auth.users where id = pg_temp.u('sari');
+select pg_temp.cek((select count(*) = 0 from public.favorites), 'favorit ikut terhapus bersama akunnya');
+
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
 
