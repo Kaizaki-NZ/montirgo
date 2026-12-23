@@ -7,13 +7,17 @@ import '../../../core/colors.dart';
 import '../../../core/format.dart';
 import '../../../core/theme.dart';
 import '../../../models/order.dart';
+import '../../../models/vehicle.dart';
 import '../../../providers/servis_provider.dart';
+import '../../../providers/tiket_dealer_provider.dart';
 import '../../../services/catalog_service.dart';
 import '../../../services/order_service.dart';
 import '../../../services/vehicle_service.dart';
 import '../../../widgets/app_card.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/status_chip.dart';
+import '../dealer/pilih_dealer_screen.dart';
+import '../dealer/tiket_dealer_screen.dart';
 import 'booking_servis_screen.dart';
 import 'kartu_kendaraan_servis.dart';
 
@@ -76,13 +80,39 @@ class _PilihCara extends StatelessWidget {
     );
   }
 
+  Future<void> _bukaDealer(BuildContext context, Vehicle kendaraan) async {
+    final servis = context.read<ServisProvider>();
+    final tiket = context.read<TiketDealerProvider>().untukKendaraan(
+      kendaraan.id,
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => tiket != null
+            ? TiketDealerScreen(booking: tiket)
+            : PilihDealerScreen(
+                kendaraan: kendaraan,
+                lokasi: servis.lokasi,
+                alamat: servis.alamat,
+              ),
+      ),
+    );
+    if (tiket != null) servis.muat(); // jatah gratisnya mungkin terpakai
+  }
+
   @override
   Widget build(BuildContext context) {
     final servis = context.watch<ServisProvider>();
+    final tiket = context.watch<TiketDealerProvider>();
     final text = Theme.of(context).textTheme;
-    final punyaJatah = (servis.kendaraan?.sisaServisGratis ?? 0) > 0;
+    final kendaraan = servis.kendaraan;
+    final punyaJatah = (kendaraan?.sisaServisGratis ?? 0) > 0;
 
-    final dealer = _KartuDealer(sisaJatah: punyaJatah ? _sisa(servis) : null);
+    final dealer = _KartuDealer(
+      kendaraan: kendaraan,
+      sudahBooking: tiket.untukKendaraan(kendaraan?.id) != null,
+      // Dealer dicari menurut merek, jadi kendaraannya harus ada dulu.
+      onTap: kendaraan == null ? null : () => _bukaDealer(context, kendaraan),
+    );
     final montir = _KartuMontir(
       hargaMulai: servis.hargaMulai,
       onTap: () => _bukaBooking(context),
@@ -122,8 +152,6 @@ class _PilihCara extends StatelessWidget {
             ),
     );
   }
-
-  static int _sisa(ServisProvider s) => s.kendaraan!.sisaServisGratis;
 }
 
 class _KartuMontir extends StatelessWidget {
@@ -177,27 +205,29 @@ class _KartuMontir extends StatelessWidget {
   }
 }
 
-/// Dealer Resmi dibangun di milestone berikutnya: kartu tampil nonaktif
-/// dengan penjelasan, tidak bisa ditekan.
+/// Dealer Resmi (simulasi). Kendaraan yang sudah punya booking berjalan
+/// langsung membuka tiketnya.
 class _KartuDealer extends StatelessWidget {
-  const _KartuDealer({required this.sisaJatah});
+  const _KartuDealer({
+    required this.kendaraan,
+    required this.sudahBooking,
+    required this.onTap,
+  });
 
-  /// Sisa jatah servis gratis; null bila kendaraan tidak punya jatah.
-  final int? sisaJatah;
+  final Vehicle? kendaraan;
+  final bool sudahBooking;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
+    final sisa = kendaraan?.sisaServisGratis ?? 0;
     return Semantics(
-      enabled: false,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpace.md),
-        decoration: BoxDecoration(
-          color: p.surfaceSubtle,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: p.border),
-        ),
+      button: true,
+      enabled: onTap != null,
+      child: AppCard(
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -210,37 +240,40 @@ class _KartuDealer extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Dealer Resmi', style: text.titleMedium),
-                      const SizedBox(height: AppSpace.xxs),
-                      Wrap(
-                        spacing: AppSpace.xs,
-                        runSpacing: AppSpace.xxs,
-                        children: [
-                          const StatusChip(
-                            label: 'Segera hadir',
-                            tone: ChipTone.navy,
-                          ),
-                          if (sisaJatah != null)
-                            const StatusChip(
-                              label: 'Pakai jatah gratis',
-                              tone: ChipTone.success,
-                            ),
-                        ],
-                      ),
+                      if (sudahBooking || sisa > 0) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        StatusChip(
+                          label: sudahBooking
+                              ? 'Sudah ada booking'
+                              : 'Pakai jatah gratis',
+                          tone: sudahBooking ? ChipTone.navy : ChipTone.success,
+                        ),
+                      ],
                     ],
                   ),
                 ),
+                Icon(AppIcons.caretRight, size: 20, color: p.textSecondary),
               ],
             ),
             const SizedBox(height: AppSpace.sm),
             Text(
-              sisaJatah == null
-                  ? 'Servis di dealer resmi merek kendaraanmu. Booking lewat '
-                        'MontirGo belum dibuka.'
-                  : 'Kendaraan ini masih punya $sisaJatah servis gratis di '
-                        'dealer. Booking lewat MontirGo belum dibuka, jadi '
-                        'hubungi dealermu langsung untuk memakainya.',
+              sudahBooking
+                  ? 'Kendaraan ini sudah terjadwal di dealer. Ketuk untuk '
+                        'membuka tiketnya.'
+                  : 'Servis di dealer resmi merek kendaraanmu, cocok untuk '
+                        'kendaraan baru atau yang masih garansi.',
               style: text.bodyMedium?.copyWith(color: p.textSecondary),
             ),
+            if (!sudahBooking) ...[
+              const SizedBox(height: AppSpace.sm),
+              if (sisa > 0)
+                _Poin(
+                  'Jatah servis gratis: sisa $sisa dari '
+                  '${kendaraan!.freeServiceTotal}',
+                ),
+              const _Poin('Datang ke dealer atau servis ke rumah'),
+              const _Poin('Biaya dibayar langsung di dealer'),
+            ],
           ],
         ),
       ),

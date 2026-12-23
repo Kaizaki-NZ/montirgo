@@ -59,17 +59,20 @@ class VehicleService {
     await kueri;
   }
 
-  /// Odometer servis terakhir per kendaraan (km), dari pesanan selesai yang
-  /// mencatat odometer. Dipakai baris "Servis terakhir" di Garasi.
+  /// Odometer servis terakhir per kendaraan (km), dari pesanan dan servis
+  /// dealer selesai yang mencatat odometer. Dipakai baris "Servis terakhir" di Garasi.
   Future<Map<String, int>> servisTerakhir() async {
-    final baris = await _client
-        .from('orders')
-        .select('vehicle_id, odometer_km')
-        .eq('status', 'completed')
-        .not('vehicle_id', 'is', null)
-        .not('odometer_km', 'is', null);
+    final baris = await Future.wait([
+      for (final tabel in ['orders', 'dealer_bookings'])
+        _client
+            .from(tabel)
+            .select('vehicle_id, odometer_km')
+            .eq('status', 'completed')
+            .not('vehicle_id', 'is', null)
+            .not('odometer_km', 'is', null),
+    ]);
     final hasil = <String, int>{};
-    for (final b in baris) {
+    for (final b in baris.expand((b) => b)) {
       final id = b['vehicle_id'] as String;
       final km = (b['odometer_km'] as num).toInt();
       if (km > (hasil[id] ?? -1)) hasil[id] = km;

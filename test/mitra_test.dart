@@ -51,6 +51,7 @@ Future<UjiMitra> bukaBerandaMitra(
         mitra: mitra,
         chat: FakeChatService(),
         pendaftaran: FakePendaftaranService(),
+        dealer: FakeDealerService(),
         notifikasi: notifikasi,
       ),
       lokasi: lokasi,

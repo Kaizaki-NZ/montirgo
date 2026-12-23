@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_icons.dart';
 import '../../providers/garasi_provider.dart';
+import '../../providers/tiket_dealer_provider.dart';
 import '../../services/vehicle_service.dart';
 import '../shared/akun_screen.dart';
 import 'beranda_pelanggan_screen.dart';
@@ -27,6 +28,37 @@ class _CustomerShellState extends State<CustomerShell> {
   /// (status pesanan bisa berubah saat pengguna di tab lain).
   int _kunjunganPesanan = 0;
 
+  late final _garasi = GarasiProvider(context.read<VehicleService>())..muat();
+  late final _tiket = context.read<TiketDealerProvider>();
+  late int _selesaiTercatat = _tiket.jumlahSelesai;
+  late int _mintaTercatat = _tiket.mintaPesanan;
+
+  @override
+  void initState() {
+    super.initState();
+    _tiket.addListener(_tiketBerubah);
+  }
+
+  @override
+  void dispose() {
+    _tiket.removeListener(_tiketBerubah);
+    _garasi.dispose();
+    super.dispose();
+  }
+
+  /// Kabar dari tiket dealer: "Lihat Pesanan" ditekan, atau servis selesai
+  /// sehingga jatah gratis dan odometer di Garasi berubah.
+  void _tiketBerubah() {
+    if (_tiket.jumlahSelesai != _selesaiTercatat) {
+      _selesaiTercatat = _tiket.jumlahSelesai;
+      _garasi.muat();
+    }
+    if (_tiket.mintaPesanan != _mintaTercatat) {
+      _mintaTercatat = _tiket.mintaPesanan;
+      _pilihTab(_tabPesanan);
+    }
+  }
+
   void _pilihTab(int i) {
     setState(() {
       if (i == _tabPesanan && _tab != _tabPesanan) _kunjunganPesanan++;
@@ -45,9 +77,8 @@ class _CustomerShellState extends State<CustomerShell> {
 
     // Garasi dipakai tab Garasi dan Beranda; layar yang dibuka lewat
     // Navigator (route lain) tidak memakainya, cukup memuat ulang setelahnya.
-    return ChangeNotifierProvider(
-      create: (context) =>
-          GarasiProvider(context.read<VehicleService>())..muat(),
+    return ChangeNotifierProvider.value(
+      value: _garasi,
       child: Scaffold(
         // IndexedStack menjaga isi tiap tab saat berpindah tab.
         body: IndexedStack(index: _tab, children: halaman),

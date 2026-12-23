@@ -183,6 +183,7 @@ Catatan layar baru (17 Des 2026):
   "Berlaku sampai km" (opsional), dan baris info "Sisa: N servis". Disimpan ke `vehicles.free_service_total/used/max_km`;
   switch mati = kolom dikosongkan. Pengguna bisa mengubahnya lagi lewat Garasi → edit kendaraan.
 - 42–44 Dealer Resmi: simulasi, nama dealer pelesetan (AHAZZ, Hondo), tanpa logo/warna merek asli.
+  Chip "Garansi Aktif" (datanya tidak ada) dan "Langkah 1 dari 2" dari Stitch tidak dipakai.
 - 45 Pilih Cara Servis: kalimat "kendaraan di bawah 2 tahun biasanya lebih tepat ke dealer" adalah saran umum
   buatan sendiri, bukan aturan garansi resmi; boleh dihapus.
 - 40 Booking Servis Berkala: estimasi = harga paket + biaya kunjungan Rp10.000 (sesuai desain teknis bagian 4).

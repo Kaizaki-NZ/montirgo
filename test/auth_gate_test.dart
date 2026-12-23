@@ -49,6 +49,7 @@ Future<(FakeAuthService, FakeLocationService)> jalankan(
         chat: FakeChatService(),
         pendaftaran: FakePendaftaranService(profilService)
           ..tambahContoh(dedi),
+        dealer: FakeDealerService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: lokasi,

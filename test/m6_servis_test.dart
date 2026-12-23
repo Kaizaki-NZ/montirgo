@@ -52,6 +52,7 @@ Future<void> bukaAplikasi(
         mitra: FakeMitraService(),
         chat: uji.chat,
         pendaftaran: FakePendaftaranService(),
+        dealer: FakeDealerService(),
         notifikasi: uji.notifikasi,
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),
@@ -97,7 +98,7 @@ void main() {
       await tekan(tester, 'Servis Berkala');
       expect(find.text('Mau diservis oleh siapa?'), findsOneWidget);
       expect(find.text('Paket mulai Rp60.000'), findsOneWidget);
-      expect(find.text('Segera hadir'), findsOneWidget); // Dealer Resmi
+      expect(find.text('Datang ke dealer atau servis ke rumah'), findsOneWidget);
 
       await tekan(tester, 'Montir & Bengkel MontirGo');
       FilledButton tombol() => tester.widget<FilledButton>(
@@ -264,7 +265,7 @@ void main() {
       expect(find.text('Panggil Montir Darurat'), findsOneWidget);
     });
 
-    dengan('jatah gratis: Dealer Resmi di atas dengan penjelasan', (
+    dengan('jatah gratis: Dealer Resmi tampil lebih dulu', (
       tester,
     ) async {
       final uji = Uji();
@@ -283,7 +284,7 @@ void main() {
       await bukaAplikasi(tester, uji, rina);
       await tekan(tester, 'Servis Berkala');
       expect(find.text('Pakai jatah gratis'), findsOneWidget);
-      expect(find.textContaining('3 servis gratis'), findsOneWidget);
+      expect(find.text('Jatah servis gratis: sisa 3 dari 4'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Dealer Resmi')).dy,
         lessThan(tester.getTopLeft(find.text('Montir & Bengkel MontirGo')).dy),

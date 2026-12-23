@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:montirgo/models/dealer.dart';
 import 'package:montirgo/models/mitra_terdekat.dart';
 import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/pengajuan_mitra.dart';
@@ -16,6 +17,7 @@ import 'package:montirgo/models/service_package.dart';
 import 'package:montirgo/models/vehicle.dart';
 import 'package:montirgo/services/catalog_service.dart';
 import 'package:montirgo/services/chat_service.dart';
+import 'package:montirgo/services/dealer_service.dart';
 import 'package:montirgo/services/mitra_service.dart';
 import 'package:montirgo/services/notification_service.dart';
 import 'package:montirgo/services/order_service.dart';
@@ -1429,4 +1431,208 @@ class FakePendaftaranService implements PendaftaranService {
     if (gagalMuat) throw _putus;
     return foto;
   }
+}
+
+/// Pengganti DealerService yang meniru aturan RPC dealer di database: slot per
+/// jam, kapasitas satu, satu booking per kendaraan, dan jatah gratis.
+class FakeDealerService implements DealerService {
+  FakeDealerService([this.kendaraan]);
+
+  /// Bila diisi, jatah gratisnya berkurang saat servis selesai.
+  final FakeVehicleService? kendaraan;
+
+  final booking = <BookingDealer>[];
+
+  /// Jam (WIB) yang sudah penuh di semua dealer.
+  Set<int> jamPenuh = {};
+  final permintaan = <PermintaanDealer>[];
+
+  List<Dealer> dealer = const [
+    Dealer(
+      id: 'd-sinar',
+      nama: 'AHAZZ Sinar Jaya Motor',
+      merek: 'Honda',
+      alamat: 'Jl. Kaliurang Km 6, Sleman',
+      lokasi: LatLng(-7.756, 110.379),
+      rating: 4.8,
+      bisaKeRumah: true,
+      biayaKunjungan: 25000,
+      hargaReguler: 75000,
+      estimasiSukuCadang: 45000,
+      jarakKm: 1.8,
+    ),
+    Dealer(
+      id: 'd-kaliurang',
+      nama: 'AHAZZ Kaliurang',
+      merek: 'Honda',
+      alamat: 'Jl. Kaliurang Km 9, Sleman',
+      lokasi: LatLng(-7.733, 110.386),
+      rating: 4.6,
+      bisaKeRumah: false,
+      biayaKunjungan: 0,
+      hargaReguler: 70000,
+      estimasiSukuCadang: 45000,
+      jarakKm: 3.2,
+    ),
+  ];
+
+  /// Jam [jam] WIB pada [tanggal].
+  static DateTime jamWib(DateTime tanggal, int jam) =>
+      DateTime.utc(tanggal.year, tanggal.month, tanggal.day, jam - 7);
+
+  bool _penuh(String dealerId, DateTime mulai, [String? kecuali]) =>
+      jamPenuh.contains(keWib(mulai).hour) ||
+      booking.any(
+        (b) =>
+            b.dealer.id == dealerId &&
+            b.id != kecuali &&
+            b.status.berjalan &&
+            b.jadwal.isAtSameMomentAs(mulai),
+      );
+
+  @override
+  Future<List<Dealer>> terdekat(String kendaraanId, LatLng lokasi) async {
+    final besok = keWib(clock.now()).add(const Duration(days: 1));
+    return [
+      for (final d in dealer)
+        Dealer(
+          id: d.id,
+          nama: d.nama,
+          merek: d.merek,
+          alamat: d.alamat,
+          lokasi: d.lokasi,
+          rating: d.rating,
+          bisaKeRumah: d.bisaKeRumah,
+          biayaKunjungan: d.biayaKunjungan,
+          hargaReguler: d.hargaReguler,
+          estimasiSukuCadang: d.estimasiSukuCadang,
+          jarakKm: d.jarakKm,
+          slotTerdekat: jamWib(besok, 9),
+        ),
+    ];
+  }
+
+  @override
+  Future<List<SlotDealer>> slot(String dealerId, DateTime tanggal) async => [
+    for (var j = 8; j <= 15; j++)
+      if (!jamWib(
+        tanggal,
+        j,
+      ).isBefore(clock.now().add(const Duration(hours: 1))))
+        SlotDealer(
+          jamWib(tanggal, j),
+          penuh: _penuh(dealerId, jamWib(tanggal, j)),
+        ),
+  ];
+
+  @override
+  Future<BookingDealer> buat(PermintaanDealer p) async {
+    if (_penuh(p.dealer.id, p.jadwal)) {
+      throw const PostgrestException(
+        message: 'Jam itu baru saja penuh. Pilih jam lain.',
+      );
+    }
+    permintaan.add(p);
+    final b = BookingDealer(
+      id: 'b-${booking.length + 1}',
+      kode: 'DLR-2612-${(booking.length + 457).toString().padLeft(4, '0')}',
+      dealer: p.dealer,
+      mode: p.mode,
+      jadwal: p.jadwal,
+      biayaJasa: p.gratis ? 0 : p.dealer.hargaReguler,
+      biayaKunjungan: p.mode == ModeDealer.keRumah
+          ? p.dealer.biayaKunjungan
+          : 0,
+      estimasiSukuCadang: p.dealer.estimasiSukuCadang,
+      status: StatusDealer.dikonfirmasi,
+      dibuat: clock.now(),
+      kendaraanId: p.kendaraan.id,
+      namaKendaraan: p.kendaraan.nama,
+      platNomor: p.kendaraan.plateNumber,
+      jenisKendaraan: p.kendaraan.type,
+      nomorGratis: p.gratis ? p.kendaraan.freeServiceUsed + 1 : null,
+      catatan: p.catatan,
+      alamatKunjungan: p.mode == ModeDealer.keRumah ? p.alamat : null,
+    );
+    booking.add(b);
+    return b;
+  }
+
+  BookingDealer _ganti(
+    String id, {
+    DateTime? jadwal,
+    StatusDealer? status,
+    String? alasan,
+    int? km,
+  }) {
+    final i = booking.indexWhere((b) => b.id == id);
+    final b = booking[i];
+    return booking[i] = BookingDealer(
+      id: b.id,
+      kode: b.kode,
+      dealer: b.dealer,
+      mode: b.mode,
+      jadwal: jadwal ?? b.jadwal,
+      biayaJasa: b.biayaJasa,
+      biayaKunjungan: b.biayaKunjungan,
+      estimasiSukuCadang: b.estimasiSukuCadang,
+      status: status ?? b.status,
+      dibuat: b.dibuat,
+      kendaraanId: b.kendaraanId,
+      namaKendaraan: b.namaKendaraan,
+      platNomor: b.platNomor,
+      jenisKendaraan: b.jenisKendaraan,
+      nomorGratis: b.nomorGratis,
+      catatan: b.catatan,
+      alamatKunjungan: b.alamatKunjungan,
+      alasanBatal: alasan,
+      odometerKm: km,
+    );
+  }
+
+  @override
+  Future<BookingDealer> ubahJadwal(String id, DateTime jadwal) async =>
+      _ganti(id, jadwal: jadwal);
+
+  @override
+  Future<BookingDealer> batalkan(String id, String alasan) async =>
+      _ganti(id, status: StatusDealer.dibatalkan, alasan: alasan);
+
+  @override
+  Future<BookingDealer> lanjutkan(String id, {int? odometerKm}) async {
+    final b = booking.firstWhere((b) => b.id == id);
+    final berikut =
+        StatusDealer.tahap[StatusDealer.tahap.indexOf(b.status) + 1];
+    final garasi = kendaraan;
+    if (berikut == StatusDealer.selesai && garasi != null) {
+      garasi.odometer = {...garasi.odometer, b.kendaraanId!: odometerKm!};
+      if (b.nomorGratis != null) {
+        garasi.kendaraan = [
+          for (final v in garasi.kendaraan)
+            v.id != b.kendaraanId
+                ? v
+                : Vehicle(
+                    id: v.id,
+                    type: v.type,
+                    brand: v.brand,
+                    model: v.model,
+                    plateNumber: v.plateNumber,
+                    isPrimary: v.isPrimary,
+                    freeServiceTotal: v.freeServiceTotal,
+                    freeServiceUsed: v.freeServiceUsed + 1,
+                    freeServiceMaxKm: v.freeServiceMaxKm,
+                  ),
+        ];
+      }
+    }
+    return _ganti(id, status: berikut, km: odometerKm);
+  }
+
+  @override
+  Future<List<BookingDealer>> daftar() async => booking.reversed.toList();
+
+  @override
+  Future<List<BookingDealer>> berjalan() async =>
+      booking.where((b) => b.status.berjalan).toList()
+        ..sort((a, b) => a.jadwal.compareTo(b.jadwal));
 }

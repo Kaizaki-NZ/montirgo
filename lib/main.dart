@@ -14,11 +14,13 @@ import 'providers/onboarding_provider.dart';
 import 'providers/pendaftaran_provider.dart';
 import 'providers/pesanan_aktif_provider.dart';
 import 'providers/theme_provider.dart';
+import 'providers/tiket_dealer_provider.dart';
 import 'screens/shared/auth_gate.dart';
 import 'screens/shared/setup_supabase_screen.dart';
 import 'services/auth_service.dart';
 import 'services/catalog_service.dart';
 import 'services/chat_service.dart';
+import 'services/dealer_service.dart';
 import 'services/location_service.dart';
 import 'services/mitra_service.dart';
 import 'services/notification_service.dart';
@@ -54,6 +56,7 @@ Future<void> main() async {
       mitra: MitraService(client),
       chat: ChatService(client),
       pendaftaran: PendaftaranService(client),
+      dealer: DealerService(client),
       notifikasi: notifikasi,
     );
   }
@@ -72,6 +75,7 @@ class Layanan {
     required this.mitra,
     required this.chat,
     required this.pendaftaran,
+    required this.dealer,
     required this.notifikasi,
   });
 
@@ -81,6 +85,7 @@ class Layanan {
   final MitraService mitra;
   final ChatService chat;
   final PendaftaranService pendaftaran;
+  final DealerService dealer;
   final NotificationService notifikasi;
 }
 
@@ -125,6 +130,7 @@ class MontirGoApp extends StatelessWidget {
           Provider<MitraService>.value(value: layanan.mitra),
           Provider<ChatService>.value(value: layanan.chat),
           Provider<PendaftaranService>.value(value: layanan.pendaftaran),
+          Provider<DealerService>.value(value: layanan.dealer),
           Provider<NotificationService>.value(value: layanan.notifikasi),
           // Dipakai Beranda dan layar yang dibuka darinya (route lain), jadi
           // dipasang di atas MaterialApp. Beranda memuat ulang saat dibuka.
@@ -136,6 +142,10 @@ class MontirGoApp extends StatelessWidget {
             create: (_) =>
                 PesananAktifProvider(layanan.pesanan, layanan.notifikasi),
             update: (_, auth, aktif) => aktif!..gantiAkun(auth.profile?.id),
+          ),
+          ChangeNotifierProxyProvider<AuthProvider, TiketDealerProvider>(
+            create: (_) => TiketDealerProvider(layanan.dealer),
+            update: (_, auth, tiket) => tiket!..gantiAkun(auth.profile?.id),
           ),
           // Sejak awal (bukan lazy): notifikasi chat harus muncul walau layar
           // pesanan belum pernah dibuka. Admin tidak ikut dalam chat.

@@ -205,7 +205,7 @@ Servis Berkala (45) → "Dealer Resmi"
 - **Konfirmasi disimulasikan**: booking langsung `confirmed` (tidak ada pihak dealer yang menyetujui).
   Status berikutnya (`vehicle_received → in_progress → completed`) dimajukan dengan tombol
   **"Simulasi: lanjutkan status"** di layar 44, hanya tampil bila `kShowDemoTools = true`.
-- **Slot jam**: tiap dealer punya jam buka tetap (08.00–15.00, per jam) dan kapasitas `slot_capacity` (mis. 2).
+- **Slot jam**: tiap dealer punya jam buka tetap (08.00–16.00 WIB, per jam, slot terakhir 15.00) dan kapasitas `slot_capacity` (mis. 2).
   Slot dianggap **Penuh** bila jumlah booking aktif di dealer & jam itu ≥ kapasitas (dihitung oleh RPC `dealer_slots()`).
 - **Jatah servis gratis** melekat ke kendaraan: diisi opsional di Tambah Kendaraan (39) lewat switch
   "Kendaraan baru dengan servis gratis dari dealer" → total jatah & batas km. Saat booking `completed` dengan paket
@@ -266,8 +266,8 @@ Keputusan: `pending` di rancangan awal **diganti** `searching` supaya sama denga
 | `saved_addresses` | `id`, `user_id`, `label`, `address`, `lat`, `lng` |
 | `emergency_contacts` | `id`, `user_id`, `name`, `phone` |
 | `maintenance_reminders` | `id`, `vehicle_id`, `catalog_id`, `last_service_date`, `last_service_km` (target km = `last_service_km + interval_km`, dihitung di Dart) |
-| `dealers` | `id`, `name` (pelesetan), `brand` (merek kendaraan yang dilayani, mis. 'Honda'), `vehicle_type`, `address`, `lat`, `lng`, `rating`, `offers_home_service`, `home_service_fee`, `regular_price`, `est_parts_price`, `open_hour` (8), `close_hour` (15), `slot_capacity` (2) — **hanya data seed, read-only** |
-| `dealer_bookings` | `id`, `booking_code` (unique, mis. `DLR-2612-0457`), `customer_id`, `vehicle_id`, `dealer_id`, `mode`, `is_free_service`, `free_service_number`, `scheduled_at`, `notes`, `service_fee`, `home_service_fee`, `est_parts_price`, `status`, `cancel_reason`, `odometer_km`, `created_at`, `updated_at` |
+| `dealers` | `id`, `name` (pelesetan), `brand` (merek kendaraan yang dilayani, mis. 'Honda'), `vehicle_type`, `address`, `lat`, `lng`, `rating`, `offers_home_service`, `home_service_fee`, `regular_price`, `est_parts_price`, `open_hour` (8), `close_hour` (16, jadi slot terakhir 15.00), `slot_capacity` (2) — **hanya data seed, read-only** |
+| `dealer_bookings` | `id`, `booking_code` (unique, mis. `DLR-2612-0457`), `customer_id`, `vehicle_id`, `dealer_id`, `mode`, `is_free_service`, `free_service_number`, `scheduled_at`, `notes`, `service_fee`, `home_service_fee`, `est_parts_price`, `status`, `cancel_reason`, `odometer_km`, `visit_lat`, `visit_lng`, `visit_address` (tiga terakhir hanya untuk servis ke rumah), `created_at`, `updated_at`. Satu kendaraan hanya boleh punya satu booking berjalan (indeks unik parsial) |
 
 Booking dealer **tidak** dimasukkan ke tabel `orders`: tidak ada mitra, tidak ada pelacakan, tidak ada pembayaran di
 aplikasi, dan statusnya berbeda. Tabel terpisah membuat RLS dan penjelasan ke dosen lebih sederhana.
@@ -295,9 +295,10 @@ Perbedaan dari riset: status verifikasi **tidak** disimpan di `partner_applicati
 | `start_quiz()` / `submit_quiz(answers)` | RPC | ambil 15 soal acak tanpa kunci; nilai di server, maks 3 percobaan, jeda 24 jam |
 | `submit_application()` | RPC | cek dokumen wajib + `quiz_passed` → `pending_verification` |
 | `review_application(user_id, decision, note)` | RPC admin | ubah status, catat reviewer |
+| `nearby_dealers(vehicle_id, lat, lng)` | RPC | dealer yang merek & jenis kendaraannya cocok, urut jarak, dengan `distance_km` dan `next_slot` |
 | `dealer_slots(dealer_id, date)` | RPC | daftar jam `open_hour..close_hour-1` + `is_full` (booking aktif di jam itu ≥ `slot_capacity`) |
-| `create_dealer_booking(dealer_id, vehicle_id, mode, is_free_service, scheduled_at, notes)` | RPC | cek kendaraan milik pemanggil, merek cocok, slot belum penuh, jatah gratis masih ada; hitung biaya; buat `booking_code`; status `confirmed` |
-| `advance_dealer_booking(booking_id, odometer_km?)` | RPC simulasi | majukan status satu langkah; saat `completed` dengan paket gratis → `free_service_used + 1` dan perbarui `maintenance_reminders` |
+| `create_dealer_booking(dealer_id, vehicle_id, mode, is_free_service, scheduled_at, notes, visit_lat, visit_lng, visit_address)` | RPC | minimal 1 jam dan maksimal 14 hari ke depan; cek kendaraan milik pemanggil, merek cocok, slot belum penuh, jatah gratis masih ada; hitung biaya; buat `booking_code`; status `confirmed` |
+| `advance_dealer_booking(booking_id, odometer_km?)` | RPC simulasi | majukan status satu langkah; saat `completed` dengan paket gratis → `free_service_used + 1`; `odometer_km` wajib. Pembaruan `maintenance_reminders` menyusul bersama fitur pengingat |
 | `reschedule_dealer_booking(booking_id, scheduled_at)` / `cancel_dealer_booking(booking_id, reason)` | RPC | hanya pemilik, hanya saat `confirmed` |
 
 Semua perubahan status order **lewat RPC**, bukan `update` langsung dari klien. Ini membuat aturan transisi
@@ -396,7 +397,7 @@ target_km = last_service_km + interval_km      (contoh: 12.450 + 2.000 = 14.450 
   untuk tinjauan 30 hari.
 - **Penjaga kolom profil** (`guard_profile_update`) hanya berlaku untuk perubahan dari aplikasi (role `authenticated`).
   Fungsi server dan SQL Editor tidak terhalang, sehingga trigger rating dan seed tetap bisa memperbarui profil.
-- `demo_place_near_me` baru memindahkan mitra contoh; pemindahan dealer ditambahkan bersama tabel `dealers` di M7.
+- `demo_place_near_me` memindahkan mitra contoh dan, sejak M7, juga dealer.
   Bucket `partner-docs` ditambahkan di M6.
 - **Pendaftaran mitra** (M6, 22 Des 2026). Tidak dibuat: `nib_number`, `service_area`, `expires_on`,
   `probation_jobs_done`, SKCK, dan log akses dokumen. Ditambah: `photo_code` (kode di foto kerja), `tools`, referensi
@@ -474,7 +475,7 @@ lisensi OFL), ditambah **Red Hat Mono SemiBold** (OFL) untuk pelat nomor & kode 
 
 | Paket | Fungsi | Kapan |
 |---|---|---|
-| `qr_flutter` (BSD-3) | QR kode booking di layar 44 | M7 Dealer Resmi |
+| (tanpa paket) | QR kode booking di layar 44 dibuat sendiri di `lib/core/qr_kecil.dart` (versi 1-M, maks. 20 karakter) | M7 Dealer Resmi |
 | `share_plus` (BSD-3) | Bagikan lokasi (SOS) / invoice | M7 |
 | `http` (BSD-3) + server demo OSRM | Garis rute mengikuti jalan; **wajib fallback** ke garis lurus bila gagal | Opsional |
 

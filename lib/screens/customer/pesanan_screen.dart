@@ -5,24 +5,50 @@ import '../../core/app_icons.dart';
 import '../../core/colors.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../models/dealer.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
+import '../../providers/tiket_dealer_provider.dart';
+import '../../services/dealer_service.dart';
 import '../../services/order_service.dart';
 import '../../widgets/chip_layanan.dart';
 import '../../widgets/error_banner.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import 'darurat/darurat_form_screen.dart';
+import 'dealer/kartu_tiket_dealer.dart';
+import 'dealer/tiket_dealer_screen.dart';
 import 'derek/pesan_derek_screen.dart';
 import 'layar_pesanan.dart';
 import 'servis/pilih_cara_servis_screen.dart';
 
+/// Satu baris di tab Pesanan: pesanan ke mitra atau booking dealer.
+class _Baris {
+  _Baris.pesanan(Order this.order)
+    : booking = null,
+      waktu = order.createdAt,
+      berlangsung = order.status.aktif || order.perluBayar;
+
+  _Baris.dealer(BookingDealer this.booking)
+    : order = null,
+      waktu = booking.dibuat,
+      berlangsung = booking.status.berjalan;
+
+  final Order? order;
+  final BookingDealer? booking;
+  final DateTime waktu;
+
+  /// Berjalan, atau sudah selesai tetapi belum lunas.
+  final bool berlangsung;
+}
+
 /// Layar 16 Pesanan (Stitch 16): tab Berlangsung (pesanan berjalan dan yang
-/// belum dibayar) dan Riwayat (selesai/dibatalkan). Setiap kartu memuat tag
+/// belum dibayar) dan Riwayat (selesai/dibatalkan), pesanan mitra dan booking
+/// dealer dalam satu daftar. Setiap kartu memuat tag
 /// jenis, status, kendaraan, tanggal, dan satu tombol aksi (ALUR.md 5).
 class PesananScreen extends StatefulWidget {
   const PesananScreen({super.key});
@@ -32,7 +58,7 @@ class PesananScreen extends StatefulWidget {
 }
 
 class _PesananScreenState extends State<PesananScreen> {
-  late Future<List<Order>> _daftar;
+  late Future<List<_Baris>> _daftar;
   int _tab = 0;
 
   @override
@@ -43,16 +69,26 @@ class _PesananScreenState extends State<PesananScreen> {
 
   void _muat() {
     final id = context.read<AuthProvider>().profile!.id;
-    _daftar = context.read<OrderService>().daftarPelanggan(id);
+    _daftar = _gabung(
+      context.read<OrderService>().daftarPelanggan(id),
+      context.read<DealerService>().daftar(),
+    );
+  }
+
+  /// Terbaru dulu, sama untuk kedua jenis.
+  static Future<List<_Baris>> _gabung(
+    Future<List<Order>> pesanan,
+    Future<List<BookingDealer>> dealer,
+  ) async {
+    final (o, d) = await (pesanan, dealer).wait;
+    return [...o.map(_Baris.pesanan), ...d.map(_Baris.dealer)]
+      ..sort((a, b) => b.waktu.compareTo(a.waktu));
   }
 
   Future<void> _segarkan() async {
     setState(_muat);
-    await _daftar.catchError((_) => <Order>[]);
+    await _daftar.catchError((_) => <_Baris>[]);
   }
-
-  /// Berjalan, atau sudah selesai tetapi belum lunas.
-  static bool _berlangsung(Order o) => o.status.aktif || o.perluBayar;
 
   Future<void> _buka(Order o) async {
     final aktif = context.read<PesananAktifProvider>();
@@ -60,6 +96,16 @@ class _PesananScreenState extends State<PesananScreen> {
         .push(MaterialPageRoute(builder: (_) => layarPesanan(o)));
     if (!mounted) return;
     aktif.muat();
+    await _segarkan();
+  }
+
+  Future<void> _bukaTiket(BookingDealer b) async {
+    final tiket = context.read<TiketDealerProvider>();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => TiketDealerScreen(booking: b)),
+    );
+    if (!mounted) return;
+    tiket.muat();
     await _segarkan();
   }
 
@@ -135,7 +181,7 @@ class _PesananScreenState extends State<PesananScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _segarkan,
-        child: FutureBuilder<List<Order>>(
+        child: FutureBuilder<List<_Baris>>(
           future: _daftar,
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
@@ -154,9 +200,9 @@ class _PesananScreenState extends State<PesananScreen> {
               );
             }
             final semua = snap.data!;
-            final daftar = _tab == 0
-                ? semua.where(_berlangsung).toList()
-                : semua.where((o) => !_berlangsung(o)).toList();
+            final daftar = semua
+                .where((b) => b.berlangsung == (_tab == 0))
+                .toList();
 
             if (daftar.isEmpty) {
               return ListView(
@@ -183,7 +229,14 @@ class _PesananScreenState extends State<PesananScreen> {
               itemCount: daftar.length,
               separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
               itemBuilder: (context, i) {
-                final o = daftar[i];
+                final booking = daftar[i].booking;
+                if (booking != null) {
+                  return KartuTiketPesanan(
+                    booking: booking,
+                    onLihat: () => _bukaTiket(booking),
+                  );
+                }
+                final o = daftar[i].order!;
                 return _tab == 0
                     ? _KartuBerlangsung(order: o, onAksi: () => _buka(o))
                     : _KartuRiwayat(

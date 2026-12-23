@@ -9,6 +9,7 @@ import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../core/geo.dart';
 import '../../core/theme.dart';
+import '../../models/dealer.dart';
 import '../../models/order.dart';
 import '../../models/service_package.dart';
 import '../../models/vehicle.dart';
@@ -16,12 +17,15 @@ import '../../providers/auth_provider.dart';
 import '../../providers/garasi_provider.dart';
 import '../../providers/lokasi_provider.dart';
 import '../../providers/pesanan_aktif_provider.dart';
+import '../../providers/tiket_dealer_provider.dart';
 import '../../services/order_service.dart';
 import '../../widgets/peta_osm.dart';
 import '../../widgets/segera_hadir.dart';
 import '../../widgets/status_chip.dart';
 import '../shared/izin_lokasi_screen.dart';
 import 'darurat/darurat_form_screen.dart';
+import 'dealer/kartu_tiket_dealer.dart';
+import 'dealer/tiket_dealer_screen.dart';
 import 'derek/pesan_derek_screen.dart';
 import 'garasi/tambah_kendaraan_screen.dart';
 import 'layar_pesanan.dart';
@@ -53,6 +57,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
     final lokasi = context.read<LokasiProvider>();
     if (lokasi.status == StatusLokasi.memeriksa) lokasi.mulai();
     context.read<PesananAktifProvider>().muat();
+    context.read<TiketDealerProvider>().muat();
     _ambilRingkasan();
   }
 
@@ -68,6 +73,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
   void _segarkan() {
     if (!mounted) return;
     context.read<PesananAktifProvider>().muat();
+    context.read<TiketDealerProvider>().muat();
     context.read<GarasiProvider>().muat();
     setState(_ambilRingkasan);
   }
@@ -131,6 +137,15 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
   Future<void> _bukaPesanan(Order order) async {
     await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => layarPesanan(order)));
+    _segarkan();
+  }
+
+  Future<void> _bukaTiket(BookingDealer booking) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TiketDealerScreen(booking: booking),
+      ),
+    );
     _segarkan();
   }
 
@@ -294,6 +309,7 @@ class _BerandaPelangganScreenState extends State<BerandaPelangganScreen> {
               onServis: _servisBerkala,
               onDerek: _derek,
               onBukaPesanan: _bukaPesanan,
+              onBukaTiket: _bukaTiket,
             ),
           ),
         ],
@@ -476,6 +492,7 @@ class _IsiSheet extends StatelessWidget {
     required this.onServis,
     required this.onDerek,
     required this.onBukaPesanan,
+    required this.onBukaTiket,
   });
 
   final ScrollController gulir;
@@ -485,12 +502,14 @@ class _IsiSheet extends StatelessWidget {
   final VoidCallback onServis;
   final VoidCallback onDerek;
   final void Function(Order) onBukaPesanan;
+  final void Function(BookingDealer) onBukaTiket;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     final text = Theme.of(context).textTheme;
     final aktif = context.watch<PesananAktifProvider>().order;
+    final tiket = context.watch<TiketDealerProvider>().berjalan.firstOrNull;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -527,6 +546,10 @@ class _IsiSheet extends StatelessWidget {
               order: aktif,
               onLihat: () => onBukaPesanan(aktif),
             ),
+            SizedBox(height: tiket == null ? AppSpace.md : AppSpace.xs),
+          ],
+          if (tiket != null) ...[
+            KartuTiketBeranda(booking: tiket, onLihat: () => onBukaTiket(tiket)),
             const SizedBox(height: AppSpace.md),
           ],
           Text('Butuh apa?', style: text.titleLarge),

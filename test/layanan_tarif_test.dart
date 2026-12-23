@@ -78,6 +78,7 @@ Future<_Uji> _buka(
         mitra: uji.mitra,
         chat: FakeChatService(),
         pendaftaran: FakePendaftaranService(),
+        dealer: FakeDealerService(),
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(
