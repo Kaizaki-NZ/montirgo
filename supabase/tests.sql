@@ -1099,6 +1099,143 @@ select public.demo_reset_application();
 select pg_temp.cek((select verification_status = 'draft' and not is_probation from public.profiles where id = auth.uid())
     and (select count(*) = 0 from public.partner_applications), 'akun demo bisa mengulang pendaftaran');
 
+-- -----------------------------------------------------------------------------
+-- 15. Servis di Dealer Resmi (simulasi)
+-- -----------------------------------------------------------------------------
+select pg_temp.keluar();
+create function pg_temp.d(p_no integer) returns uuid language sql immutable as $$
+  select ('00000000-0000-4000-c000-00000000000' || p_no)::uuid $$;
+create function pg_temp.v(p_no integer) returns uuid language sql immutable as $$
+  select ('00000000-0000-4000-b000-00000000000' || p_no)::uuid $$;
+-- Jam WIB, p_hari dari hari ini.
+create function pg_temp.jam(p_hari integer, p_jam integer) returns timestamptz language sql stable as $$
+  select ((now() at time zone 'Asia/Jakarta')::date + p_hari + make_interval(hours => p_jam)) at time zone 'Asia/Jakarta' $$;
+create function pg_temp.tgl(p_hari integer) returns date language sql stable as $$
+  select (now() at time zone 'Asia/Jakarta')::date + p_hari $$;
+create function pg_temp.booking(p_dealer integer, p_kendaraan uuid, p_jadwal timestamptz,
+                                p_gratis boolean default false, p_mode text default 'at_dealer')
+returns public.dealer_bookings language sql as $$
+  select public.create_dealer_booking(pg_temp.d(p_dealer), p_kendaraan, p_mode::public.dealer_service_mode,
+                                      p_gratis, p_jadwal, '  rem bunyi ',
+                                      case when p_mode = 'home_visit' then -7.78 end,
+                                      case when p_mode = 'home_visit' then 110.37 end, 'Jl. Tes 1') $$;
+
+-- Data awal yang pasti: booking dan jatah gratis akun demo bisa sudah berubah saat latihan.
+update public.dealer_bookings set status = 'cancelled', cancel_reason = 'tes'
+where status in ('confirmed', 'vehicle_received', 'in_progress');
+insert into public.vehicles (id, user_id, type, brand, model, plate_number, free_service_total, free_service_used, free_service_max_km)
+values ('00000000-0000-4000-b000-000000000091', pg_temp.u('rina'), 'motor', ' honda', 'Vario', 'AB 91 T', 4, 1, 4000),
+       ('00000000-0000-4000-b000-000000000092', pg_temp.u('sari'), 'motor', 'Honda', 'Scoopy', 'AB 92 T', null, 0, null),
+       ('00000000-0000-4000-b000-000000000093', pg_temp.u('rina'), 'motor', 'Vespa', 'Sprint', 'AB 93 T', null, 0, null);
+
+select pg_temp.masuk('rina');
+select pg_temp.cek((select count(*) = 3 and bool_and(lower(brand) = 'honda' and vehicle_type = 'motor')
+    from public.nearby_dealers('00000000-0000-4000-b000-000000000091', -7.78, 110.37)),
+  'dealer disaring menurut merek dan jenis kendaraan');
+select pg_temp.cek((select bool_and(next_slot >= now() + interval '1 hour')
+    from public.nearby_dealers('00000000-0000-4000-b000-000000000091', -7.78, 110.37)),
+  'setiap dealer punya slot kosong terdekat');
+select pg_temp.cek((select count(*) = 0 from public.nearby_dealers('00000000-0000-4000-b000-000000000093', -7.78, 110.37)),
+  'merek tanpa dealer menghasilkan daftar kosong');
+select pg_temp.cek((select count(*) = 0 from public.nearby_dealers('00000000-0000-4000-b000-000000000092', -7.78, 110.37)),
+  'kendaraan orang lain tidak bisa dipakai mencari dealer');
+select pg_temp.cek((select count(*) = 8 and min(starts_at) = pg_temp.jam(1, 8) and max(starts_at) = pg_temp.jam(1, 15)
+    and not bool_or(is_full) from public.dealer_slots(pg_temp.d(2), pg_temp.tgl(1))),
+  'slot besok pukul 08.00 sampai 15.00 WIB, semua kosong');
+
+select pg_temp.harus_gagal($$select pg_temp.booking(5, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9))$$,
+  'tidak melayani merek', 'dealer merek lain ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000092', pg_temp.jam(1, 9))$$,
+  'tidak ditemukan', 'booking dengan kendaraan orang lain ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 16))$$,
+  'tidak melayani jam', 'jam di luar jam buka ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9) + interval '30 minutes')$$,
+  'tidak melayani jam', 'jam setengah ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000091', pg_temp.jam(-1, 9))$$,
+  'terlalu dekat', 'jadwal lampau ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000091', pg_temp.jam(20, 9))$$,
+  '14 hari', 'jadwal terlalu jauh ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), false, 'home_visit')$$,
+  'servis ke rumah', 'servis ke rumah ditolak bila dealer tidak melayani');
+select pg_temp.harus_gagal($$select public.create_dealer_booking(pg_temp.d(1), '00000000-0000-4000-b000-000000000091',
+    'home_visit', false, pg_temp.jam(1, 9))$$, 'lokasi', 'servis ke rumah wajib punya lokasi');
+
+-- Booking gratis di dealer berkapasitas satu.
+select pg_temp.simpan('dealer1', (pg_temp.booking(2, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)).id);
+select pg_temp.cek((select status = 'confirmed' and booking_code ~ '^DLR-[0-9]{4}-[0-9]{4}$' and service_fee = 0
+      and free_service_number = 2 and home_service_fee = 0 and est_parts_price = 45000 and notes = 'rem bunyi'
+      and visit_lat is null and visit_address is null
+    from public.dealer_bookings where id = pg_temp.id('dealer1')),
+  'booking gratis langsung dikonfirmasi dengan jasa Rp0 dan jatah ke-2');
+select pg_temp.cek((select is_full from public.dealer_slots(pg_temp.d(2), pg_temp.tgl(1)) where starts_at = pg_temp.jam(1, 9)),
+  'slot menjadi penuh setelah kapasitas habis');
+select pg_temp.harus_gagal($$select pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(2, 9), true)$$,
+  'masih punya booking', 'satu kendaraan hanya satu booking berjalan');
+select pg_temp.harus_gagal($$update public.dealer_bookings set status = 'completed'$$,
+  'permission denied', 'booking tidak bisa diubah langsung dari aplikasi');
+select pg_temp.harus_gagal($$insert into public.dealer_bookings (booking_code, customer_id, dealer_id, mode, scheduled_at, service_fee)
+    values ('X', auth.uid(), pg_temp.d(1), 'at_dealer', now(), 0)$$,
+  'permission denied', 'booking tidak bisa dibuat langsung dari aplikasi');
+select pg_temp.harus_gagal($$insert into public.dealers (name, brand, vehicle_type, address, lat, lng, regular_price)
+    values ('X', 'Honda', 'motor', 'x', 0, 0, 0)$$, 'row-level security', 'pelanggan tidak bisa menambah dealer');
+
+select pg_temp.masuk('sari');
+select pg_temp.cek((select count(*) = 0 from public.dealer_bookings where id = pg_temp.id('dealer1')),
+  'booking orang lain tidak terlihat');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000092', pg_temp.jam(1, 9))$$,
+  'penuh', 'jam yang penuh ditolak');
+select pg_temp.harus_gagal($$select pg_temp.booking(2, '00000000-0000-4000-b000-000000000092', pg_temp.jam(1, 10), true)$$,
+  'sudah habis', 'kendaraan tanpa jatah tidak bisa memakai paket gratis');
+select pg_temp.harus_gagal($$select public.cancel_dealer_booking(pg_temp.id('dealer1'), 'iseng')$$,
+  'tidak ditemukan', 'booking orang lain tidak bisa dibatalkan');
+select pg_temp.harus_gagal($$select public.advance_dealer_booking(pg_temp.id('dealer1'))$$,
+  'tidak ditemukan', 'status booking orang lain tidak bisa dimajukan');
+select pg_temp.harus_gagal($$select public.claim_dealer_slot(pg_temp.d(2), now())$$,
+  'permission denied', 'fungsi bantu dealer tidak bisa dipanggil dari aplikasi');
+select pg_temp.simpan('dealer2', (pg_temp.booking(1, '00000000-0000-4000-b000-000000000092', pg_temp.jam(1, 9), false, 'home_visit')).id);
+select pg_temp.cek((select service_fee = 75000 and home_service_fee = 25000 and visit_lat = -7.78 and visit_address = 'Jl. Tes 1'
+      and free_service_number is null from public.dealer_bookings where id = pg_temp.id('dealer2')),
+  'servis ke rumah reguler memuat biaya jasa, kunjungan, dan alamat');
+
+-- Ubah jadwal, lalu jalankan sampai selesai.
+select pg_temp.masuk('rina');
+select pg_temp.harus_gagal($$select public.reschedule_dealer_booking(pg_temp.id('dealer1'), pg_temp.jam(1, 7))$$,
+  'tidak melayani jam', 'ubah jadwal ke jam tutup ditolak');
+select pg_temp.cek((public.reschedule_dealer_booking(pg_temp.id('dealer1'), pg_temp.jam(2, 15))).scheduled_at = pg_temp.jam(2, 15),
+  'jadwal booking bisa diubah');
+select pg_temp.cek((select not is_full from public.dealer_slots(pg_temp.d(2), pg_temp.tgl(1)) where starts_at = pg_temp.jam(1, 9)),
+  'slot lama kosong lagi setelah jadwal diubah');
+select pg_temp.cek((public.advance_dealer_booking(pg_temp.id('dealer1'))).status = 'vehicle_received', 'simulasi: kendaraan diterima');
+select pg_temp.harus_gagal($$select public.reschedule_dealer_booking(pg_temp.id('dealer1'), pg_temp.jam(3, 9))$$,
+  'tidak bisa diubah', 'jadwal terkunci setelah kendaraan diterima');
+select pg_temp.harus_gagal($$select public.cancel_dealer_booking(pg_temp.id('dealer1'), 'Jadwal berubah')$$,
+  'tidak bisa dibatalkan', 'booking terkunci setelah kendaraan diterima');
+select pg_temp.cek((public.advance_dealer_booking(pg_temp.id('dealer1'))).status = 'in_progress', 'simulasi: dikerjakan');
+select pg_temp.harus_gagal($$select public.advance_dealer_booking(pg_temp.id('dealer1'))$$,
+  'odometer', 'selesai wajib mencatat odometer');
+select pg_temp.cek((public.advance_dealer_booking(pg_temp.id('dealer1'), 3900)).odometer_km = 3900, 'simulasi: selesai dengan odometer');
+select pg_temp.cek((select free_service_used = 2 from public.vehicles where id = '00000000-0000-4000-b000-000000000091'),
+  'jatah servis gratis terpakai satu setelah selesai');
+select pg_temp.harus_gagal($$select public.advance_dealer_booking(pg_temp.id('dealer1'))$$,
+  'sudah selesai', 'booking selesai tidak bisa dimajukan lagi');
+
+-- Batal tidak memakai jatah, dan kendaraannya bisa dibooking lagi.
+select pg_temp.simpan('dealer3', (pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)).id);
+select pg_temp.harus_gagal($$select public.cancel_dealer_booking(pg_temp.id('dealer3'), ' ')$$, 'alasan', 'batal wajib beralasan');
+select pg_temp.cek((public.cancel_dealer_booking(pg_temp.id('dealer3'), 'Jadwal saya berubah')).status = 'cancelled', 'booking bisa dibatalkan');
+select pg_temp.cek((select free_service_used = 2 from public.vehicles where id = '00000000-0000-4000-b000-000000000091'),
+  'booking batal tidak memakai jatah gratis');
+select pg_temp.cek((pg_temp.booking(1, '00000000-0000-4000-b000-000000000091', pg_temp.jam(1, 9), true)).free_service_number = 3,
+  'setelah batal, kendaraan bisa dibooking lagi dengan jatah berikutnya');
+
+select public.demo_place_near_me(1.0, 100.0);
+select pg_temp.cek((select bool_and(public.haversine_km(1.0, 100.0, lat, lng) between 0.4 and 3.1) from public.dealers),
+  'alat demo ikut memindahkan dealer ke dekat pengguna');
+
+select pg_temp.masuk('admin');
+select pg_temp.cek((select count(*) = 3 from public.dealer_bookings where id in (pg_temp.id('dealer1'), pg_temp.id('dealer2'), pg_temp.id('dealer3'))),
+  'admin melihat semua booking dealer');
+
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
 

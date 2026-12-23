@@ -385,4 +385,27 @@ from public.partner_applications a
 where a.user_id = '00000000-0000-4000-a000-000000000005' and a.photo_code = 'MG-7K42'
   and not exists (select 1 from public.quiz_attempts q where q.user_id = a.user_id);
 
+
+-- -----------------------------------------------------------------------------
+-- 10. Dealer resmi contoh (nama pelesetan, bukan dealer sungguhan)
+-- -----------------------------------------------------------------------------
+-- Koordinat sementara di Yogyakarta; dipindah oleh demo_place_near_me.
+insert into public.dealers
+  (id, name, brand, vehicle_type, address, lat, lng, rating,
+   offers_home_service, home_service_fee, regular_price, est_parts_price, slot_capacity)
+values
+  ('00000000-0000-4000-c000-000000000001', 'AHAZZ Sinar Jaya Motor', 'Honda', 'motor',
+   'Jl. Kaliurang Km 6, Sleman', -7.7560, 110.3790, 4.8, true, 25000, 75000, 45000, 2),
+  ('00000000-0000-4000-c000-000000000002', 'AHAZZ Kaliurang', 'Honda', 'motor',
+   'Jl. Kaliurang Km 9, Sleman', -7.7330, 110.3860, 4.6, false, 0, 70000, 45000, 1),
+  ('00000000-0000-4000-c000-000000000003', 'Hondo Motor Magelang', 'Honda', 'motor',
+   'Jl. Magelang Km 5, Sleman', -7.7610, 110.3610, 4.7, true, 30000, 80000, 50000, 2),
+  ('00000000-0000-4000-c000-000000000004', 'Yamaho Mitra Gejayan', 'Yamaha', 'motor',
+   'Jl. Gejayan No. 21, Sleman', -7.7740, 110.3900, 4.7, true, 25000, 75000, 50000, 2),
+  ('00000000-0000-4000-c000-000000000005', 'Toyoto Ringroad Utara', 'Toyota', 'mobil',
+   'Jl. Ringroad Utara No. 88, Sleman', -7.7590, 110.4000, 4.7, true, 75000, 350000, 425000, 2),
+  ('00000000-0000-4000-c000-000000000006', 'Hondo Mobil Janti', 'Honda', 'mobil',
+   'Jl. Janti No. 12, Bantul', -7.8010, 110.4080, 4.5, false, 0, 375000, 450000, 2)
+on conflict (id) do nothing;
+
 commit;

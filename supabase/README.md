@@ -6,7 +6,7 @@
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
 | `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
-| `tests.sql` | Uji RLS & RPC (170 pengecekan), di-rollback di akhir | ya |
+| `tests.sql` | Uji RLS & RPC (213 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
@@ -40,6 +40,7 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | `2026-12-22_eskalasi_derek.sql` | Mitra menyarankan derek, pelanggan menyetujui atau menolak |
 | `2026-12-22_chat.sql` | Chat per order antara pelanggan dan mitranya |
 | `2026-12-22_pendaftaran_mitra.sql` | Pendaftaran mitra, 40 soal kuis, verifikasi admin, bucket `partner-docs`, pengajuan contoh Dedi |
+| `2026-12-23_dealer_resmi.sql` | Dealer Resmi (simulasi): 6 dealer contoh, slot jam, booking, jatah servis gratis |
 
 ## Akun demo
 
@@ -52,7 +53,7 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | `admin@montirgo.test` | admin | kata sandi terpisah, tanpa tombol demo |
 
 Ditambah 3 mitra contoh (Slamet, Bengkel Joko Maju, Hendra) yang kata sandinya acak, jadi tidak bisa dipakai login.
-Semua mitra demo dipindah ke 0,5–3 km dari posisi HP saat Demo Pelanggan memanggil `demo_place_near_me`.
+Semua mitra demo dan 6 dealer contoh dipindah ke 0,5–3 km dari posisi HP saat Demo Pelanggan memanggil `demo_place_near_me`.
 
 ## Aturan penting (ringkas)
 
@@ -69,6 +70,9 @@ Semua mitra demo dipindah ke 0,5–3 km dari posisi HP saat Demo Pelanggan meman
   `review_application` (admin). Soal dan kunci jawaban (`quiz_questions`) hanya bisa dibaca admin.
 - SQL tidak bisa menghapus file di Storage. Setelah keputusan, aplikasi admin yang menghapus foto KTP & selfie (disetujui)
   atau semua foto (ditolak). Bila gagal, tombol "Hapus Sisa Foto" muncul di Detail Verifikasi.
+- Dealer Resmi: `dealers` hanya bisa dibaca; `dealer_bookings` hanya bisa dibaca pemilik dan admin. Perubahan lewat
+  `create_dealer_booking`, `reschedule_dealer_booking`, `cancel_dealer_booking`, dan `advance_dealer_booking` (simulasi).
+  Jatah gratis baru berkurang saat servis selesai, jadi booking yang batal tidak menghabiskannya.
 - Kolom `role`, `verification_status`, `is_probation`, `rating_*` hanya bisa diubah admin atau fungsi server.
 
 Pesan error RPC sudah dalam Bahasa Indonesia, jadi bisa langsung ditampilkan di SnackBar.
