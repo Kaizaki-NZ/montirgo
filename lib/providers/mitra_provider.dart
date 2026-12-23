@@ -220,7 +220,11 @@ class MitraProvider extends ChangeNotifier {
       (_) => _muatOrderMasuk(),
     );
     unawaited(_muatPermintaan());
-    if (_online) await _mintaIzinLokasi();
+    if (_online) {
+      await _mintaIzinLokasi();
+      // Masih online dari sebelumnya, jadi tombol online tidak ditekan lagi.
+      unawaited(_notifikasi.mintaIzin());
+    }
     await _perbaruiPosisi();
     if (_online && !_dibuang) _hidupkanPemantauan();
   }

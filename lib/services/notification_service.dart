@@ -32,7 +32,8 @@ class NotificationService {
   }
 
   /// Android 13+ meminta izin notifikasi. Dipanggil saat pertama dibutuhkan
-  /// (pesanan dibuat / mitra online), bukan saat aplikasi dibuka.
+  /// (pelanggan punya pesanan berjalan / mitra online), bukan saat aplikasi
+  /// dibuka. Setelah dua kali ditolak, Android tidak menampilkannya lagi.
   Future<void> mintaIzin() async {
     if (!_siap) return;
     try {

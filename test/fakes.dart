@@ -1250,12 +1250,13 @@ class FakeChatService implements ChatService {
 
 class FakeNotificationService implements NotificationService {
   final tampil = <String>[];
+  int kaliMintaIzin = 0;
 
   @override
   Future<void> init() async {}
 
   @override
-  Future<void> mintaIzin() async {}
+  Future<void> mintaIzin() async => kaliMintaIzin++;
 
   @override
   Future<void> tampilkan({

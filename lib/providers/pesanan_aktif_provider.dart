@@ -14,10 +14,11 @@ import 'pemberitahu_status.dart';
 /// mitra lain), lalu Servis Berkala terjadwal yang paling dekat, lalu yang
 /// baru selesai dan belum diulas.
 class PesananAktifProvider extends ChangeNotifier {
-  PesananAktifProvider(this._layanan, NotificationService notifikasi)
-    : pemberitahu = PemberitahuStatus(notifikasi);
+  PesananAktifProvider(this._layanan, this._notifikasi)
+    : pemberitahu = PemberitahuStatus(_notifikasi);
 
   final OrderService _layanan;
+  final NotificationService _notifikasi;
 
   /// Dipakai bersama layar Lacak supaya satu perubahan = satu notifikasi.
   final PemberitahuStatus pemberitahu;
@@ -134,6 +135,8 @@ class PesananAktifProvider extends ChangeNotifier {
     _idDipantau = id;
     if (o == null || id == null) return;
     pemberitahu.catat(o);
+    // Mulai sekarang ada kabar yang ditunggu pelanggan.
+    unawaited(_notifikasi.mintaIzin());
     _sub = _layanan.pantau(id).listen(_terima, onError: (_) {});
   }
 
