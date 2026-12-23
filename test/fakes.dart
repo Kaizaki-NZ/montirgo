@@ -1646,6 +1646,7 @@ class FakeDealerService implements DealerService {
       alamatKunjungan: b.alamatKunjungan,
       alasanBatal: alasan,
       odometerKm: km,
+      diperbarui: clock.now(),
     );
   }
 

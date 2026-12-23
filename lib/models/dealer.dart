@@ -123,6 +123,7 @@ class BookingDealer {
     this.alamatKunjungan,
     this.alasanBatal,
     this.odometerKm,
+    this.diperbarui,
   });
 
   final String id;
@@ -148,6 +149,9 @@ class BookingDealer {
   final String? alamatKunjungan;
   final String? alasanBatal;
   final int? odometerKm;
+
+  /// Perubahan status terakhir; untuk booking selesai = waktu selesainya.
+  final DateTime? diperbarui;
 
   bool get keRumah => mode == ModeDealer.keRumah;
 
@@ -183,6 +187,7 @@ class BookingDealer {
       alamatKunjungan: map['visit_address'] as String?,
       alasanBatal: map['cancel_reason'] as String?,
       odometerKm: map['odometer_km'] as int?,
+      diperbarui: DateTime.tryParse(map['updated_at'] as String? ?? ''),
     );
   }
 }

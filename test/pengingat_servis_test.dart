@@ -1,8 +1,11 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:montirgo/main.dart';
 import 'package:montirgo/models/catatan_servis.dart';
+import 'package:montirgo/models/dealer.dart';
+import 'package:montirgo/models/order.dart';
 import 'package:montirgo/models/vehicle.dart';
 import 'package:montirgo/providers/auth_provider.dart';
 import 'package:montirgo/services/location_service.dart';
@@ -32,6 +35,7 @@ const _servis = CatatanServis(
 class Uji {
   final pesanan = FakeOrderService();
   final kendaraan = FakeVehicleService();
+  late final dealer = FakeDealerService(kendaraan);
 }
 
 Future<void> bukaAplikasi(
@@ -61,7 +65,7 @@ Future<void> bukaAplikasi(
         mitra: FakeMitraService(),
         chat: FakeChatService(),
         pendaftaran: FakePendaftaranService(),
-        dealer: FakeDealerService(uji.kendaraan),
+        dealer: uji.dealer,
         notifikasi: FakeNotificationService(),
       ),
       lokasi: FakeLocationService(IzinLokasi.diizinkan),
@@ -148,6 +152,51 @@ void main() {
     expect(find.text('Mau diservis oleh siapa?'), findsOneWidget);
     await tekan(tester, find.text('Montir & Bengkel MontirGo'));
     expect(find.textContaining('Rp100.000'), findsWidgets); // 90rb + 10rb
+  });
+
+  dengan('riwayat: tanpa derek, servis dealer memakai tanggal selesai', (
+    tester,
+  ) async {
+    final uji = Uji();
+    Order pesanan(String id, String jenis, String kendala) => Order.fromMap({
+      'id': id,
+      'customer_id': rina.id,
+      'vehicle_id': 'v-beat',
+      'service_type': jenis,
+      'package_id': 'p',
+      'status': 'completed',
+      'pickup_lat': -7.79,
+      'pickup_lng': 110.37,
+      'issue_category': kendala,
+      'final_price': 31000,
+      'payment_status': 'paid',
+      'created_at': '2026-12-20T02:00:00Z',
+      'completed_at': '2026-12-20T03:00:00Z',
+    });
+    uji.pesanan.pesanan.addAll({
+      'o1': pesanan('o1', 'emergency', 'Ban bocor'),
+      'o2': pesanan('o2', 'towing', 'Derek motor'),
+    });
+    final b = await uji.dealer.buat(
+      PermintaanDealer(
+        dealer: uji.dealer.dealer.first,
+        kendaraan: uji.kendaraan.kendaraan.first,
+        mode: ModeDealer.values.first,
+        gratis: false,
+        jadwal: FakeDealerService.jamWib(DateTime(2026, 12, 24), 9),
+        lokasi: const LatLng(-7.79, 110.37),
+      ),
+    );
+    await uji.dealer.lanjutkan(b.id);
+    await uji.dealer.lanjutkan(b.id);
+    await uji.dealer.lanjutkan(b.id, odometerKm: 12600);
+
+    await bukaAplikasi(tester, uji);
+    await tekan(tester, find.textContaining('Isi km servis terakhir'));
+    expect(find.text('Servis di AHAZZ Sinar Jaya Motor'), findsOneWidget);
+    expect(find.text('22 Des 2026 • 12.600 km'), findsOneWidget);
+    expect(find.text('Ban bocor'), findsOneWidget);
+    expect(find.text('Derek motor'), findsNothing);
   });
 
   dengan('odometer melewati target: "Waktunya ganti oli"', (tester) async {

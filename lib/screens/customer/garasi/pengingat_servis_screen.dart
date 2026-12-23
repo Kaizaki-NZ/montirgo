@@ -103,7 +103,9 @@ class _PengingatServisScreenState extends State<PengingatServisScreen> {
       ).wait;
       final hasil = <_Riwayat>[
         for (final o in pesanan)
-          if (o.vehicleId == id && o.status == OrderStatus.completed)
+          if (o.vehicleId == id &&
+              o.status == OrderStatus.completed &&
+              !o.derek)
             (
               judul: o.judul,
               waktu: o.completedAt ?? o.createdAt,
@@ -114,7 +116,7 @@ class _PengingatServisScreenState extends State<PengingatServisScreen> {
           if (b.kendaraanId == id && b.status == StatusDealer.selesai)
             (
               judul: 'Servis di ${b.dealer.nama}',
-              waktu: b.jadwal,
+              waktu: b.diperbarui ?? b.jadwal,
               km: b.odometerKm,
               harga: null, // dibayar di dealer
             ),
