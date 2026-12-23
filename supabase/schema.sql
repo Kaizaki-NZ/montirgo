@@ -47,7 +47,7 @@ create type public.dealer_service_mode   as enum ('at_dealer', 'home_visit');
 -- 2.1 profiles: satu baris per akun. Dibuat otomatis oleh trigger
 --     handle_new_user (bagian 5). Sumber tunggal status verifikasi mitra.
 create table public.profiles (
-  id                  uuid primary key references auth.users (id) on delete cascade,
+  id                  uuid primary key,                 -- = auth.users.id; dihapus lewat bagian 19
   full_name           text not null default '',
   phone               text,
   role                public.user_role not null default 'customer',
@@ -62,9 +62,15 @@ create table public.profiles (
   is_probation        boolean not null default false,
   service_radius_km   integer not null default 10,
   vehicle_types       public.vehicle_type[] not null default '{motor,mobil}',
+  consent_version     text,                              -- kebijakan privasi yang disetujui saat Daftar
+  consent_at          timestamptz,
+  deleted_at          timestamptz,                       -- akun dihapus, datanya sudah disamarkan
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now(),
 
+  constraint profiles_isi_wajar
+    check (char_length(full_name) <= 100 and phone ~ '^[+0-9 -]{0,20}$'
+           and char_length(avatar_url) <= 500),
   constraint profiles_partner_type_wajib
     check (role <> 'partner' or partner_type is not null),
   constraint profiles_radius_wajar
@@ -92,6 +98,9 @@ create table public.vehicles (
   free_service_max_km integer,
   created_at          timestamptz not null default now(),
 
+  constraint vehicles_isi_wajar
+    check (char_length(brand) <= 60 and char_length(model) <= 60
+           and char_length(plate_number) <= 20),
   constraint vehicles_tahun_wajar
     check (year is null or year between 1980 and 2100),
   constraint vehicles_jatah_wajar
@@ -183,6 +192,17 @@ create table public.orders (
   towing_answered_at      timestamptz,
   escalated_from_order_id uuid references public.orders (id),
 
+  -- Harga final jauh di atas estimasi (di atas price_limit) harus disetujui
+  -- pelanggan dulu. price_status: pending / approved / rejected.
+  proposed_price          integer,
+  price_reason            text,
+  price_status            text check (price_status in ('pending', 'approved', 'rejected')),
+
+  -- Nama saat order ditangani. Riwayat tetap punya nama walau profil lawan
+  -- order (dan nomor HP-nya) sudah tidak bisa dibaca lagi.
+  customer_name           text,
+  partner_name            text,
+
   accepted_at             timestamptz,
   completed_at            timestamptz,
   created_at              timestamptz not null default now(),
@@ -192,6 +212,10 @@ create table public.orders (
     check (service_type <> 'towing' or (dropoff_lat is not null and dropoff_lng is not null)),
   constraint orders_harga_wajar
     check (coalesce(estimated_price, 0) >= 0 and coalesce(final_price, 0) >= 0),
+  constraint orders_lokasi_wajar
+    check (pickup_lat between -90 and 90 and pickup_lng between -180 and 180
+           and dropoff_lat between -90 and 90 and dropoff_lng between -180 and 180
+           and distance_km >= 0),
   constraint orders_selesai_lengkap
     check (status <> 'completed'
            or (final_price is not null and proof_photo_path is not null and completed_at is not null))
@@ -236,7 +260,7 @@ create table public.reviews (
   customer_id uuid not null references public.profiles (id),
   partner_id  uuid not null references public.profiles (id),
   rating      integer not null check (rating between 1 and 5),
-  comment     text,
+  comment     text check (char_length(comment) <= 500),
   created_at  timestamptz not null default now()
 );
 
@@ -300,35 +324,20 @@ as $$
 $$;
 
 -- Apakah pengguna yang login berbagi order dengan profil ini? Dipakai agar
--- pelanggan bisa melihat nama mitranya dan sebaliknya.
+-- pelanggan bisa melihat nama dan nomor HP mitranya dan sebaliknya: selama
+-- order berjalan dan sampai 7 hari sesudahnya (mis. barang tertinggal).
 create function public.shares_order_with(p_profile_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select exists (
     select 1 from public.orders
-    where (customer_id = auth.uid() and partner_id = p_profile_id)
-       or (partner_id = auth.uid() and customer_id = p_profile_id)
-  );
-$$;
-
--- Apakah mitra yang login boleh melihat order 'searching' tanpa mitra dengan
--- jenis layanan ini? Syarat: verified, sedang online, dan tipenya cocok
--- (derek hanya untuk mitra towing; darurat untuk montir & bengkel).
-create function public.can_see_open_order(p_service_type public.service_type)
-returns boolean
-language sql stable security definer set search_path = ''
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid()
-      and role = 'partner'
-      and verification_status = 'verified'
-      and is_online
-      and case p_service_type
-            when 'towing'    then partner_type = 'towing'
-            when 'emergency' then partner_type in ('montir', 'bengkel')
-            else false   -- servis berkala selalu ditujukan ke mitra tertentu
+    where ((customer_id = auth.uid() and partner_id = p_profile_id)
+           or (partner_id = auth.uid() and customer_id = p_profile_id))
+      and case
+            when status in ('accepted', 'on_the_way', 'in_progress') then true
+            when status = 'searching' then search_expires_at > now()
+            else coalesce(completed_at, updated_at) > now() - interval '7 days'
           end
   );
 $$;
@@ -344,6 +353,48 @@ as $$
     power(sin(radians(lat2 - lat1) / 2), 2)
     + cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)
   ));
+$$;
+
+-- Apakah mitra yang login boleh melihat order 'searching' tanpa mitra ini?
+-- Syarat: verified, sedang online, tipenya cocok (derek hanya untuk mitra
+-- towing; darurat untuk montir & bengkel), menangani jenis kendaraannya, dan
+-- lokasi jemputnya di dalam radius layanan dari posisi terakhir mitra.
+create function public.can_see_open_order(
+  p_service_type public.service_type,
+  p_package_id   uuid,
+  p_lat          double precision,
+  p_lng          double precision
+)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    join public.partner_presence pp on pp.partner_id = p.id
+    join public.service_catalog c on c.id = p_package_id
+    where p.id = auth.uid()
+      and p.role = 'partner'
+      and p.verification_status = 'verified'
+      and p.is_online
+      and case p_service_type
+            when 'towing'    then p.partner_type = 'towing'
+            when 'emergency' then p.partner_type in ('montir', 'bengkel')
+            else false   -- servis berkala selalu ditujukan ke mitra tertentu
+          end
+      and c.vehicle_type = any (p.vehicle_types)
+      and public.haversine_km(p_lat, p_lng, pp.lat, pp.lng) * 1.3 <= p.service_radius_km
+  );
+$$;
+
+-- Batas harga final tanpa persetujuan pelanggan: 1,5 × estimasi, atau estimasi
+-- + Rp50.000 bila itu lebih besar. Sama dengan batasHargaFinal() di
+-- lib/core/estimasi.dart.
+create function public.price_limit(p_estimate integer)
+returns integer
+language sql immutable set search_path = ''
+as $$
+  select greatest(ceil(p_estimate * 1.5)::integer, p_estimate + 50000);
 $$;
 
 
@@ -384,6 +435,7 @@ declare
   meta    jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
   v_role  public.user_role;
   v_tipe  public.partner_type;
+  v_hp    text := regexp_replace(coalesce(meta ->> 'phone', ''), '[ -]', '', 'g');
 begin
   if meta ->> 'role' = 'partner' then
     v_role := 'partner';
@@ -396,14 +448,17 @@ begin
     v_role := 'customer';
   end if;
 
-  insert into public.profiles (id, full_name, phone, role, partner_type, verification_status)
+  insert into public.profiles (id, full_name, phone, role, partner_type, verification_status,
+                               consent_version, consent_at)
   values (
     new.id,
-    coalesce(meta ->> 'full_name', ''),
-    meta ->> 'phone',
+    left(trim(coalesce(meta ->> 'full_name', '')), 100),
+    case when v_hp ~ '^(08|\+628)[0-9]{8,12}$' then v_hp end,
     v_role,
     v_tipe,
-    case when v_role = 'partner' then 'draft'::public.verification_status end
+    case when v_role = 'partner' then 'draft'::public.verification_status end,
+    left(meta ->> 'consent_version', 20),
+    case when meta ->> 'consent_version' is not null then now() end
   );
   return new;
 end;
@@ -433,6 +488,9 @@ begin
        or new.verified_at         is distinct from old.verified_at
        or new.is_probation        is distinct from old.is_probation
        or new.is_demo             is distinct from old.is_demo
+       or new.consent_version     is distinct from old.consent_version
+       or new.consent_at          is distinct from old.consent_at
+       or new.deleted_at          is distinct from old.deleted_at
        or new.rating_avg          is distinct from old.rating_avg
        or new.rating_count        is distinct from old.rating_count then
       raise exception 'Kolom ini hanya bisa diubah admin.'
@@ -460,12 +518,15 @@ create trigger profiles_guard_update before update on public.profiles
 -- -----------------------------------------------------------------------------
 -- Aplikasi membuat order dengan INSERT biasa. Trigger ini memastikan order
 -- baru selalu mulai dari keadaan yang benar, apa pun yang dikirim aplikasi.
+-- Jarak dan estimasi biaya dihitung ulang di sini: harga dari aplikasi tidak
+-- pernah dipercaya.
 create function public.prepare_new_order()
 returns trigger
 language plpgsql set search_path = ''
 as $$
 declare
   v_paket public.service_catalog%rowtype;
+  v_jarak numeric;
 begin
   -- Data contoh dari seed (SQL Editor) boleh langsung berstatus apa pun.
   if current_user <> 'authenticated' then
@@ -488,6 +549,21 @@ begin
     raise exception 'Kendaraan tidak ditemukan di Garasi kamu.' using errcode = '22023';
   end if;
 
+  if new.pickup_lat is null or new.pickup_lng is null
+     or new.pickup_lat not between -90 and 90 or new.pickup_lng not between -180 and 180
+     or new.dropoff_lat not between -90 and 90 or new.dropoff_lng not between -180 and 180 then
+    raise exception 'Lokasi pesanan tidak valid. Pilih ulang titiknya di peta.' using errcode = '22023';
+  end if;
+  if new.issue_photo_path is not null and new.issue_photo_path not like new.id::text || '/issue-%' then
+    raise exception 'Foto tidak valid.' using errcode = '22023';
+  end if;
+  new.pickup_address    := left(new.pickup_address, 300);
+  new.dropoff_address   := left(new.dropoff_address, 300);
+  new.issue_category    := left(new.issue_category, 100);
+  new.issue_description := left(new.issue_description, 500);
+  new.created_at        := now();
+  new.updated_at        := now();
+
   -- Derek hasil eskalasi hanya dari order sendiri yang dereknya disetujui.
   if new.escalated_from_order_id is not null
      and (new.service_type <> 'towing' or not exists (
@@ -507,8 +583,55 @@ begin
     ) then
       raise exception 'Pilih mitra terverifikasi untuk Servis Berkala.' using errcode = '22023';
     end if;
+    if new.scheduled_at is null or new.scheduled_at <= now()
+       or new.scheduled_at > now() + interval '31 days' then
+      raise exception 'Jadwal servis harus setelah sekarang, paling lama 31 hari ke depan.'
+        using errcode = '22023';
+    end if;
   else
-    new.partner_id := null;
+    new.partner_id   := null;
+    new.scheduled_at := null;
+
+    -- Satu Darurat/Derek berjalan per pelanggan. Derek hasil eskalasi boleh
+    -- dipesan selagi order montir asalnya belum ditutup. Kunci di bawah
+    -- mencegah dua pesanan yang dikirim bersamaan sama-sama lolos.
+    perform pg_advisory_xact_lock(hashtextextended(new.customer_id::text, 0));
+    if exists (
+      select 1 from public.orders
+      where customer_id = new.customer_id and service_type <> 'routine'
+        and id is distinct from new.escalated_from_order_id
+        and (status in ('accepted', 'on_the_way', 'in_progress')
+             or (status = 'searching' and search_expires_at > now()))
+    ) then
+      raise exception 'Kamu masih punya pesanan yang berjalan. Selesaikan atau batalkan dulu.'
+        using errcode = '22023';
+    end if;
+  end if;
+
+  -- Jarak dan estimasi (rumus sama dengan lib/core/estimasi.dart).
+  if new.service_type = 'towing' then
+    if new.dropoff_lat is null or new.dropoff_lng is null then
+      raise exception 'Pilih tujuan derek.' using errcode = '22023';
+    end if;
+    new.distance_km := round((public.haversine_km(new.pickup_lat, new.pickup_lng,
+                                                  new.dropoff_lat, new.dropoff_lng) * 1.3)::numeric, 1);
+    if new.distance_km > 300 then
+      raise exception 'Tujuan derek terlalu jauh, maksimal 300 km.' using errcode = '22023';
+    end if;
+    new.estimated_price := v_paket.base_price + round(new.distance_km * v_paket.price_per_km)::integer;
+  else
+    -- Jarak mitra (terdekat, atau yang dipilih) menurut server. Angka aplikasi
+    -- tetap dipakai bila selisihnya wajar, karena mitra bisa bergeser sejak
+    -- estimasi ditampilkan; pelanggan membayar angka yang ia lihat.
+    v_jarak := public.partner_distance_km(new.pickup_lat, new.pickup_lng, new.package_id, new.partner_id);
+    new.distance_km := case
+      when v_jarak is null then least(greatest(new.distance_km, 0), 20)
+      when abs(new.distance_km - v_jarak) <= 1 then greatest(new.distance_km, 0)
+      else v_jarak
+    end;
+    new.estimated_price := v_paket.base_price
+      + case when new.service_type = 'routine' then 10000   -- biaya kunjungan
+             else v_paket.price_per_km * ceil(coalesce(new.distance_km, 0))::integer end;
   end if;
 
   new.status            := 'searching';
@@ -522,10 +645,6 @@ begin
   -- ditahan (simulasi). Tunai: diserahkan ke mitra setelah selesai.
   new.payment_method    := coalesce(new.payment_method, 'cash');
   if new.payment_method = 'digital' then
-    if coalesce(new.estimated_price, 0) <= 0 then
-      raise exception 'Estimasi biaya belum ada, pembayaran digital belum bisa dipakai.'
-        using errcode = '22023';
-    end if;
     new.payment_status  := 'held';
     new.held_amount     := new.estimated_price;
   else
@@ -541,6 +660,9 @@ begin
   new.towing_lng         := null;
   new.towing_address     := null;
   new.towing_answered_at := null;
+  new.proposed_price     := null;
+  new.price_reason       := null;
+  new.price_status       := null;
   new.accepted_at       := null;
   new.completed_at      := null;
   return new;
@@ -549,6 +671,27 @@ $$;
 
 create trigger orders_prepare_insert before insert on public.orders
   for each row execute function public.prepare_new_order();
+
+-- Nama kedua pihak dicatat begitu ada mitranya, dan dikosongkan lagi bila mitra
+-- melepas order: mitra lain yang melihat order terbuka tidak tahu nama pelanggan.
+-- Trigger berjalan menurut abjad namanya, jadi yang ini setelah orders_prepare_insert.
+create function public.fill_order_names()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  new.customer_name := null;
+  new.partner_name  := null;
+  if new.partner_id is not null then
+    select full_name into new.customer_name from public.profiles where id = new.customer_id;
+    select full_name into new.partner_name  from public.profiles where id = new.partner_id;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger orders_tulis_nama before insert or update of partner_id on public.orders
+  for each row execute function public.fill_order_names();
 
 
 -- -----------------------------------------------------------------------------
@@ -585,6 +728,21 @@ begin
   -- Tipe mitra harus cocok dengan jenis layanan.
   if (v_order.service_type = 'towing') <> (v_mitra.partner_type = 'towing') then
     raise exception 'Order ini bukan untuk tipe mitra kamu.' using errcode = '42501';
+  end if;
+
+  -- Darurat & Derek: jenis kendaraan cocok dan masih di sekitar mitra. Diberi
+  -- kelonggaran 1 km karena mitra bisa bergeser sejak kartunya tampil.
+  if v_order.service_type <> 'routine' then
+    if not exists (select 1 from public.service_catalog
+                   where id = v_order.package_id and vehicle_type = any (v_mitra.vehicle_types)) then
+      raise exception 'Kamu tidak menangani jenis kendaraan ini.' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.partner_presence pp
+                   where pp.partner_id = v_mitra.id
+                     and public.haversine_km(v_order.pickup_lat, v_order.pickup_lng, pp.lat, pp.lng) * 1.3
+                         <= v_mitra.service_radius_km + 1) then
+      raise exception 'Order ini di luar radius layananmu.' using errcode = '42501';
+    end if;
   end if;
 
   -- Satu order langsung (Darurat/Derek) pada satu waktu. Servis Berkala yang
@@ -677,8 +835,17 @@ begin
   if v_order.needs_towing and v_order.towing_answered_at is null then
     raise exception 'Tunggu jawaban pelanggan soal derek dulu.' using errcode = '22023';
   end if;
+  if v_order.price_status = 'pending' then
+    raise exception 'Tunggu jawaban pelanggan soal harga dulu.' using errcode = '22023';
+  end if;
   if coalesce(p_proof_photo_path, '') = '' then
     raise exception 'Foto bukti pekerjaan wajib diunggah.' using errcode = '22023';
+  end if;
+  -- Fotonya harus benar-benar sudah terunggah di folder order ini.
+  if p_proof_photo_path not like p_order_id::text || '/proof-%'
+     or not exists (select 1 from storage.objects
+                    where bucket_id = 'order-photos' and name = p_proof_photo_path) then
+    raise exception 'Foto bukti belum terunggah. Ambil fotonya lagi.' using errcode = '22023';
   end if;
   if v_order.service_type = 'routine' and not v_order.needs_towing and p_odometer_km is null then
     raise exception 'Isi odometer (km) untuk Servis Berkala.' using errcode = '22023';
@@ -697,6 +864,13 @@ begin
     end if;
     if p_final_price >= 100000000 then
       raise exception 'Harga final terlalu besar. Periksa lagi angkanya.' using errcode = '22023';
+    end if;
+    -- Jauh di atas estimasi: hanya sampai harga yang disetujui pelanggan.
+    if p_final_price > public.price_limit(v_order.estimated_price)
+       and not (v_order.price_status is not distinct from 'approved'
+                and p_final_price <= v_order.proposed_price) then
+      raise exception 'Harga final jauh di atas estimasi. Minta persetujuan pelanggan dulu.'
+        using errcode = '22023';
     end if;
     v_harga := p_final_price;
   end if;
@@ -736,7 +910,7 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_order  public.orders%rowtype;
-  v_alasan text := nullif(trim(coalesce(p_reason, '')), '');
+  v_alasan text := left(nullif(trim(coalesce(p_reason, '')), ''), 200);
 begin
   select * into v_order from public.orders where id = p_order_id for update;
   if not found or v_order.partner_id is distinct from auth.uid() then
@@ -748,6 +922,9 @@ begin
   end if;
   if v_order.needs_towing then
     raise exception 'Derek sudah disarankan untuk order ini.' using errcode = '22023';
+  end if;
+  if v_order.price_status = 'pending' then
+    raise exception 'Tunggu jawaban pelanggan soal harga dulu.' using errcode = '22023';
   end if;
   if v_alasan is null then
     raise exception 'Pilih alasan kendaraan perlu diderek.' using errcode = '22023';
@@ -762,7 +939,7 @@ begin
       towing_reason      = v_alasan,
       towing_lat         = p_lat,
       towing_lng         = p_lng,
-      towing_address     = nullif(trim(coalesce(p_address, '')), ''),
+      towing_address     = left(nullif(trim(coalesce(p_address, '')), ''), 300),
       towing_answered_at = null
   where id = p_order_id
   returning * into v_order;
@@ -804,6 +981,84 @@ begin
 end;
 $$;
 
+-- 7.2c Harga final jauh di atas estimasi: mitra mengajukan harga beserta
+--      alasannya, pelanggan menjawab. Bila ditolak, mitra bisa menutup order
+--      dengan harga sampai price_limit atau mengajukan harga lain.
+create function public.propose_price(p_order_id uuid, p_price integer, p_reason text)
+returns public.orders
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_order  public.orders%rowtype;
+  v_alasan text := left(nullif(trim(coalesce(p_reason, '')), ''), 200);
+begin
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found or v_order.partner_id is distinct from auth.uid() then
+    raise exception 'Order tidak ditemukan.' using errcode = 'P0002';
+  end if;
+  if v_order.status <> 'in_progress' or v_order.needs_towing then
+    raise exception 'Harga hanya bisa diajukan saat kendaraan sedang dikerjakan.'
+      using errcode = '22023';
+  end if;
+  if v_order.price_status = 'pending' then
+    raise exception 'Harga sudah diajukan. Tunggu jawaban pelanggan.' using errcode = '22023';
+  end if;
+  if p_price is null or p_price <= 0 then
+    raise exception 'Isi harga final.' using errcode = '22023';
+  end if;
+  if p_price >= 100000000 then
+    raise exception 'Harga final terlalu besar. Periksa lagi angkanya.' using errcode = '22023';
+  end if;
+  if p_price <= public.price_limit(v_order.estimated_price) then
+    raise exception 'Harga ini tidak perlu persetujuan. Langsung selesaikan pekerjaannya.'
+      using errcode = '22023';
+  end if;
+  if v_alasan is null then
+    raise exception 'Tulis alasan harganya naik.' using errcode = '22023';
+  end if;
+
+  update public.orders
+  set proposed_price = p_price, price_reason = v_alasan, price_status = 'pending'
+  where id = p_order_id
+  returning * into v_order;
+  return v_order;
+end;
+$$;
+
+--      Pelanggan: setuju atau menolak. Mitra: hanya menarik ajuannya kembali
+--      (p_agree = false) selama belum dijawab.
+create function public.respond_price(p_order_id uuid, p_agree boolean)
+returns public.orders
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_order     public.orders%rowtype;
+  v_pelanggan boolean;
+begin
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found
+     or (v_order.customer_id <> auth.uid() and v_order.partner_id is distinct from auth.uid()) then
+    raise exception 'Order tidak ditemukan.' using errcode = 'P0002';
+  end if;
+  v_pelanggan := v_order.customer_id = auth.uid();
+
+  if p_agree is null or (p_agree and not v_pelanggan) then
+    raise exception 'Hanya pelanggan yang bisa menyetujui harga.' using errcode = '42501';
+  end if;
+  if v_order.status <> 'in_progress' or v_order.price_status is distinct from 'pending' then
+    raise exception 'Ajuan harga ini sudah tidak berlaku.' using errcode = '22023';
+  end if;
+
+  update public.orders
+  set price_status   = case when p_agree then 'approved' when v_pelanggan then 'rejected' end,
+      proposed_price = case when v_pelanggan then proposed_price end,
+      price_reason   = case when v_pelanggan then price_reason end
+  where id = p_order_id
+  returning * into v_order;
+  return v_order;
+end;
+$$;
+
 -- 7.3 Membatalkan order.
 --     Pelanggan: boleh selama belum 'in_progress'. Bila waktu mencari sudah
 --       habis, alasan otomatis 'no_partner'; selain itu wajib menulis alasan.
@@ -819,7 +1074,7 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_order public.orders%rowtype;
-  v_note  text := nullif(trim(coalesce(p_note, '')), '');
+  v_note  text := left(nullif(trim(coalesce(p_note, '')), ''), 300);
 begin
   select * into v_order from public.orders where id = p_order_id for update;
   if not found or auth.uid() is null
@@ -1022,6 +1277,23 @@ as $$
   order by distance_km, p.rating_avg desc;
 $$;
 
+-- Jarak mitra terdekat yang cocok untuk paket ini, atau mitra tertentu. Dipakai
+-- prepare_new_order untuk menghitung estimasi. Null = tidak ada mitra.
+create function public.partner_distance_km(
+  p_lat        double precision,
+  p_lng        double precision,
+  p_package_id uuid,
+  p_partner_id uuid default null
+)
+returns numeric
+language sql stable security definer set search_path = ''
+as $$
+  select min(n.distance_km)
+  from public.service_catalog c
+  cross join lateral public.nearby_partners(p_lat, p_lng, c.vehicle_type, c.id) n
+  where c.id = p_package_id and (p_partner_id is null or n.id = p_partner_id);
+$$;
+
 -- 8.2 Alat demo: memindahkan semua mitra contoh (is_demo) dan dealer ke sebaran
 --     acak 0,5–3 km dari posisi pemanggil, supaya demo bisa di mana saja.
 --     Hanya untuk akun demo. Mengembalikan jumlah mitra yang dipindah.
@@ -1174,7 +1446,7 @@ create policy "order: pihak terkait, order terbuka yang cocok, atau admin"
     customer_id = auth.uid()
     or partner_id = auth.uid()
     or (status = 'searching' and partner_id is null and search_expires_at > now()
-        and public.can_see_open_order(service_type))
+        and public.can_see_open_order(service_type, package_id, pickup_lat, pickup_lng))
     or public.is_admin()
   );
 
@@ -1279,7 +1551,8 @@ grant execute on function
   public.is_verified_partner(),
   public.is_order_participant(uuid),
   public.shares_order_with(uuid),
-  public.can_see_open_order(public.service_type),
+  public.can_see_open_order(public.service_type, uuid, double precision, double precision),
+  public.price_limit(integer),
   public.haversine_km(double precision, double precision, double precision, double precision)
 to authenticated, service_role;
 
@@ -1291,11 +1564,14 @@ revoke execute on function
   public.update_order_status(uuid, public.order_status, integer, text, integer),
   public.request_towing(uuid, text, double precision, double precision, text),
   public.respond_towing(uuid, boolean),
+  public.propose_price(uuid, integer, text),
+  public.respond_price(uuid, boolean),
   public.cancel_order(uuid, text),
   public.pay_order(uuid, public.payment_method),
   public.send_message(uuid, uuid, text, text),
   public.mark_messages_read(uuid),
   public.nearby_partners(double precision, double precision, public.vehicle_type, uuid),
+  public.partner_distance_km(double precision, double precision, uuid, uuid),
   public.demo_place_near_me(double precision, double precision)
 from public, anon;
 
@@ -1304,11 +1580,14 @@ grant execute on function
   public.update_order_status(uuid, public.order_status, integer, text, integer),
   public.request_towing(uuid, text, double precision, double precision, text),
   public.respond_towing(uuid, boolean),
+  public.propose_price(uuid, integer, text),
+  public.respond_price(uuid, boolean),
   public.cancel_order(uuid, text),
   public.pay_order(uuid, public.payment_method),
   public.send_message(uuid, uuid, text, text),
   public.mark_messages_read(uuid),
   public.nearby_partners(double precision, double precision, public.vehicle_type, uuid),
+  public.partner_distance_km(double precision, double precision, uuid, uuid),
   public.demo_place_near_me(double precision, double precision)
 to authenticated;
 
@@ -1317,6 +1596,7 @@ revoke execute on function
   public.handle_new_user(),
   public.guard_profile_update(),
   public.prepare_new_order(),
+  public.fill_order_names(),
   public.on_review_insert(),
   public.set_updated_at()
 from public, anon, authenticated;
@@ -1385,6 +1665,22 @@ create policy "foto order: pihak terkait boleh unggah"
         and auth.uid() in (o.customer_id, o.partner_id))
   );
 
+-- Untuk Hapus Akun (bagian 19): pengguna menghapus foto kendala dan foto chat
+-- miliknya sendiri setelah ordernya berakhir. Foto bukti pekerjaan tetap ada.
+create policy "foto order: hapus foto sendiri setelah order berakhir"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'order-photos'
+    and exists (
+      select 1 from public.orders o
+      where o.id::text = (storage.foldername(name))[1]
+        and o.status in ('completed', 'cancelled')
+        and ((o.customer_id = auth.uid() and o.issue_photo_path = storage.objects.name)
+             or exists (select 1 from public.messages m
+                        where m.order_id = o.id and m.sender_id = auth.uid()
+                          and m.photo_path = storage.objects.name)))
+  );
+
 
 -- -----------------------------------------------------------------------------
 -- 14. Pendaftaran mitra dan verifikasi admin (M6)
@@ -1425,7 +1721,12 @@ create table public.partner_applications (
   review_note       text,
   reviewed_at       timestamptz,
   created_at        timestamptz not null default now(),
-  updated_at        timestamptz not null default now()
+  updated_at        timestamptz not null default now(),
+  constraint partner_applications_isi_wajar
+    check (char_length(consent_version) <= 20 and cardinality(tools) <= 50
+           and char_length(reference_name) <= 100 and char_length(reference_phone) <= 20
+           and char_length(business_name) <= 100 and char_length(business_address) <= 300
+           and char_length(mechanic_name) <= 100)
 );
 
 -- Foto dokumen dan bukti keahlian. slot = urutan foto (foto hasil kerja 1–3).
@@ -1978,7 +2279,8 @@ to authenticated;
 -- 14.7 Foto dokumen: bucket privat -------------------------------------------------
 -- partner-docs → {user_id}/{doc_type}-{uuid}.jpg. Hanya pemilik dan admin yang
 -- bisa membuka (signed URL 60 detik). Setelah dikirim, mitra tidak bisa lagi
--- menambah atau menghapus foto sampai admin memutuskan.
+-- menambah foto sampai admin memutuskan. Menghapus milik sendiri selalu boleh
+-- (hak hapus data, UU PDP).
 insert into storage.buckets (id, name, public)
 values ('partner-docs', 'partner-docs', false)
 on conflict (id) do nothing;
@@ -1997,8 +2299,7 @@ create policy "dokumen mitra: unggah ke folder sendiri"
 create policy "dokumen mitra: pemilik atau admin menghapus"
   on storage.objects for delete to authenticated
   using (bucket_id = 'partner-docs'
-         and (public.is_admin()
-              or ((storage.foldername(name))[1] = auth.uid()::text and public.can_edit_application())));
+         and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
 
 -- 14.8 Realtime: keputusan admin langsung sampai ke HP mitra --------------------------
 do $$
@@ -2736,3 +3037,146 @@ grant select, insert, update, delete on public.saved_addresses, public.emergency
 grant all on public.saved_addresses, public.emergency_contacts to service_role;
 
 revoke execute on function public.batasi_data_pribadi() from public, anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 19. Hapus akun
+-- -----------------------------------------------------------------------------
+-- Data pribadi dihapus. Catatan transaksi (harga, tanggal, layanan) tetap ada
+-- tanpa identitas karena juga milik pihak lain di order itu; pelanggan, mitra,
+-- dan pembukuan masih membutuhkannya. Karena itu profiles tidak lagi ikut
+-- terhapus otomatis bersama auth.users: trigger di bawah yang mengurusnya, baik
+-- akun dihapus dari aplikasi maupun dari dashboard Supabase.
+
+create function public.anonymize_user(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_samar constant text := 'Akun dihapus';
+begin
+  -- Data yang hanya milik pengguna ini.
+  delete from public.vehicles             where user_id = p_user_id;
+  delete from public.saved_addresses      where user_id = p_user_id;
+  delete from public.emergency_contacts   where user_id = p_user_id;
+  delete from public.favorites            where p_user_id in (customer_id, partner_id);
+  delete from public.partner_presence     where partner_id = p_user_id;
+  delete from public.partner_locations    where partner_id = p_user_id;
+  delete from public.partner_services     where partner_id = p_user_id;
+  delete from public.partner_applications where user_id = p_user_id;
+  delete from public.quiz_attempts        where user_id = p_user_id;
+
+  -- Order sebagai pelanggan: lokasi dibulatkan ke ±1 km, teks bebas dihapus.
+  update public.orders
+  set customer_name     = case when customer_name is not null then v_samar end,
+      pickup_lat        = round(pickup_lat::numeric, 2),
+      pickup_lng        = round(pickup_lng::numeric, 2),
+      pickup_address    = null,
+      dropoff_lat       = round(dropoff_lat::numeric, 2),
+      dropoff_lng       = round(dropoff_lng::numeric, 2),
+      dropoff_address   = null,
+      towing_lat        = round(towing_lat::numeric, 2),
+      towing_lng        = round(towing_lng::numeric, 2),
+      towing_address    = null,
+      issue_description = null,
+      issue_photo_path  = null
+  where customer_id = p_user_id;
+  update public.orders set partner_name = v_samar where partner_id = p_user_id;
+  update public.orders set cancel_note = null where cancelled_by = p_user_id;
+
+  update public.dealer_bookings
+  set notes         = null,
+      visit_address = null,
+      visit_lat     = round(visit_lat::numeric, 2),
+      visit_lng     = round(visit_lng::numeric, 2)
+  where customer_id = p_user_id;
+  update public.messages set body = '(pesan dihapus)', photo_path = null where sender_id = p_user_id;
+  update public.reviews  set comment = null where customer_id = p_user_id;
+
+  -- Tanpa catatan transaksi, profilnya dihapus sekalian. Selain itu disamarkan.
+  begin
+    delete from public.profiles where id = p_user_id;
+  exception when foreign_key_violation then
+    update public.profiles
+    set full_name = v_samar, phone = null, avatar_url = null, is_online = false,
+        verification_status = case when role = 'partner'
+                                   then 'suspended'::public.verification_status end,
+        deleted_at = now()
+    where id = p_user_id;
+  end;
+end;
+$$;
+
+create function public.on_auth_user_deleted()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform public.anonymize_user(old.id);
+  return old;
+end;
+$$;
+
+create trigger on_auth_user_deleted
+  after delete on auth.users
+  for each row execute function public.on_auth_user_deleted();
+
+-- Alasan akun belum boleh dihapus, atau null bila boleh. Aplikasi memeriksanya
+-- sebelum menghapus foto, supaya tidak ada yang terhapus setengah jalan.
+create function public.delete_account_blocker()
+returns text
+language sql stable security definer set search_path = ''
+as $$
+  select case
+    when p.id is null or p.deleted_at is not null then 'Akun tidak ditemukan.'
+    when p.is_demo then 'Akun contoh untuk demo tidak bisa dihapus.'
+    when p.role = 'admin' then 'Akun admin tidak bisa dihapus dari aplikasi.'
+    when exists (
+      select 1 from public.orders o
+      where auth.uid() in (o.customer_id, o.partner_id)
+        and (o.status in ('accepted', 'on_the_way', 'in_progress')
+             or (o.status = 'searching' and o.search_expires_at > now()))
+    ) then 'Masih ada pesanan yang berjalan. Selesaikan atau batalkan dulu.'
+    when exists (
+      select 1 from public.orders o
+      where o.customer_id = auth.uid() and o.status = 'completed'
+        and o.payment_status in ('unpaid', 'held')
+    ) then 'Masih ada pesanan yang belum lunas. Lunasi dulu.'
+    when exists (
+      select 1 from public.dealer_bookings b
+      where b.customer_id = auth.uid() and b.status not in ('completed', 'cancelled')
+    ) then 'Masih ada booking dealer yang berjalan. Selesaikan atau batalkan dulu.'
+  end
+  from (select auth.uid() as id) saya
+  left join public.profiles p on p.id = saya.id;
+$$;
+
+create function public.delete_my_account()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_halangan text;
+begin
+  -- Order baru untuk akun ini menunggu sampai penghapusan selesai.
+  perform 1 from public.profiles where id = auth.uid() for update;
+  v_halangan := public.delete_account_blocker();
+  if v_halangan is not null then
+    raise exception '%', v_halangan using errcode = '22023';
+  end if;
+
+  -- Pencarian yang sudah habis waktunya tetapi belum ditutup.
+  update public.orders
+  set status = 'cancelled', cancel_reason = 'no_partner',
+      payment_status = case when payment_status = 'held' then 'refunded' else payment_status end
+  where auth.uid() in (customer_id, partner_id) and status = 'searching';
+
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke execute on function public.anonymize_user(uuid), public.on_auth_user_deleted()
+from public, anon, authenticated;
+revoke execute on function public.delete_account_blocker(), public.delete_my_account()
+from public, anon;
+grant execute on function public.delete_account_blocker(), public.delete_my_account()
+to authenticated;

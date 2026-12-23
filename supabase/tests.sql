@@ -120,6 +120,32 @@ begin
 end;
 $$;
 
+-- Mengunggah foto bukti ke folder order, mengembalikan path-nya.
+create function pg_temp.bukti(p_order text) returns text language plpgsql as $$
+declare
+  v_path text := pg_temp.id(p_order)::text || '/proof-1.jpg';
+begin
+  if not exists (select 1 from storage.objects where bucket_id = 'order-photos' and name = v_path) then
+    insert into storage.objects (bucket_id, name) values ('order-photos', v_path);
+  end if;
+  return v_path;
+end;
+$$;
+
+-- Order darurat Rina yang disisipkan pemilik database: melewati aturan "satu
+-- Darurat/Derek berjalan per pelanggan" untuk tes yang butuh beberapa order.
+create function pg_temp.sisipkan(p_simpan text, p_paket text) returns void language plpgsql as $$
+declare
+  v_id uuid;
+begin
+  insert into public.orders (customer_id, service_type, package_id, pickup_lat, pickup_lng,
+                             distance_km, estimated_price, payment_method)
+  values (pg_temp.u('rina'), 'emergency', pg_temp.paket(p_paket), -7.7830, 110.3700, 1.6, 31000, 'cash')
+  returning id into v_id;
+  perform pg_temp.simpan(p_simpan, v_id);
+end;
+$$;
+
 -- Berapa order dengan id ini yang terlihat oleh pengguna yang login?
 create function pg_temp.terlihat(p_order text) returns integer language sql stable as $$
   select count(*)::integer from public.orders where id = pg_temp.id(p_order);
@@ -337,14 +363,14 @@ select pg_temp.harus_gagal(
   format($$select public.update_order_status(%L, 'completed', 35000)$$, pg_temp.id('darurat')),
   'Foto bukti', 'selesai wajib foto bukti');
 select pg_temp.harus_gagal(
-  format($$select public.update_order_status(%L, 'completed', null, 'x/bukti.jpg')$$, pg_temp.id('darurat')),
+  format($$select public.update_order_status(%L, 'completed', null, pg_temp.bukti('darurat'))$$, pg_temp.id('darurat')),
   'harga final', 'selesai wajib harga final');
 
 select pg_temp.cek(
   (select final_price = 35000 and platform_fee = 3500 and partner_earning = 31500
           and completed_at is not null and payment_status = 'paid'
    from public.update_order_status(pg_temp.id('darurat'), 'completed', 35000,
-                                   pg_temp.id('darurat')::text || '/proof-1.jpg')),
+                                   pg_temp.bukti('darurat'))),
   'selesai: potongan 10% dihitung otomatis, tunai dianggap diterima mitra');
 
 select pg_temp.masuk('rina');
@@ -384,7 +410,7 @@ select pg_temp.harus_gagal(
 -- -----------------------------------------------------------------------------
 -- 7. Mitra membatalkan order darurat → muncul lagi untuk mitra lain
 -- -----------------------------------------------------------------------------
-select pg_temp.masuk('rina');
+select pg_temp.masuk('sari');
 select pg_temp.buat_order('darurat2', 'Aki soak (motor)');
 
 select pg_temp.masuk('budi');
@@ -475,11 +501,11 @@ select public.accept_order(pg_temp.id('berkala2'));
 select public.update_order_status(pg_temp.id('berkala2'), 'on_the_way');
 select public.update_order_status(pg_temp.id('berkala2'), 'in_progress');
 select pg_temp.harus_gagal(
-  format($$select public.update_order_status(%L, 'completed', 70000, 'x/bukti.jpg')$$, pg_temp.id('berkala2')),
+  format($$select public.update_order_status(%L, 'completed', 70000, pg_temp.bukti('berkala2'))$$, pg_temp.id('berkala2')),
   'odometer', 'servis berkala wajib odometer saat selesai');
 select pg_temp.cek(
   (select odometer_km = 14450
-   from public.update_order_status(pg_temp.id('berkala2'), 'completed', 70000, 'x/bukti.jpg', 14450)),
+   from public.update_order_status(pg_temp.id('berkala2'), 'completed', 70000, pg_temp.bukti('berkala2'), 14450)),
   'servis berkala selesai dengan odometer');
 
 
@@ -489,11 +515,10 @@ select pg_temp.cek(
 select pg_temp.keluar();
 update public.profiles set is_probation = true where id = pg_temp.u('slamet');
 
-select pg_temp.masuk('rina');
-select pg_temp.buat_order('berat', 'Mogok / mesin mati (motor)');
-select pg_temp.buat_order('ringan2', 'Ban bocor (motor)');
-select pg_temp.buat_order('ringan3', 'Ban bocor (motor)');
-select pg_temp.buat_order('ringan4', 'Ban bocor (motor)');
+select pg_temp.sisipkan('berat', 'Mogok / mesin mati (motor)');
+select pg_temp.sisipkan('ringan2', 'Ban bocor (motor)');
+select pg_temp.sisipkan('ringan3', 'Ban bocor (motor)');
+select pg_temp.sisipkan('ringan4', 'Ban bocor (motor)');
 
 select pg_temp.masuk('slamet');
 -- Slamet sudah menerima 'darurat2' hari ini (bagian 7) dan belum selesai.
@@ -506,12 +531,12 @@ select pg_temp.harus_gagal(
   format('select public.accept_order(%L)', pg_temp.id('ringan2')),
   'Selesaikan dulu order', 'juga tidak bisa selagi mengerjakan');
 select pg_temp.harus_gagal(
-  format($$select public.update_order_status(%L, 'completed', 100000000, 'x/bukti.jpg')$$, pg_temp.id('darurat2')),
+  format($$select public.update_order_status(%L, 'completed', 100000000, pg_temp.bukti('darurat2'))$$, pg_temp.id('darurat2')),
   'terlalu besar', 'harga final dibatasi di bawah Rp100 juta');
 select pg_temp.harus_gagal(
-  format($$select public.update_order_status(%L, 'completed', 90000, 'x/bukti.jpg', 2000001)$$, pg_temp.id('darurat2')),
+  format($$select public.update_order_status(%L, 'completed', 90000, pg_temp.bukti('darurat2'), 2000001)$$, pg_temp.id('darurat2')),
   'tidak masuk akal', 'odometer dibatasi 2 juta km');
-select public.update_order_status(pg_temp.id('darurat2'), 'completed', 90000, 'x/bukti.jpg');
+select public.update_order_status(pg_temp.id('darurat2'), 'completed', 80000, pg_temp.bukti('darurat2'));
 select pg_temp.harus_gagal(
   format('select public.accept_order(%L)', pg_temp.id('berat')),
   'layanan ringan', 'masa percobaan: tidak bisa menerima layanan berat');
@@ -519,14 +544,16 @@ select pg_temp.harus_gagal(
 select public.accept_order(pg_temp.id('ringan2'));
 select public.update_order_status(pg_temp.id('ringan2'), 'on_the_way');
 select public.update_order_status(pg_temp.id('ringan2'), 'in_progress');
-select public.update_order_status(pg_temp.id('ringan2'), 'completed', 30000, 'x/bukti.jpg');
+select public.update_order_status(pg_temp.id('ringan2'), 'completed', 30000, pg_temp.bukti('ringan2'));
 select public.accept_order(pg_temp.id('ringan3'));
 select public.update_order_status(pg_temp.id('ringan3'), 'on_the_way');
 select public.update_order_status(pg_temp.id('ringan3'), 'in_progress');
-select public.update_order_status(pg_temp.id('ringan3'), 'completed', 30000, 'x/bukti.jpg');
+select public.update_order_status(pg_temp.id('ringan3'), 'completed', 30000, pg_temp.bukti('ringan3'));
 select pg_temp.harus_gagal(
   format('select public.accept_order(%L)', pg_temp.id('ringan4')),
   'Batas 3 order', 'masa percobaan: maksimal 3 order per hari');
+select pg_temp.keluar();
+update public.orders set status = 'cancelled' where id in (pg_temp.id('berat'), pg_temp.id('ringan4'));
 
 
 -- -----------------------------------------------------------------------------
@@ -573,6 +600,8 @@ select pg_temp.cek(
    from public.partner_presence pp join public.profiles p on p.id = pp.partner_id
    where p.is_demo),
   'mitra contoh berada 0,5–3 km dari posisi pemanggil');
+-- Kembali ke Yogyakarta, 1,6 km (perkiraan lewat jalan) dari titik pesanan tes.
+update public.partner_presence set lat = -7.7719, lng = 110.3700, updated_at = now();
 
 select pg_temp.masuk('sari');
 select pg_temp.harus_gagal(
@@ -630,7 +659,7 @@ begin
   perform public.accept_order(pg_temp.id(p_order));
   perform public.update_order_status(pg_temp.id(p_order), 'on_the_way');
   perform public.update_order_status(pg_temp.id(p_order), 'in_progress');
-  v_order := public.update_order_status(pg_temp.id(p_order), 'completed', p_harga, 'x/bukti.jpg');
+  v_order := public.update_order_status(pg_temp.id(p_order), 'completed', p_harga, pg_temp.bukti(p_order));
   return v_order;
 end;
 $$;
@@ -641,9 +670,6 @@ select pg_temp.cek(
   (select payment_method = 'digital' and payment_status = 'held' and held_amount = 31000
    from public.orders where id = pg_temp.id('digital1')),
   'digital: dana sebesar estimasi ditahan saat memesan');
-select pg_temp.harus_gagal(
-  $$select pg_temp.buat_digital('x', null)$$,
-  'Estimasi biaya belum ada', 'digital wajib punya estimasi');
 select pg_temp.harus_gagal(
   format($$select public.pay_order(%L, 'cash')$$, pg_temp.id('digital1')),
   'tidak bisa dibayar', 'dana tidak bisa dicairkan sebelum order selesai');
@@ -740,7 +766,7 @@ select pg_temp.harus_gagal(
   format($$select public.respond_towing(%L, true)$$, pg_temp.id('naik1')),
   'Hanya pelanggan', 'mitra tidak bisa menyetujui sarannya sendiri');
 select pg_temp.harus_gagal(
-  format($$select public.update_order_status(%L, 'completed', 31000, 'x/bukti.jpg')$$, pg_temp.id('naik1')),
+  format($$select public.update_order_status(%L, 'completed', 31000, pg_temp.bukti('naik1'))$$, pg_temp.id('naik1')),
   'Tunggu jawaban', 'order tidak bisa ditutup sebelum pelanggan menjawab');
 select pg_temp.cek(
   (select not needs_towing and towing_answered_at is null
@@ -798,7 +824,7 @@ select pg_temp.harus_gagal(
   'Foto bukti', 'foto kondisi kendaraan tetap wajib');
 select pg_temp.cek(
   (select final_price = 31000 and partner_earning = 27900 and payment_status = 'paid'
-   from public.update_order_status(pg_temp.id('naik1'), 'completed', 90000, 'x/bukti.jpg')),
+   from public.update_order_status(pg_temp.id('naik1'), 'completed', 90000, pg_temp.bukti('naik1'))),
   'order yang dieskalasi ditagih biaya cek, bukan harga isian mitra');
 
 -- -----------------------------------------------------------------------------
@@ -810,6 +836,7 @@ returns public.messages language sql as $$
 $$;
 
 select pg_temp.masuk('rina');
+select public.cancel_order(pg_temp.id('derek_naik'), 'Batal diderek');
 select pg_temp.buat_digital('chat1');
 select pg_temp.harus_gagal($$select pg_temp.kirim('chat1', 'Halo')$$,
   'selama pesanan ditangani', 'chat belum bisa dipakai selagi mencari montir');
@@ -1106,6 +1133,8 @@ insert into public.orders (customer_id, service_type, package_id, pickup_lat, pi
 select auth.uid(), 'towing', pg_temp.paket('Derek motor'), -7.78, 110.37, -7.80, 110.38, 180000
 returning pg_temp.simpan('derek_baru', id);
 select pg_temp.masuk_id(pg_temp.a(2));
+update public.profiles set is_online = true where id = auth.uid();
+insert into public.partner_presence (partner_id, lat, lng) values (auth.uid(), -7.78, 110.38);
 select pg_temp.cek((public.accept_order(pg_temp.id('derek_baru'))).partner_id = pg_temp.a(2),
   'mitra derek masa percobaan bisa menerima order derek');
 
@@ -1456,6 +1485,278 @@ select pg_temp.cek((select count(*) = 10 from public.saved_addresses) and (selec
   'orang lain tidak bisa menghapus alamat dan kontak');
 delete from public.emergency_contacts where name = 'Adik';
 select pg_temp.cek((select count(*) = 2 from public.emergency_contacts), 'pemilik menghapus kontak daruratnya');
+
+-- 19. Perbaikan QA -----------------------------------------------------------------
+-- 19.1 Harga, jarak, dan isian order dihitung/diperiksa server.
+select pg_temp.keluar();
+update public.orders set status = 'cancelled' where status not in ('completed', 'cancelled');
+delete from public.partner_presence;
+insert into public.partner_presence (partner_id, lat, lng)
+select id, -7.7719, 110.3700 from public.profiles
+where role = 'partner' and verification_status = 'verified';   -- 1,6 km dari titik pesanan
+update public.profiles set is_online = true, is_probation = false, vehicle_types = '{motor,mobil}', service_radius_km = 10
+where role = 'partner' and verification_status = 'verified';
+
+-- Order dengan isian bebas, seperti aplikasi yang dimodifikasi.
+create function pg_temp.isi(p_simpan text, p_paket text, p_isi jsonb default '{}') returns void language plpgsql as $$
+declare
+  v public.orders%rowtype;
+begin
+  v := jsonb_populate_record(null::public.orders, jsonb_build_object(
+         'id', gen_random_uuid(), 'customer_id', auth.uid(), 'package_id', pg_temp.paket(p_paket),
+         'service_type', (select service_type from public.service_catalog where name = p_paket),
+         'pickup_lat', -7.7830, 'pickup_lng', 110.3700, 'distance_km', 1.6, 'estimated_price', 1) || p_isi);
+  insert into public.orders (id, customer_id, partner_id, service_type, package_id, pickup_lat, pickup_lng,
+                             pickup_address, dropoff_lat, dropoff_lng, distance_km, estimated_price,
+                             payment_method, scheduled_at, issue_description, issue_photo_path, created_at,
+                             proposed_price, price_status, customer_name)
+  values (v.id, v.customer_id, v.partner_id, v.service_type, v.package_id, v.pickup_lat, v.pickup_lng,
+          v.pickup_address, v.dropoff_lat, v.dropoff_lng, v.distance_km, v.estimated_price,
+          v.payment_method, v.scheduled_at, v.issue_description, v.issue_photo_path, v.created_at,
+          v.proposed_price, v.price_status, v.customer_name);
+  perform pg_temp.simpan(p_simpan, v.id);
+end;
+$$;
+create function pg_temp.lihat(p_order text) returns public.orders language sql stable as $$
+  select * from public.orders where id = pg_temp.id(p_order);
+$$;
+create function pg_temp.batalkan(p_order text) returns void language sql as $$
+  select public.cancel_order(pg_temp.id(p_order), 'tes');
+$$;
+
+select pg_temp.masuk('rina');
+select pg_temp.isi('q1', 'Ban bocor (motor)', '{"payment_method": "digital", "created_at": "2001-01-01",
+  "proposed_price": 9000000, "price_status": "approved", "customer_name": "Palsu"}'
+  || jsonb_build_object('issue_description', repeat('a', 9000), 'pickup_address', repeat('b', 9000)));
+select pg_temp.cek((select estimated_price = 31000 and held_amount = 31000 from pg_temp.lihat('q1')),
+  'estimasi Rp1 dari aplikasi diganti hitungan server, dana ditahan mengikutinya');
+select pg_temp.cek((select created_at = now() and proposed_price is null and price_status is null
+    and customer_name is null and char_length(issue_description) = 500 and char_length(pickup_address) = 300
+  from pg_temp.lihat('q1')), 'waktu, harga ajuan, dan nama tidak bisa dipalsukan; teks panjang dipotong');
+select pg_temp.harus_gagal($$select pg_temp.isi('x', 'Aki soak (motor)')$$,
+  'masih punya pesanan', 'satu Darurat/Derek berjalan per pelanggan');
+select pg_temp.harus_gagal($$select pg_temp.isi('x', 'Derek motor', '{"dropoff_lat": -7.76, "dropoff_lng": 110.38}')$$,
+  'masih punya pesanan', 'derek biasa juga ditolak selagi darurat berjalan');
+select pg_temp.batalkan('q1');
+
+select pg_temp.isi('q2', 'Ban bocor (motor)', '{"distance_km": -500}');
+select pg_temp.cek((select distance_km = 1.6 and estimated_price = 31000 from pg_temp.lihat('q2')),
+  'jarak negatif diganti jarak mitra terdekat menurut server');
+select pg_temp.batalkan('q2');
+select pg_temp.isi('q3', 'Ban bocor (motor)', '{"distance_km": 2.4}');
+select pg_temp.cek((select distance_km = 2.4 and estimated_price = 34000 from pg_temp.lihat('q3')),
+  'selisih jarak yang wajar dipertahankan: pelanggan membayar angka yang ia lihat');
+select pg_temp.batalkan('q3');
+select pg_temp.isi('q4', 'Ban bocor (motor)', '{"pickup_lat": 1.5, "pickup_lng": 124.8, "distance_km": 9999}');
+select pg_temp.cek((select distance_km = 20 from pg_temp.lihat('q4')),
+  'tanpa mitra di sekitar, jarak dari aplikasi dibatasi 20 km');
+select pg_temp.batalkan('q4');
+select pg_temp.isi('q5', 'Derek motor', '{"dropoff_lat": -7.76, "dropoff_lng": 110.38, "distance_km": 0.1}');
+select pg_temp.cek((select distance_km = 3.6 and estimated_price = c.base_price + 3.6 * c.price_per_km
+  from pg_temp.lihat('q5') o join public.service_catalog c on c.id = o.package_id),
+  'harga derek dihitung dari dua titik di peta');
+select pg_temp.batalkan('q5');
+select pg_temp.harus_gagal($$select pg_temp.isi('x', 'Derek motor', '{"dropoff_lat": 40, "dropoff_lng": 10}')$$,
+  'terlalu jauh', 'tujuan derek dibatasi 300 km');
+select pg_temp.harus_gagal($$select pg_temp.isi('x', 'Derek motor')$$, 'tujuan derek', 'derek wajib punya tujuan');
+select pg_temp.harus_gagal($$select pg_temp.isi('x', 'Ban bocor (motor)', '{"pickup_lat": 999}')$$,
+  'Lokasi pesanan tidak valid', 'lintang 999 ditolak');
+select pg_temp.harus_gagal($$select pg_temp.isi('x', 'Ban bocor (motor)', '{"issue_photo_path": "order-lain/issue-1.jpg"}')$$,
+  'Foto tidak valid', 'foto kendala hanya di folder ordernya sendiri');
+
+create function pg_temp.servis(p_simpan text, p_kapan interval) returns void language sql as $$
+  select pg_temp.isi(p_simpan, 'Ganti oli (motor)',
+    jsonb_build_object('partner_id', pg_temp.u('budi'), 'scheduled_at', now() + p_kapan));
+$$;
+select pg_temp.harus_gagal($$select pg_temp.servis('x', '-1 day')$$, 'Jadwal servis', 'jadwal di masa lalu ditolak');
+select pg_temp.harus_gagal($$select pg_temp.servis('x', '400 days')$$, 'Jadwal servis', 'jadwal terlalu jauh ditolak');
+select pg_temp.servis('q6', '2 days');
+select pg_temp.cek((select estimated_price = c.base_price + 10000 and customer_name is not null and partner_name = 'Budi Santoso'
+  from pg_temp.lihat('q6') o join public.service_catalog c on c.id = o.package_id),
+  'servis berkala: harga paket + biaya kunjungan, nama kedua pihak tercatat');
+select pg_temp.batalkan('q6');
+
+-- 19.2 Mitra hanya melihat order di radiusnya dan sesuai jenis kendaraannya.
+select pg_temp.isi('r1', 'Ban bocor (motor)');
+select pg_temp.masuk('budi');
+select pg_temp.cek((select customer_name is null and id is not null from pg_temp.lihat('r1')),
+  'mitra di sekitar melihat order, tanpa nama pelanggan');
+select pg_temp.keluar();
+update public.partner_presence set lat = -7.5 where partner_id = pg_temp.u('budi');
+delete from public.partner_presence where partner_id = pg_temp.u('slamet');
+update public.profiles set vehicle_types = '{mobil}' where id = pg_temp.u('joko');
+select pg_temp.masuk('budi');
+select pg_temp.cek(pg_temp.terlihat('r1') = 0, 'order di luar radius tidak terlihat');
+select pg_temp.harus_gagal(format('select public.accept_order(%L)', pg_temp.id('r1')),
+  'di luar radius', 'order di luar radius tidak bisa diterima');
+select pg_temp.masuk('slamet');
+select pg_temp.cek(pg_temp.terlihat('r1') = 0, 'tanpa posisi, mitra tidak melihat lokasi pelanggan');
+select pg_temp.masuk('joko');
+select pg_temp.cek(pg_temp.terlihat('r1') = 0, 'mitra mobil tidak melihat order motor');
+select pg_temp.harus_gagal(format('select public.accept_order(%L)', pg_temp.id('r1')),
+  'jenis kendaraan', 'mitra mobil tidak bisa menerima order motor');
+select pg_temp.keluar();
+update public.partner_presence set lat = -7.7719 where partner_id = pg_temp.u('budi');
+
+-- 19.3 Foto bukti harus ada, harga jauh di atas estimasi harus disetujui.
+select pg_temp.masuk('budi');
+select public.accept_order(pg_temp.id('r1'));
+select pg_temp.cek((select customer_name is not null and partner_name = 'Budi Santoso' from pg_temp.lihat('r1')),
+  'nama kedua pihak tercatat saat order diterima');
+select public.update_order_status(pg_temp.id('r1'), 'on_the_way');
+create function pg_temp.selesai(p_order text, p_harga integer, p_foto text default null) returns public.orders language sql as $$
+  select public.update_order_status(pg_temp.id(p_order), 'completed', p_harga, coalesce(p_foto, pg_temp.bukti(p_order)));
+$$;
+create function pg_temp.ajukan(p_order text, p_harga integer, p_alasan text default 'Ban dalam harus diganti')
+returns public.orders language sql as $$
+  select public.propose_price(pg_temp.id(p_order), p_harga, p_alasan);
+$$;
+create function pg_temp.jawab(p_order text, p_setuju boolean) returns public.orders language sql as $$
+  select public.respond_price(pg_temp.id(p_order), p_setuju);
+$$;
+select pg_temp.harus_gagal($$select pg_temp.ajukan('r1', 200000)$$,
+  'sedang dikerjakan', 'harga belum bisa diajukan sebelum kendaraan dikerjakan');
+select public.update_order_status(pg_temp.id('r1'), 'in_progress');
+select pg_temp.harus_gagal(
+  format($$select pg_temp.selesai('r1', 31000, %L)$$, pg_temp.id('r1')::text || '/proof-tidak-ada.jpg'),
+  'belum terunggah', 'foto bukti yang berkasnya tidak ada ditolak');
+select pg_temp.harus_gagal($$select pg_temp.selesai('r1', 31000, 'contoh/bukti.jpg')$$,
+  'belum terunggah', 'foto dari folder lain ditolak');
+select pg_temp.cek(public.price_limit(31000) = 81000 and public.price_limit(200000) = 300000,
+  'batas harga: estimasi + Rp50.000 atau 1,5 kali');
+select pg_temp.harus_gagal($$select pg_temp.selesai('r1', 81001)$$,
+  'persetujuan pelanggan', 'harga jauh di atas estimasi butuh persetujuan');
+select pg_temp.harus_gagal($$select pg_temp.ajukan('r1', 81000)$$,
+  'tidak perlu persetujuan', 'harga wajar tidak perlu diajukan');
+select pg_temp.harus_gagal($$select pg_temp.ajukan('r1', 200000, '  ')$$, 'Tulis alasan', 'ajuan harga wajib punya alasan');
+select pg_temp.harus_gagal($$select pg_temp.ajukan('r1', 100000000)$$, 'terlalu besar', 'ajuan harga di bawah Rp100 juta');
+select pg_temp.cek((select price_status = 'pending' and proposed_price = 200000 from pg_temp.ajukan('r1', 200000)),
+  'mitra mengajukan harga: menunggu pelanggan');
+select pg_temp.harus_gagal($$select pg_temp.ajukan('r1', 300000)$$, 'sudah diajukan', 'ajuan kedua menunggu jawaban pertama');
+select pg_temp.harus_gagal($$select pg_temp.jawab('r1', true)$$, 'Hanya pelanggan', 'mitra tidak bisa menyetujui harganya sendiri');
+select pg_temp.harus_gagal($$select pg_temp.selesai('r1', 31000)$$, 'soal harga', 'order tidak ditutup selagi menunggu jawaban');
+select pg_temp.harus_gagal($$select pg_temp.sarankan('r1')$$, 'soal harga', 'derek tidak disarankan selagi menunggu jawaban harga');
+select pg_temp.cek((select price_status is null and proposed_price is null from pg_temp.jawab('r1', false)),
+  'mitra menarik ajuannya');
+select pg_temp.ajukan('r1', 200000);
+select pg_temp.masuk('joko');
+select pg_temp.harus_gagal($$select pg_temp.jawab('r1', true)$$, 'tidak ditemukan', 'orang lain tidak bisa menjawab harga');
+select pg_temp.masuk('rina');
+select pg_temp.cek((select price_status = 'rejected' from pg_temp.jawab('r1', false)), 'pelanggan menolak harga');
+select pg_temp.harus_gagal($$select pg_temp.jawab('r1', true)$$, 'tidak berlaku', 'ajuan yang sudah dijawab tidak bisa dijawab lagi');
+select pg_temp.masuk('budi');
+select pg_temp.harus_gagal($$select pg_temp.selesai('r1', 200000)$$, 'persetujuan pelanggan', 'harga yang ditolak tidak bisa dipakai');
+select pg_temp.ajukan('r1', 150000);
+select pg_temp.masuk('rina');
+select pg_temp.cek((select price_status = 'approved' from pg_temp.jawab('r1', true)), 'pelanggan menyetujui harga');
+select pg_temp.masuk('budi');
+select pg_temp.harus_gagal($$select pg_temp.selesai('r1', 150001)$$, 'persetujuan pelanggan', 'tidak boleh melebihi harga yang disetujui');
+select pg_temp.cek((select status = 'completed' and final_price = 150000 from pg_temp.selesai('r1', 150000)),
+  'selesai dengan harga yang disetujui');
+
+-- 19.4 Nomor HP lawan order tertutup lagi setelah 7 hari.
+create function pg_temp.hp(p_nama text) returns bigint language sql stable as $$
+  select count(*) from public.profiles where id = pg_temp.u(p_nama) and phone is not null;
+$$;
+select pg_temp.cek(pg_temp.hp('rina') = 1, 'nomor HP pelanggan masih terbaca tepat setelah selesai');
+select pg_temp.keluar();
+alter table public.orders disable trigger orders_set_updated_at;
+update public.orders set updated_at = now() - interval '8 days', completed_at = completed_at - interval '8 days'
+where customer_id = pg_temp.u('rina') and status in ('completed', 'cancelled');
+alter table public.orders enable trigger orders_set_updated_at;
+select pg_temp.masuk('budi');
+select pg_temp.cek(pg_temp.hp('rina') = 0, 'nomor HP pelanggan tertutup setelah 7 hari');
+select pg_temp.cek((select customer_name is not null from pg_temp.lihat('r1')), 'riwayat tetap punya nama pelanggan');
+select pg_temp.masuk('rina');
+select pg_temp.cek(pg_temp.hp('budi') = 0, 'nomor HP mitra tertutup setelah 7 hari');
+
+-- 19.5 Pendaftaran: nomor HP dan nama dirapikan, persetujuan dicatat.
+select pg_temp.keluar();
+create function pg_temp.daftar(p_id uuid, p_meta jsonb) returns void language sql as $$
+  insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated',
+          'tes.' || right(p_id::text, 4) || '@montirgo.test', p_meta, now(), now());
+$$;
+select pg_temp.daftar('00000000-0000-4000-a000-0000000000b1', jsonb_build_object('full_name', '  ' || repeat('n', 500),
+  'phone', '0812-3456 7890', 'consent_version', 'v1.0'));
+select pg_temp.daftar('00000000-0000-4000-a000-0000000000b2', '{"full_name": "Tes Baru", "phone": "<script>"}');
+select pg_temp.cek((select char_length(full_name) = 100 and phone = '081234567890' and consent_version = 'v1.0' and consent_at = now()
+  from public.profiles where id = '00000000-0000-4000-a000-0000000000b1'), 'nama dipotong, nomor HP dirapikan, persetujuan tercatat');
+select pg_temp.cek((select phone is null and consent_at is null from public.profiles where id = '00000000-0000-4000-a000-0000000000b2'),
+  'nomor HP yang bukan nomor dikosongkan');
+select pg_temp.masuk_id('00000000-0000-4000-a000-0000000000b2');
+select pg_temp.harus_gagal($$update public.profiles set full_name = repeat('x', 101) where id = auth.uid()$$,
+  'profiles_isi_wajar', 'nama terlalu panjang ditolak');
+select pg_temp.harus_gagal($$update public.profiles set consent_at = now() where id = auth.uid()$$,
+  'hanya bisa diubah admin', 'catatan persetujuan tidak bisa diubah');
+
+-- 19.6 Hapus akun.
+select pg_temp.masuk('rina');
+select pg_temp.harus_gagal('select public.delete_my_account()', 'Akun contoh', 'akun demo tidak bisa dihapus');
+select pg_temp.keluar();
+update public.profiles set is_demo = false where id in (pg_temp.u('rina'), pg_temp.u('budi'));
+select pg_temp.harus_gagal($$delete from public.profiles where id = pg_temp.u('rina')$$, 'foreign key', 'profil dengan riwayat tidak bisa dihapus mentah');
+update public.dealer_bookings set status = 'cancelled' where customer_id = pg_temp.u('rina');
+update public.orders set payment_status = 'paid' where customer_id = pg_temp.u('rina') and status = 'completed';
+update public.orders set status = 'cancelled'
+where customer_id = pg_temp.u('rina') and status not in ('completed', 'cancelled');
+select pg_temp.masuk('rina');
+select pg_temp.isi('h1', 'Ban bocor (motor)');
+select pg_temp.harus_gagal('select public.delete_my_account()', 'masih ada pesanan', 'akun dengan pesanan berjalan tidak bisa dihapus');
+select pg_temp.masuk('budi');
+select public.accept_order(pg_temp.id('h1'));
+select pg_temp.harus_gagal('select public.delete_my_account()', 'masih ada pesanan', 'mitra yang menangani order juga');
+select pg_temp.masuk('rina');
+insert into storage.objects (bucket_id, name) values ('order-photos', pg_temp.id('h1') || '/chat-1.jpg'), ('order-photos', pg_temp.id('h1') || '/lain.jpg');
+select pg_temp.kirim('h1', 'Rumah saya cat biru', pg_temp.id('h1') || '/chat-1.jpg');
+select set_config('storage.allow_delete_query', 'true', true);   -- Supabase memblokir hapus lewat SQL secara bawaan
+delete from storage.objects where name = pg_temp.id('h1') || '/chat-1.jpg';
+select pg_temp.cek((select count(*) = 2 from storage.objects where name like pg_temp.id('h1') || '/%'),
+  'foto order yang masih berjalan tidak bisa dihapus');
+select pg_temp.batalkan('h1');
+select pg_temp.masuk('budi');
+delete from storage.objects where name like pg_temp.id('h1') || '/%';
+select pg_temp.masuk('rina');
+delete from storage.objects where name like pg_temp.id('h1') || '/%';
+select pg_temp.cek((select array_agg(name) = array[pg_temp.id('h1') || '/lain.jpg'] from storage.objects where name like pg_temp.id('h1') || '/%'),
+  'setelah berakhir, hanya foto kirimannya sendiri yang bisa dihapus');
+select pg_temp.cek(public.delete_account_blocker() is null, 'tidak ada halangan lagi');
+select public.delete_my_account();
+select pg_temp.keluar();
+select pg_temp.cek((select full_name = 'Akun dihapus' and phone is null and deleted_at is not null from public.profiles where id = pg_temp.u('rina'))
+  and not exists (select 1 from auth.users where id = pg_temp.u('rina')), 'akun dihapus, profil disamarkan');
+select pg_temp.cek(not exists (select 1 from public.vehicles where user_id = pg_temp.u('rina'))
+  and not exists (select 1 from public.saved_addresses where user_id = pg_temp.u('rina'))
+  and not exists (select 1 from public.emergency_contacts where user_id = pg_temp.u('rina')),
+  'kendaraan, alamat, dan kontak darurat ikut terhapus');
+select pg_temp.cek((select count(*) > 3 and bool_and(pickup_address is null and issue_description is null
+    and issue_photo_path is null and coalesce(customer_name, 'Akun dihapus') = 'Akun dihapus' and pickup_lat = round(pickup_lat::numeric, 2))
+  from public.orders where customer_id = pg_temp.u('rina')), 'catatan transaksi tetap ada tanpa identitas');
+select pg_temp.cek((select bool_and(body = '(pesan dihapus)' and photo_path is null) from public.messages where sender_id = pg_temp.u('rina')),
+  'isi chat dihapus');
+select pg_temp.cek((select final_price = 150000 and partner_name = 'Budi Santoso' from pg_temp.lihat('r1')),
+  'mitra tetap punya catatan pendapatannya');
+
+select pg_temp.masuk('budi');
+select public.delete_my_account();
+select pg_temp.keluar();
+select pg_temp.cek((select verification_status = 'suspended' and not is_online and phone is null from public.profiles where id = pg_temp.u('budi'))
+  and not exists (select 1 from public.partner_presence where partner_id = pg_temp.u('budi')),
+  'akun mitra dihapus: tidak bisa menerima order, posisinya hilang');
+select pg_temp.masuk_id('00000000-0000-4000-a000-0000000000b1');
+select public.delete_my_account();
+select pg_temp.keluar();
+select pg_temp.cek(not exists (select 1 from public.profiles where id = '00000000-0000-4000-a000-0000000000b1'),
+  'akun tanpa transaksi hilang seluruhnya');
+delete from auth.users where id = '00000000-0000-4000-a000-0000000000b2';
+select pg_temp.cek(not exists (select 1 from public.profiles where id = '00000000-0000-4000-a000-0000000000b2'),
+  'akun yang dihapus dari dashboard juga dibersihkan');
+select pg_temp.masuk('admin');
+select pg_temp.harus_gagal('select public.delete_my_account()', 'Akun admin', 'akun admin tidak bisa dihapus dari aplikasi');
+select pg_temp.keluar();
+set local role anon;
+select pg_temp.harus_gagal('select public.delete_my_account()', 'permission denied', 'hapus akun hanya untuk yang sudah login');
+reset role;
 
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
