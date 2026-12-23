@@ -6,7 +6,7 @@
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
 | `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
-| `tests.sql` | Uji RLS & RPC (261 pengecekan), di-rollback di akhir | ya |
+| `tests.sql` | Uji RLS & RPC (334 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
@@ -20,8 +20,13 @@
 5. **Project Settings → API Keys**: salin Project URL dan kunci `anon` (atau `publishable`, sama-sama bisa)
    ke `env.json` (lihat README utama). Kata sandi demo yang sama dipakai sebagai `DEMO_PASSWORD`.
    Jangan pakai kunci `service_role`/`secret`.
-6. **Authentication → Sign In / Providers → Email**: matikan **Confirm email**. Akun yang didaftarkan dari
-   aplikasi lalu langsung masuk. Bila tetap dinyalakan, aplikasi meminta pengguna membuka email konfirmasi dulu.
+6. **Authentication → Sign In / Providers → Email**: untuk demo, matikan **Confirm email** supaya akun yang
+   didaftarkan dari aplikasi langsung masuk. Untuk rilis publik, nyalakan: tanpa itu siapa pun bisa mendaftar
+   memakai email orang lain. Aplikasi sudah menangani keduanya.
+7. **Authentication → URL Configuration → Redirect URLs**: tambahkan `id.montirgo.montirgo://akun`. Tautan
+   "Lupa kata sandi" dan konfirmasi email membuka aplikasi lewat alamat ini.
+8. Email bawaan Supabase hanya untuk uji coba (jumlahnya dibatasi, dan hanya ke alamat anggota tim proyek).
+   Untuk pengguna sungguhan, pasang SMTP sendiri di **Authentication → Emails → SMTP Settings**.
 
 `DEMO_PASSWORD` ikut terbawa di APK supaya tombol Demo bekerja, jadi siapa pun yang membongkar APK bisa
 membacanya. Karena itu kata sandi admin sengaja dibuat terpisah dan tidak pernah ada di aplikasi.
@@ -42,6 +47,11 @@ lalu **Run**. Data yang ada tidak dihapus, dan file aman dijalankan dua kali. Se
 | `2026-12-22_pendaftaran_mitra.sql` | Pendaftaran mitra, 40 soal kuis, verifikasi admin, bucket `partner-docs`, pengajuan contoh Dedi |
 | `2026-12-23_dealer_resmi.sql` | Dealer Resmi (simulasi): 6 dealer contoh, slot jam, booking, jatah servis gratis |
 | `2026-12-23_batas_km_jatah.sql` | Jatah servis gratis ditolak bila odometer terakhir melewati batas km; batas Beat contoh menjadi 16.000 km |
+| `2026-12-23_pengingat_servis.sql` | Pengingat servis: km terakhir per kendaraan dan paket |
+| `2026-12-23_mitra_favorit.sql` | Mitra favorit pelanggan |
+| `2026-12-23_alamat_kontak_darurat.sql` | Alamat tersimpan dan kontak darurat |
+| `2026-12-23_perbaikan_audit.sql` | Satu order langsung per mitra, mitra yang menutup aplikasi, dan batas harga |
+| `2026-12-24_perbaikan_qa.sql` | Harga dihitung server, persetujuan harga, isian divalidasi, order masuk sesuai radius, hapus akun |
 
 ## Akun demo
 

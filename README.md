@@ -20,11 +20,31 @@ Mulai M1, kunci Supabase dibaca saat build dan **tidak pernah ditulis di kode** 
 Buat `env.json` di root proyek (sudah masuk `.gitignore`):
 
 ```json
-{ "SUPABASE_URL": "https://xxxx.supabase.co", "SUPABASE_ANON_KEY": "...", "DEMO_PASSWORD": "..." }
+{
+  "SUPABASE_URL": "https://xxxx.supabase.co",
+  "SUPABASE_ANON_KEY": "...",
+  "DEMO_PASSWORD": "...",
+  "MODE_DEMO": true
+}
 ```
 
 lalu jalankan `flutter run --dart-define-from-file=env.json`. Jangan pernah menaruh `service_role` key di aplikasi atau repo.
 Tanpa `env.json`, aplikasi menampilkan layar petunjuk setup dan tidak crash.
+
+`DEMO_PASSWORD` dan `MODE_DEMO` hanya untuk APK demo: keduanya memunculkan tombol akun demo dan alat simulasi.
+
+## Membuat APK rilis
+
+```bash
+bash tool/buat_kunci_rilis.sh   # sekali saja; cadangkan hasilnya, jangan di-commit
+flutter build apk --release --split-per-abi --dart-define-from-file=env.json \
+  --obfuscate --split-debug-info=build/simbol
+```
+
+Untuk rilis publik, pakai berkas lain (mis. `rilis.env.json`, juga tidak di-commit) yang hanya berisi
+`SUPABASE_URL` dan `SUPABASE_ANON_KEY`, supaya kata sandi dan alat demo tidak ikut terbawa di APK.
+Simpan isi `build/simbol` per versi: dipakai `flutter symbolize` untuk membaca laporan crash.
+APK yang ditandatangani kunci berbeda tidak bisa menimpa yang lama, jadi hapus dulu versi lama dari HP.
 
 Database (skema, data demo, uji RLS) dan cara menyiapkannya ada di [`supabase/README.md`](supabase/README.md).
 
