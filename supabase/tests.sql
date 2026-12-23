@@ -1372,6 +1372,48 @@ delete from public.orders where customer_id = pg_temp.u('sari');
 delete from auth.users where id = pg_temp.u('sari');
 select pg_temp.cek((select count(*) = 0 from public.favorites), 'favorit ikut terhapus bersama akunnya');
 
+-- 18. Alamat tersimpan dan kontak darurat ---------------------------------------------
+delete from public.saved_addresses;
+delete from public.emergency_contacts;
+select pg_temp.masuk('rina');
+insert into public.saved_addresses (label, address, lat, lng) values ('Rumah', 'Jl. Contoh 1', -7.79, 110.37);
+insert into public.emergency_contacts (name, phone) values ('Ibu', '081234567890');
+select pg_temp.cek((select count(*) = 1 and bool_and(user_id = auth.uid()) from public.saved_addresses)
+                   and (select count(*) = 1 and bool_and(user_id = auth.uid()) from public.emergency_contacts),
+  'alamat dan kontak darurat otomatis tercatat atas nama yang login');
+update public.saved_addresses set label = 'Kos';
+select pg_temp.cek((select bool_and(label = 'Kos') from public.saved_addresses), 'pemilik mengubah alamatnya');
+select pg_temp.harus_gagal($$insert into public.saved_addresses (user_id, label, lat, lng) values (pg_temp.u('budi'), 'X', 0, 0)$$,
+  'row-level security', 'tidak bisa menyimpan alamat atas nama orang lain');
+select pg_temp.harus_gagal($$update public.emergency_contacts set user_id = pg_temp.u('budi')$$,
+  'row-level security', 'kontak darurat tidak bisa dipindah ke orang lain');
+select pg_temp.harus_gagal($$insert into public.saved_addresses (label, lat, lng) values ('  ', 0, 0)$$,
+  'check constraint', 'nama alamat wajib diisi');
+select pg_temp.harus_gagal($$insert into public.saved_addresses (label, lat, lng) values ('X', 100, 0)$$,
+  'check constraint', 'titik alamat harus masuk akal');
+select pg_temp.harus_gagal($$insert into public.emergency_contacts (name, phone) values ('X', '12345')$$,
+  'check constraint', 'nomor kontak darurat harus nomor HP');
+insert into public.emergency_contacts (name, phone) values ('Kakak', '+6281234567891'), ('Adik', '081234567892');
+select pg_temp.harus_gagal($$insert into public.emergency_contacts (name, phone) values ('Teman', '081234567893')$$,
+  'Maksimal 3 kontak', 'kontak darurat paling banyak tiga');
+insert into public.saved_addresses (label, lat, lng) select 'A' || n, 0, 0 from generate_series(1, 9) n;
+select pg_temp.harus_gagal($$insert into public.saved_addresses (label, lat, lng) values ('Lebih', 0, 0)$$,
+  'Maksimal 10 alamat', 'alamat tersimpan paling banyak sepuluh');
+
+select pg_temp.masuk('budi');
+select pg_temp.cek((select count(*) = 0 from public.saved_addresses) and (select count(*) = 0 from public.emergency_contacts),
+  'mitra tidak melihat alamat dan kontak pelanggan');
+delete from public.saved_addresses;
+delete from public.emergency_contacts;
+select pg_temp.masuk('admin');
+select pg_temp.cek((select count(*) = 0 from public.saved_addresses) and (select count(*) = 0 from public.emergency_contacts),
+  'admin pun tidak melihat alamat dan kontak darurat');
+select pg_temp.masuk('rina');
+select pg_temp.cek((select count(*) = 10 from public.saved_addresses) and (select count(*) = 3 from public.emergency_contacts),
+  'orang lain tidak bisa menghapus alamat dan kontak');
+delete from public.emergency_contacts where name = 'Adik';
+select pg_temp.cek((select count(*) = 2 from public.emergency_contacts), 'pemilik menghapus kontak daruratnya');
+
 select pg_temp.keluar();
 select 'SEMUA TES LULUS' as hasil;
 

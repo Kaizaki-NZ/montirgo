@@ -6,7 +6,7 @@
 | `seed.sql` | Akun demo, katalog layanan & tarif, mitra contoh, garasi, riwayat order | ya, **tanpa kata sandi** |
 | `seed.local.sql` | Salinan `seed.sql` berisi kata sandi asli | **tidak** (`.gitignore`) |
 | `migrasi/` | Perubahan untuk proyek yang sudah berjalan, urut tanggal (isinya sudah termasuk di `schema.sql`) | ya |
-| `tests.sql` | Uji RLS & RPC (218 pengecekan), di-rollback di akhir | ya |
+| `tests.sql` | Uji RLS & RPC (261 pengecekan), di-rollback di akhir | ya |
 
 ## Menyiapkan proyek Supabase baru
 
