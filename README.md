@@ -12,7 +12,7 @@
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-7.0%2B-34A853?logo=android&logoColor=white)
 
-[Fitur](#fitur) · [Tampilan](#tampilan) · [Arsitektur](#arsitektur) · [Menjalankan](#menjalankan) · [Pengujian](#pengujian) · [Dokumentasi](#dokumentasi)
+[**Unduh APK**](https://github.com/Kaizaki-NZ/montirgo/releases/latest) · [Fitur](#fitur) · [Tampilan](#tampilan) · [Arsitektur](#arsitektur) · [Menjalankan](#menjalankan) · [Pengujian](#pengujian) · [Dokumentasi](#dokumentasi)
 
 </div>
 
@@ -24,6 +24,11 @@ dan melihat pendapatan bersihnya sebelum menekan Terima.
 
 Aplikasi ini dibuat untuk mata kuliah Pemrograman Mobile. **Pembayaran digital dan Dealer Resmi adalah simulasi**: tidak ada
 uang sungguhan yang berpindah, dan nama dealernya fiktif.
+
+## Unduh
+
+APK untuk Android 7.0 ke atas ada di [halaman Releases](https://github.com/Kaizaki-NZ/montirgo/releases/latest). Pilih
+`arm64-v8a` untuk hampir semua HP sekarang, atau `armeabi-v7a` untuk HP lama 32-bit.
 
 ## Tampilan
 
